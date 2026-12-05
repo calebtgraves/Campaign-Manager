@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../state/AuthContext'
 import { useCampaign } from '../state/CampaignContext'
+import { useLibrary } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
 import { formatClock, toGameDate } from '../lib/calendar'
 import { useHotkeys } from '../lib/hooks'
@@ -245,7 +246,9 @@ function AccountRow() {
 }
 
 function Topbar({ onMenu }) {
-  const { campaign, saveState } = useCampaign()
+  const { campaign, saveState: campaignSave } = useCampaign()
+  const { saveState: librarySave } = useLibrary()
+  const saveState = campaignSave === 'error' || librarySave === 'error' ? 'error' : campaignSave
   const { setTrayOpen, trayOpen, theme, setThemePreference } = useUi()
   const navigate = useNavigate()
   const date = toGameDate(campaign.calendar.now, campaign.calendar.config)

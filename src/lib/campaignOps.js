@@ -4,6 +4,8 @@
  * Each takes a campaign and returns the next one (never mutating).
  */
 import { formatDuration, formatGameDate } from './calendar'
+import { defeatedXp, emptyCombat } from './combat'
+import { pileToText } from './loot'
 import { npcTagline } from './npc'
 import { clamp, uid } from './util'
 
@@ -64,4 +66,81 @@ export function withPartyHp(campaign, memberId, hp) {
     ...campaign,
     party: campaign.party.map((m) => (m.id === memberId ? { ...m, hp: clamp(Math.round(hp), 0, Number(m.maxHp) || 0) } : m)),
   }
+}
+
+/** Moves the clock without a journal entry (as rests and combat do in the app). */
+export function withClockMoved(campaign, minutes) {
+  return { ...campaign, calendar: { ...campaign.calendar, now: Math.max(0, campaign.calendar.now + Math.round(minutes)) } }
+}
+
+/** Removes a roster NPC and their "Met …" / death journal entries, as the NPCs page does. */
+export function withNpcRemoved(campaign, npcId) {
+  const target = campaign.npcs.find((n) => n.id === npcId)
+  const isTheirs = (e) => e.type === 'npc' && (e.npcId === npcId || (!e.npcId && target && e.title === `Met ${target.name}`))
+  return {
+    ...campaign,
+    npcs: campaign.npcs.filter((n) => n.id !== npcId),
+    journal: { ...campaign.journal, entries: campaign.journal.entries.filter((e) => !isTheirs(e)) },
+  }
+}
+
+/** A short or long rest, as on the Party page: a long rest restores HP for characters tracked in the app. */
+export function withRest(campaign, kind) {
+  if (kind === 'long') {
+    const rested = { ...campaign, party: campaign.party.map((m) => (m.tracking === 'app' ? { ...m, hp: m.maxHp } : m)) }
+    return withLogEntry(withClockMoved(rested, 8 * 60), {
+      type: 'rest',
+      title: 'The party took a long rest',
+      body: 'Hit points restored for characters tracked in the Codex. 8 hours passed.',
+    })
+  }
+  return withLogEntry(withClockMoved(campaign, 60), { type: 'rest', title: 'The party took a short rest', body: '1 hour passed.' })
+}
+
+/** Applies a change to the combat state and appends lines to the combat log, as the Combat page does. */
+export function withCombat(campaign, fn, ...logLines) {
+  const next = fn(campaign.combat)
+  const lines = logLines.filter(Boolean).map((text) => ({ id: uid(), at: Date.now(), round: next.round, text }))
+  return { ...campaign, combat: lines.length ? { ...next, log: [...lines, ...next.log].slice(0, 200) } : next }
+}
+
+/**
+ * Ends combat as the Combat page's "End combat" dialog does: optional journal summary,
+ * clock advance, roster NPCs marked dead (with journal entries), and XP for chosen NPC combatants.
+ * Returns { campaign, xp, xpEach, defeated, died } rather than just the campaign.
+ */
+export function withCombatEnded(campaign, { logIt = true, advanceClock = campaign.settings.advanceClockAfterCombat, deaths = [], awards = [] } = {}) {
+  const { combat, settings } = campaign
+  const useXp = settings.useXp !== false
+  const defeated = combat.combatants.filter((c) => c.kind !== 'pc' && (c.defeated || c.hp === 0))
+  const xp = defeatedXp(combat, awards)
+  const pcs = combat.combatants.filter((c) => c.kind === 'pc').length || 1
+  let next = campaign
+  if (logIt) {
+    const xpText = useXp ? ` ${xp.toLocaleString()} XP total (${Math.floor(xp / pcs).toLocaleString()} each).` : ''
+    next = withLogEntry(next, {
+      type: 'combat',
+      title: `${combat.name || 'Combat'} ended after ${combat.round} round${combat.round === 1 ? '' : 's'}`,
+      body: defeated.length ? `Defeated: ${defeated.map((d) => d.name).join(', ')}.${xpText}` : 'No one was defeated.',
+      encounterId: combat.encounterId,
+      rounds: combat.round,
+      ...(useXp ? { xp } : {}),
+      defeated: defeated.map((d) => ({ name: d.name, index: d.monsterIndex || null, kind: d.kind })),
+    })
+  }
+  if (advanceClock) next = withClockMoved(next, Math.max(1, Math.ceil((combat.round * 6) / 60)))
+  const died = next.npcs.filter((n) => deaths.includes(n.id) && !n.dead)
+  if (died.length) {
+    next = { ...next, npcs: next.npcs.map((n) => (died.some((d) => d.id === n.id) ? { ...n, dead: true, diedAt: next.calendar.now } : n)) }
+    for (const n of died) next = withLogEntry(next, { type: 'npc', title: `${n.name} died`, body: `Fell in ${combat.name || 'combat'}.`, npcId: n.id, death: true })
+  }
+  return { campaign: { ...next, combat: emptyCombat() }, xp, xpEach: Math.floor(xp / pcs), defeated: defeated.map((d) => d.name), died: died.map((n) => n.name) }
+}
+
+/** Awards a loot pile: journal entry, and the pile saved as awarded, as the Loot page's "Award" does. */
+export function withLootAwarded(campaign, pile) {
+  const next = withLogEntry(campaign, { type: 'loot', title: `Treasure found: ${pile.name}`, body: pileToText(pile), pileId: pile.id })
+  const awarded = { ...pile, awardedAt: Date.now(), savedAt: pile.savedAt || Date.now() }
+  const piles = next.loot.piles.some((p) => p.id === pile.id) ? next.loot.piles.map((p) => (p.id === pile.id ? awarded : p)) : [awarded, ...next.loot.piles]
+  return { ...next, loot: { ...next.loot, piles } }
 }

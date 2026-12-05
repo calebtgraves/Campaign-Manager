@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Welcome from './pages/Welcome'
 import { useCampaign } from './state/CampaignContext'
+import { useLibrary } from './state/LibraryContext'
 import { ErrorState, LoadingState } from './components/ui'
 
 // Each page is its own chunk so the first load stays small.
@@ -28,13 +29,14 @@ const page = (Component) => (
 
 export default function App() {
   const { campaign, status, loadError, reload } = useCampaign()
+  const library = useLibrary()
 
-  // Campaigns load quickly; show the plain themed page rather than flashing a loader.
-  if (status === 'loading') return null
-  if (status === 'error') {
+  // Campaigns and homebrew load quickly; show the plain themed page rather than flashing a loader.
+  if (status === 'loading' || library.status === 'loading') return null
+  if (status === 'error' || library.status === 'error') {
     return (
       <div className="app-error">
-        <ErrorState error={loadError} onRetry={reload} />
+        <ErrorState error={status === 'error' ? loadError : library.loadError} onRetry={status === 'error' ? reload : library.reload} />
       </div>
     )
   }

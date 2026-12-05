@@ -1,19 +1,19 @@
 /**
- * Add or edit a homebrew item (the campaign's homebrew item pool, which the loot
- * generator can roll and the Items page lists): paste one from anywhere or start
+ * Add or edit a homebrew item (the DM's homebrew item pool, shared by all their
+ * campaigns, which the loot generator can roll and the Items page lists): paste one from anywhere or start
  * from scratch, check every field, and see the finished item before saving.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { ClipboardPaste, PenLine, Save, TriangleAlert, Wand2 } from 'lucide-react'
 import { EMPTY_ITEM_FORM, formToItem, ITEM_CATEGORIES, ITEM_RARITIES, itemToForm, parseItem } from '../lib/itemParser'
-import { useCampaign } from '../state/CampaignContext'
+import { useHomebrewItems } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
 import Autocomplete from './Autocomplete'
 import { ItemDetail } from './Details'
 import { Field, Modal, RarityBadge, Segmented, Toggle } from './ui'
 
 export default function HomebrewItemEditor({ open, onClose, editing = null, onSaved }) {
-  const { update } = useCampaign()
+  const { save } = useHomebrewItems()
   const { toast } = useUi()
   const [step, setStep] = useState('edit')
   const [pasted, setPasted] = useState('')
@@ -42,11 +42,7 @@ export default function HomebrewItemEditor({ open, onClose, editing = null, onSa
   const submit = () => {
     if (!form.name.trim()) return
     const item = formToItem(form, editing)
-    update((c) => {
-      const list = c.loot.customItems
-      const exists = list.some((x) => x.id === item.id)
-      return { ...c, loot: { ...c.loot, customItems: exists ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list] } }
-    })
+    save(item)
     toast(editing ? `Updated ${item.name}` : `${item.name} added to your homebrew items`, { tone: 'success' })
     onSaved?.(item)
     onClose()

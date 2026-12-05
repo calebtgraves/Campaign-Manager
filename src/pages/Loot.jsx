@@ -16,6 +16,7 @@ import { TIER_LABELS } from '../lib/rules'
 import { getTreasureTables } from '../lib/tables'
 import { cx, formatRealTime, uid } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
+import { useHomebrewItems } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
 import { ItemPicker } from '../components/Pickers'
 import CoinTypes, { enabledCoins } from '../components/CoinTypes'
@@ -79,6 +80,8 @@ export default function Loot() {
   const handledCombat = useRef(false)
 
   const { loot } = campaign
+  const homebrewItems = useHomebrewItems()
+  const customItems = homebrewItems.items
   const coinTypes = enabledCoins(campaign)
   const config = loot.config
   const pile = loot.draft || emptyPile()
@@ -90,7 +93,7 @@ export default function Loot() {
 
   const roll = (cfg = config) => {
     if (!ready) return
-    const result = generateLoot({ ...cfg, enabledCoins: coinTypes }, items, tables, loot.customItems, pile)
+    const result = generateLoot({ ...cfg, enabledCoins: coinTypes }, items, tables, customItems, pile)
     setPile((p) => ({ ...p, coins: result.coins, items: result.items }))
   }
 
@@ -108,7 +111,7 @@ export default function Loot() {
     }
     setConfig(cfg)
     setLoot((l) => ({ ...l, draft: { ...emptyPile(), name: `Spoils: ${fromCombat.name || 'combat'}` } }))
-    const result = generateLoot({ ...cfg, enabledCoins: coinTypes }, items, tables, loot.customItems, null)
+    const result = generateLoot({ ...cfg, enabledCoins: coinTypes }, items, tables, customItems, null)
     setPile((p) => ({ ...p, coins: result.coins, items: result.items }))
     navigate('.', { replace: true, state: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,7 +136,7 @@ export default function Loot() {
   const patchItem = (id, patch) => setPile((p) => ({ ...p, items: p.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }))
   const removeItem = (id) => setPile((p) => ({ ...p, items: p.items.filter((i) => i.id !== id) }))
   const rerollOne = (item) => {
-    const next = rerollItem(item, config, items, tables, loot.customItems)
+    const next = rerollItem(item, config, items, tables, customItems)
     setPile((p) => ({ ...p, items: p.items.map((i) => (i.id === item.id ? { ...next, id: item.id } : i)) }))
   }
 
@@ -232,7 +235,7 @@ export default function Loot() {
             )}
             {config.mode === 'hoard' && <Toggle checked={config.includeValuables} onChange={(includeValuables) => setConfig({ includeValuables })} label="Gems & art objects" />}
             <Toggle checked={config.includeMagic} onChange={(includeMagic) => setConfig({ includeMagic })} label="Magic items" />
-            <Toggle checked={config.useCustomPool} onChange={(useCustomPool) => setConfig({ useCustomPool })} label="Include homebrew items" description={`${loot.customItems.length} in your pool`} />
+            <Toggle checked={config.useCustomPool} onChange={(useCustomPool) => setConfig({ useCustomPool })} label="Include homebrew items" description={`${customItems.length} in your pool`} />
           </div>
 
           {config.includeMagic && (
@@ -410,7 +413,7 @@ export default function Loot() {
                   })}
                 </ul>
               )}
-              <ItemPicker customItems={loot.customItems} onSelect={(item) => setPile((p) => ({ ...p, items: [...p.items, toPileItem(item)] }))} placeholder="Add a specific item…" />
+              <ItemPicker customItems={customItems} onSelect={(item) => setPile((p) => ({ ...p, items: [...p.items, toPileItem(item)] }))} placeholder="Add a specific item…" />
             </div>
 
             <footer className="loot-pile__footer">
@@ -477,13 +480,13 @@ export default function Loot() {
                 </button>
               </div>
               <div className="card__body">
-                {loot.customItems.length === 0 ? (
+                {customItems.length === 0 ? (
                   <EmptyState icon={PackagePlus} title="No homebrew yet">
                     Add your own items and the generator can roll them alongside SRD treasure.
                   </EmptyState>
                 ) : (
                   <ul className="pile-list">
-                    {loot.customItems.map((c) => (
+                    {customItems.map((c) => (
                       <li key={c.id}>
                         <OpenTarget onClick={() => openDetails({ type: 'item', item: { ...c, id: `custom:${c.id}`, source: 'custom', custom: true } })} title={`View ${c.name}`}>
                           <span className="grow">
@@ -497,7 +500,7 @@ export default function Loot() {
                         <button className="icon-toggle" onClick={() => setItemEditor({ open: true, item: c })} title="Edit">
                           <Pencil size={14} />
                         </button>
-                        <button className="icon-toggle" onClick={() => setLoot((l) => ({ ...l, customItems: l.customItems.filter((x) => x.id !== c.id) }))} title="Delete">
+                        <button className="icon-toggle" onClick={() => homebrewItems.remove(c.id)} title="Delete">
                           <Trash2 size={14} />
                         </button>
                       </li>

@@ -1,6 +1,6 @@
 /**
  * Full monster stat block: fetched from the REST API by index, looked up in the
- * campaign's homebrew for "hb-" indexes, or rendered straight from a `monster`
+ * DM's homebrew library for "hb-" indexes, or rendered straight from a `monster`
  * object (the homebrew editor's live preview).
  */
 import { getMonster, imageUrl } from '../lib/api'
@@ -8,7 +8,7 @@ import { useAsync } from '../lib/hooks'
 import { ABILITIES, formatCR } from '../lib/rules'
 import { abilityMod, signed } from '../lib/util'
 import { ErrorState, LoadingState } from './ui'
-import { useCampaign } from '../state/CampaignContext'
+import { useLibrary } from '../state/LibraryContext'
 import { isHomebrewIndex } from '../state/useMonsters'
 import { RollChip, RollableText } from './Rollable'
 
@@ -82,10 +82,10 @@ function formatUsage(usage) {
  * out (used while applying damage).
  */
 export default function StatBlock({ index, monster = null, compact = false, highlightDefenses = false }) {
-  const { campaign } = useCampaign()
+  const { library } = useLibrary()
   const homebrew = !monster && isHomebrewIndex(index)
   const remote = useAsync(() => (monster || homebrew ? null : getMonster(index)), [index, !!monster, homebrew])
-  const m = monster || (homebrew ? campaign?.homebrew?.monsters?.find((x) => x.index === index) : remote.data)
+  const m = monster || (homebrew ? library.monsters.find((x) => x.index === index) : remote.data)
 
   if (homebrew && !m) return <p className="muted">This homebrew stat block has been deleted.</p>
   if (!monster && !homebrew) {

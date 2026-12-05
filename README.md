@@ -23,7 +23,7 @@ It started as the DM half of a D&D character creator I began a few years ago. Th
 - **Journal and calendar.** An in-world clock and calendar. It starts as the real-world January–December calendar, and you can rename months, change their lengths and set your own weekdays with quick time advances, plus a session log. Entries are stamped with both the real date and the in-game date. Combat summaries, loot awards, rests and new NPCs are logged automatically.
 
 ### Compendium
-- **Stat Blocks.** All 334 SRD monster and NPC stat blocks, filterable by CR range, type, size, alignment, movement, damage immunity/resistance/vulnerability and legendary actions. Pages load more results as you scroll, and stat blocks open in a side panel. "Encounter" asks which encounter to add the creature to, or starts a new one. **Homebrew stat blocks:** paste a stat block from anywhere (D&D Beyond, Roll20, a wiki, a PDF; 2014 or 2024 layout) and a parser fills in an editable form with a live preview, or write one from scratch. Homebrew is saved with the campaign and works everywhere SRD stat blocks do: encounters, combat, NPC stat blocks, clickable rolls.
+- **Stat Blocks.** All 334 SRD monster and NPC stat blocks, filterable by CR range, type, size, alignment, movement, damage immunity/resistance/vulnerability and legendary actions. Pages load more results as you scroll, and stat blocks open in a side panel. "Encounter" asks which encounter to add the creature to, or starts a new one. **Homebrew stat blocks:** paste a stat block from anywhere (D&D Beyond, Roll20, a wiki, a PDF; 2014 or 2024 layout) and a parser fills in an editable form with a live preview, or write one from scratch. Homebrew stat blocks, spells and items go in your **homebrew library**, shared by all your campaigns, and work everywhere SRD content does: encounters, combat, NPC stat blocks, loot, clickable rolls. Campaign backups include the library, and importing one adds its homebrew to yours.
 - **Items.** SRD equipment, magic items and your homebrew, filterable by category, rarity, attunement, weapon and armor properties, and max cost. Any item can be added to the current loot pile.
 - **Reference.** Conditions, the full SRD rules tree and a spell finder (filter by level, class, school, concentration, ritual).
 
@@ -62,7 +62,7 @@ Both JSON data sets are published with the site and loaded with `fetch()` at run
 
 ## Connecting an AI assistant (MCP)
 
-The app is also an MCP server at `/mcp`, so assistants such as Claude can read and update your campaigns: party, NPCs (rolled from the same tables as the NPCs page), journal and the in-game clock. Add `https://<your-app>/mcp` as a custom connector; you'll be asked to sign in and approve access, and you can grant read-only access by unticking "Make changes".
+The app is also an MCP server at `/mcp`, so assistants such as Claude or ChatGPT can do nearly everything you can in the app: manage campaigns and their settings and calendar; the party, rests and HP; NPCs (rolled from the same tables as the NPCs page); the journal and in-game clock; encounters (built, rated or rolled at random) and running them; the full combat tracker (initiative, turns, damage and healing, conditions, ending combat with XP); loot (rolled from the DMG-style tables or written by hand, then awarded); and homebrew stat blocks, spells and items (pasted text goes through the app's own parsers). It can also look up SRD stat blocks, spells, items, conditions and rules, and roll dice. Every change goes through the same code as the app, and inputs with fixed options (gender, alignment, CR, conditions…) only accept those values. Add `https://<your-app>/mcp` as a custom connector; you'll be asked to sign in and approve access, and you can grant read-only access by unticking "Make changes".
 
 ## Project structure
 
@@ -70,11 +70,11 @@ The app is also an MCP server at `/mcp`, so assistants such as Claude can read a
 public/data/             Published JSON data sets (NPC + treasure tables)
 src/
 ├─ lib/                  Pure logic: api, dice, rules, loot, npc, calendar, combat, parsers
-├─ state/                Auth gate, campaign store (saved to the server), UI services, cross-feature actions
+├─ state/                Auth gate, campaign store and homebrew library (saved to the server), UI services, cross-feature actions
 ├─ components/           Layout, dice tray, stat block, pickers, editors, shared UI
 ├─ pages/                One file per screen
 └─ styles/               Design tokens + component and page styles
-worker/                  Cloudflare Worker: auth, /api/campaigns, MCP server + OAuth, domain layer
+worker/                  Cloudflare Worker: auth, /api/campaigns, /api/library, MCP server + OAuth, domain layer
 migrations/              D1 (SQLite) schema migrations
 docs/screenshots/        README images
 ```
@@ -95,4 +95,4 @@ Local secrets go in `.dev.vars` (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOG
 ## Roadmap
 
 - **Player app.** The other half of the original Character Creator. Players will be able to link their sheet to the DM's party panel, so HP and conditions sync both ways. The data model already marks each party member as app-tracked or player-tracked to prepare for this.
-- More MCP tools (combat, encounters, loot, compendium) and live updates in the open app.
+- Live updates in the open app when an AI assistant changes something (today it refreshes when you return to the tab).

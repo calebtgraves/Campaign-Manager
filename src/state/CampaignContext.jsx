@@ -18,6 +18,7 @@ import { migrate, newCampaign, SECTIONS } from '../lib/campaign'
 import * as api from '../lib/campaignApi'
 import { uid } from '../lib/util'
 import { useAuth } from './AuthContext'
+import { useLibrary } from './LibraryContext'
 import { useUi } from './UiContext'
 
 /** Where campaigns lived before accounts existed. Offered for import once per browser. */
@@ -34,7 +35,7 @@ const SECTION_LABELS = {
   loot: 'loot',
   journal: 'journal',
   calendar: 'calendar',
-  homebrew: 'homebrew',
+  homebrew: 'homebrew (old copy)',
 }
 
 /* ---------- pure helpers ---------- */
@@ -80,6 +81,7 @@ const CampaignContext = createContext(null)
 export function CampaignProvider({ children }) {
   const { user } = useAuth()
   const { toast, confirm } = useUi()
+  const { refresh: refreshLibrary } = useLibrary()
   const activeKey = `codex:active-campaign:${user.id}`
   const legacyDismissedKey = `codex:legacy-import-dismissed:${user.id}`
 
@@ -288,6 +290,7 @@ export function CampaignProvider({ children }) {
       localStorage.setItem(`${LEGACY_KEY}:imported`, JSON.stringify(legacy.parsed))
       localStorage.removeItem(LEGACY_KEY)
       setLegacyCount(0)
+      refreshLibrary({ force: true }) // their homebrew joined the library
       setSummaries(await api.listCampaigns())
       if (!campaignRef.current && last) activate(last)
       const n = legacy.campaigns.length
@@ -296,7 +299,7 @@ export function CampaignProvider({ children }) {
       toast(`Import failed: ${error.message}`, { tone: 'danger' })
       setSummaries(await api.listCampaigns().catch(() => summaries))
     }
-  }, [activate, toast, summaries])
+  }, [activate, toast, summaries, refreshLibrary])
 
   // Offer the import once, after the account's campaigns have loaded.
   const offered = useRef(false)
@@ -424,6 +427,7 @@ export function CampaignProvider({ children }) {
         if (!(await settle())) return false
         try {
           const server = await api.createCampaign(data, { replace })
+          refreshLibrary({ force: true }) // the backup's homebrew joined the library
           setSummaries(await api.listCampaigns())
           activate(server)
           return true
@@ -433,7 +437,7 @@ export function CampaignProvider({ children }) {
         }
       },
     }),
-    [campaign, campaigns, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast],
+    [campaign, campaigns, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary],
   )
 
   return <CampaignContext.Provider value={value}>{children}</CampaignContext.Provider>

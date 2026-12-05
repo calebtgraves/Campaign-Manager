@@ -3,13 +3,14 @@
  * Thin wrapper over worker/domain/campaigns.js.
  *
  *   GET    /                list the user's campaigns
- *   POST   /                save a whole campaign  { campaign, replace? }
+ *   POST   /                save a whole campaign  { campaign, replace? } (its homebrew joins the library)
  *   GET    /:id             one campaign with all sections and versions
  *   PATCH  /:id             save changed sections  { name?, sections: { [s]: { data, baseVersion } } }
  *   DELETE /:id             delete (owner only)
  */
 import { Hono } from 'hono'
 import { createCampaign, deleteCampaign, DomainError, getCampaign, listCampaigns, saveSections } from '../domain/campaigns'
+import { importHomebrew } from '../domain/library'
 
 const campaigns = new Hono()
 
@@ -17,7 +18,10 @@ campaigns.get('/', async (c) => c.json(await listCampaigns(c.env.DB, c.get('user
 
 campaigns.post('/', async (c) => {
   const body = await c.req.json()
-  return c.json(await createCampaign(c.env.DB, c.get('user').id, body?.campaign, { replace: body?.replace === true }), 201)
+  const created = await createCampaign(c.env.DB, c.get('user').id, body?.campaign, { replace: body?.replace === true })
+  // Homebrew in an imported campaign or backup joins the user's library.
+  await importHomebrew(c.env.DB, c.get('user').id, body.campaign)
+  return c.json(created, 201)
 })
 
 campaigns.get('/:id', async (c) => c.json(await getCampaign(c.env.DB, c.get('user').id, c.req.param('id'))))

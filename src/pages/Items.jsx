@@ -1,5 +1,5 @@
 /**
- * Item compendium: SRD equipment, SRD magic items and the campaign's homebrew
+ * Item compendium: SRD equipment, SRD magic items and the DM's homebrew
  * items, with filters for category, rarity, attunement, weapon and armor
  * properties and cost. Items can be added to the current loot pile.
  */
@@ -29,7 +29,7 @@ import {
 import { getItemList, RARITY_ORDER } from '../lib/api'
 import { useAsync, useDebounced, useInfiniteCount, useSessionState } from '../lib/hooks'
 import { cx } from '../lib/util'
-import { useCampaign } from '../state/CampaignContext'
+import { useHomebrewItems } from '../state/LibraryContext'
 import { useActions } from '../state/useActions'
 import { ItemDetail } from '../components/Details'
 import { ChipGroup, Drawer, EmptyState, ErrorState, LoadingState, PageHeader, RarityBadge, SearchInput, Segmented } from '../components/ui'
@@ -119,7 +119,7 @@ function countActive(f) {
 
 export default function Items() {
   const { data: srdItems, error, loading, reload } = useAsync(getItemList, [])
-  const { campaign, update } = useCampaign()
+  const homebrewItems = useHomebrewItems()
   const { addItemToLoot } = useActions()
   const { confirm, toast } = useUi()
   // Homebrew item editor: open for a new item (null) or an existing one.
@@ -127,7 +127,7 @@ export default function Items() {
   const deleteHomebrew = async (entry) => {
     const ok = await confirm({ title: `Delete ${entry.name}?`, message: 'This homebrew item will be removed from your item pool. Loot piles that already contain it keep their copy.', confirmLabel: 'Delete item', tone: 'danger' })
     if (!ok) return
-    update((c) => ({ ...c, loot: { ...c.loot, customItems: c.loot.customItems.filter((x) => x.id !== entry.customId) } }))
+    homebrewItems.remove(entry.customId)
     setSelected(null)
     toast(`Deleted ${entry.name}`, { tone: 'success' })
   }
@@ -140,7 +140,7 @@ export default function Items() {
 
   // Homebrew items from the Loot page are browsable alongside SRD items.
   const items = useMemo(() => {
-    const homebrew = campaign.loot.customItems.map((c) => ({
+    const homebrew = homebrewItems.items.map((c) => ({
       ...c,
       id: `custom:${c.id}`,
       customId: c.id,
@@ -153,7 +153,7 @@ export default function Items() {
       cost: c.valueGp ? `${c.valueGp} gp` : null,
     }))
     return [...homebrew, ...(srdItems || [])]
-  }, [srdItems, campaign.loot.customItems])
+  }, [srdItems, homebrewItems.items])
 
   const categoryOptions = useMemo(() => {
     const counts = {}
@@ -391,7 +391,7 @@ export default function Items() {
         {selected && <ItemDetail item={selected} />}
         {selected?.custom && (
           <div className="row homebrew-actions">
-            <button className="btn btn--subtle btn--sm" onClick={() => setItemEditor({ open: true, item: campaign.loot.customItems.find((c) => c.id === selected.customId) || null })}>
+            <button className="btn btn--subtle btn--sm" onClick={() => setItemEditor({ open: true, item: homebrewItems.find(selected.customId) || null })}>
               <Pencil size={14} /> Edit item
             </button>
             <button className="btn btn--ghost btn--sm" onClick={() => deleteHomebrew(selected)}>

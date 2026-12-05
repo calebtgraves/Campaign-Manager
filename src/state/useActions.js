@@ -6,7 +6,7 @@ import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCampaign } from './CampaignContext'
 import { useUi } from './UiContext'
-import { emptyCombat, monsterCombatants, npcCombatant, numberDuplicates, partyCombatant, rollInitiative } from '../lib/combat'
+import { emptyCombat, monsterCombatants, npcCombatant, numberDuplicates, partyCombatant, withAutoInitiative } from '../lib/combat'
 import { toPileItem } from '../lib/loot'
 import { uid } from '../lib/util'
 
@@ -29,12 +29,6 @@ function encounterMonster(monster, count = 1) {
     image: monster.image,
     count,
   }
-}
-
-/** When auto-roll is on, monsters and NPCs roll initiative on joining; players never do. */
-function withAutoInitiative(combatants, autoRoll) {
-  if (!autoRoll) return combatants
-  return combatants.map((c) => (c.kind === 'pc' || c.initiative !== null ? c : { ...c, initiative: rollInitiative(c) }))
 }
 
 export function useActions() {

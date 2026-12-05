@@ -6,6 +6,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CalendarDays, Coins, Dices, Download, Plus, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react'
 import { convertCalendarTime, DEFAULT_CALENDAR, formatGameDate } from '../lib/calendar'
 import { useCampaign } from '../state/CampaignContext'
+import { useLibrary } from '../state/LibraryContext'
+import { withLibrary } from '../lib/library'
 import { useUi } from '../state/UiContext'
 import { Field, PageHeader, Segmented, Toggle } from '../components/ui'
 import CoinTypes from '../components/CoinTypes'
@@ -14,6 +16,7 @@ import '../styles/settings.css'
 
 export default function CampaignSettings() {
   const { campaign, update, deleteCampaign } = useCampaign()
+  const { library } = useLibrary()
   const { toast, confirm } = useUi()
   const navigate = useNavigate()
   const { config } = campaign.calendar
@@ -30,7 +33,8 @@ export default function CampaignSettings() {
   const setMonth = (index, patch) => setCalendar({ months: config.months.map((m, i) => (i === index ? { ...m, ...patch } : m)) })
 
   const exportCampaign = () => {
-    const blob = new Blob([JSON.stringify(campaign, null, 2)], { type: 'application/json' })
+    // Backups include the homebrew library, so importing one anywhere brings its stat blocks, spells and items along.
+    const blob = new Blob([JSON.stringify(withLibrary(campaign, library), null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url

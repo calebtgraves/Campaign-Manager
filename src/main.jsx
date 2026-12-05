@@ -5,6 +5,7 @@ import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import { AuthGate } from './state/AuthContext'
 import { CampaignProvider } from './state/CampaignContext'
+import { LibraryProvider } from './state/LibraryContext'
 import { UiProvider } from './state/UiContext'
 import './styles/base.css'
 import './styles/components.css'
@@ -15,11 +16,13 @@ function Root() {
   return (
     <UiProvider>
       <AuthGate>
-        <CampaignProvider>
-          <ErrorBoundary>
-            <App />
-          </ErrorBoundary>
-        </CampaignProvider>
+        <LibraryProvider>
+          <CampaignProvider>
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
+          </CampaignProvider>
+        </LibraryProvider>
       </AuthGate>
     </UiProvider>
   )

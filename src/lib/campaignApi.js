@@ -1,13 +1,13 @@
 /**
- * Client for /api/campaigns (see worker/routes/campaigns.js).
+ * Client for /api/campaigns and /api/library (see worker/routes).
  * Every function throws an Error with a readable message on failure;
  * error.status holds the HTTP status (0 when the server couldn't be reached).
  */
 
-async function request(path, { method = 'GET', body, keepalive } = {}) {
+async function request(path, { method = 'GET', body, keepalive, base = '/api/campaigns' } = {}) {
   let response
   try {
-    response = await fetch(`/api/campaigns${path}`, {
+    response = await fetch(`${base}${path}`, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
@@ -29,3 +29,8 @@ export const createCampaign = (campaign, { replace = false } = {}) => request(''
 export const deleteCampaign = (id) => request(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
 /** changes: { name?, sections: { [section]: { data, baseVersion } } } */
 export const saveCampaign = (id, changes, options = {}) => request(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes, ...options })
+
+/** The homebrew library: { sections: { monsters|spells|items: { data, version } } } */
+export const fetchLibrary = () => request('', { base: '/api/library' })
+/** changes: { sections: { [section]: { data, baseVersion } } } */
+export const saveLibrary = (changes) => request('', { base: '/api/library', method: 'PATCH', body: changes })

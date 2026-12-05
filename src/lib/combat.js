@@ -207,3 +207,9 @@ export function defeatedXp(combat, awardedIds = []) {
 
 /** Average HP of a monster's hit-dice notation (fallback for custom entries). */
 export { averageOf }
+
+/** When auto-roll is on, monsters and NPCs roll initiative on joining; players never do. */
+export function withAutoInitiative(combatants, autoRoll) {
+  if (!autoRoll) return combatants
+  return combatants.map((c) => (c.kind === 'pc' || c.initiative !== null ? c : { ...c, initiative: rollInitiative(c) }))
+}

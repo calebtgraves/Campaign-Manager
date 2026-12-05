@@ -22,6 +22,7 @@ import { itemSubtitle } from '../lib/itemParser'
 import { formatCR } from '../lib/rules'
 import { formatGameDate } from '../lib/calendar'
 import { useCampaign } from '../state/CampaignContext'
+import { useLibrary } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
 import Markdown from './Markdown'
 import StatBlock from './StatBlock'
@@ -102,12 +103,12 @@ function SrdItemDetail({ source, index }) {
   return <ItemDetail item={item} />
 }
 
-/** A spell by index (SRD, or homebrew "hb-…" from the campaign), or a `spell` object (editor preview). */
+/** A spell by index (SRD, or homebrew "hb-…" from the library), or a `spell` object (editor preview). */
 export function SpellDetail({ index, spell = null }) {
-  const { campaign } = useCampaign()
+  const { library } = useLibrary()
   const homebrew = !spell && String(index || '').startsWith('hb-')
   const remote = useAsync(() => (spell || homebrew ? null : getSpell(index)), [index, !!spell, homebrew])
-  const data = spell || (homebrew ? campaign?.homebrew?.spells?.find((s) => s.index === index) : remote.data)
+  const data = spell || (homebrew ? library.spells.find((s) => s.index === index) : remote.data)
   if (homebrew && !data) return <p className="muted">This homebrew spell has been deleted.</p>
   if (!spell && !homebrew) {
     if (remote.loading) return <LoadingState />
@@ -177,7 +178,7 @@ function ScrollSpellSection({ spell }) {
 }
 
 function LootEntryDetail({ entry }) {
-  const { campaign } = useCampaign()
+  const { library } = useLibrary()
   if (entry.ref)
     return (
       <>
@@ -185,7 +186,7 @@ function LootEntryDetail({ entry }) {
         <SrdItemDetail source={entry.ref.source} index={entry.ref.index} />
       </>
     )
-  const custom = entry.customId && campaign.loot.customItems.find((c) => c.id === entry.customId)
+  const custom = entry.customId && library.items.find((c) => c.id === entry.customId)
   if (custom) return <ItemDetail item={{ ...custom, id: `custom:${custom.id}`, source: 'custom', custom: true }} />
   return (
     <div className="item-detail">
