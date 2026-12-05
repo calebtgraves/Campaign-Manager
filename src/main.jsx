@@ -3,21 +3,25 @@ import { createRoot } from 'react-dom/client'
 import { createHashRouter, RouterProvider } from 'react-router-dom'
 import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
+import { AuthGate } from './state/AuthContext'
 import { CampaignProvider } from './state/CampaignContext'
 import { UiProvider } from './state/UiContext'
 import './styles/base.css'
 import './styles/components.css'
 import './styles/layout.css'
 
+// UiProvider sits outside the auth gate so the sign-in screen has the theme.
 function Root() {
   return (
-    <CampaignProvider>
-      <UiProvider>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </UiProvider>
-    </CampaignProvider>
+    <UiProvider>
+      <AuthGate>
+        <CampaignProvider>
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
+        </CampaignProvider>
+      </AuthGate>
+    </UiProvider>
   )
 }
 

@@ -1,132 +1,327 @@
 /**
- * Campaign store, persisted to localStorage.
+ * Campaign store, saved to the signed-in user's account (D1, via /api/campaigns).
  *
  * Everything a DM creates (party, encounters, combat, NPCs, loot, journal,
  * calendar) belongs to a campaign. Several campaigns can exist; one is active.
  * Components read the active campaign with useCampaign() and change it with
  * update(fn), where fn receives the current campaign and returns the next one.
+ *
+ * Saving: the campaign model (src/lib/campaign.js) splits a campaign into
+ * sections. Changes are saved shortly after they happen, sending only the
+ * sections whose object changed (update() is immutable, so a reference check
+ * finds them). Each section carries a version; if it changed somewhere else
+ * (another tab, device, or the MCP server), the server's copy wins and is
+ * loaded in. Coming back to the tab also pulls in changes made elsewhere.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { convertCalendarTime, DEFAULT_CALENDAR, defaultStartMinutes, isLegacyDefaultCalendar } from '../lib/calendar'
-import { emptyCombat } from '../lib/combat'
-import { defaultLootConfig } from '../lib/loot'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { migrate, newCampaign, SECTIONS } from '../lib/campaign'
+import * as api from '../lib/campaignApi'
 import { uid } from '../lib/util'
+import { useAuth } from './AuthContext'
+import { useUi } from './UiContext'
 
-const STORAGE_KEY = 'codex:store:v1'
+/** Where campaigns lived before accounts existed. Offered for import once per browser. */
+const LEGACY_KEY = 'codex:store:v1'
+const SAVE_DELAY = 600
+const RETRY_DELAY = 5000
 
-export function newCampaign(name = 'My Campaign') {
-  return {
-    id: uid(),
-    name,
-    createdAt: Date.now(),
-    settings: {
-      autoRollInitiative: true,
-      coins: ['cp', 'sp', 'ep', 'gp', 'pp'], // coin types this campaign uses
-      monsterHp: 'average', // "average" | "roll"
-      advanceClockAfterCombat: true,
-      useXp: true, // off for milestone levelling: hides XP totals and awards
-    },
-    party: [],
-    encounters: [],
-    combat: emptyCombat(),
-    npcs: [],
-    loot: { piles: [], customItems: [], config: defaultLootConfig(0), draft: null },
-    journal: { entries: [], session: 0 },
-    calendar: { config: DEFAULT_CALENDAR, now: defaultStartMinutes() },
-    homebrew: { monsters: [], spells: [] }, // stat blocks and spells pasted in or written by the DM (same shapes as the SRD API)
+const SECTION_LABELS = {
+  settings: 'settings',
+  party: 'party',
+  encounters: 'encounters',
+  combat: 'combat',
+  npcs: 'NPCs',
+  loot: 'loot',
+  journal: 'journal',
+  calendar: 'calendar',
+  homebrew: 'homebrew',
+}
+
+/* ---------- pure helpers ---------- */
+
+/** Builds the app's campaign from the server's shape, plus the record of what the server has. */
+function fromServer(server) {
+  const raw = { id: server.id, name: server.name, createdAt: server.createdAt }
+  for (const [key, section] of Object.entries(server.sections)) raw[key] = section.data
+  const campaign = migrate(raw)
+  const synced = { id: campaign.id, name: campaign.name, sections: {}, versions: {} }
+  for (const key of SECTIONS) {
+    // Track the migrated objects, so upgrading an old save doesn't count as a change.
+    synced.sections[key] = campaign[key]
+    synced.versions[key] = server.sections[key]?.version ?? 0
   }
+  return { campaign, synced }
 }
 
-/** The old digital/physical dice switch became a single auto-roll setting. */
-function migrateSettings(defaults, saved = {}) {
-  const { diceMode, ...rest } = saved
-  const settings = { ...defaults, ...rest }
-  if (diceMode && saved.autoRollInitiative === undefined) settings.autoRollInitiative = diceMode !== 'physical'
-  return settings
-}
+const isDirty = (campaign, synced) =>
+  !!campaign && !!synced && campaign.id === synced.id && (campaign.name !== synced.name || SECTIONS.some((key) => campaign[key] !== synced.sections[key]))
 
-/** Fills in any keys added in newer versions so old saves keep working. */
-function migrate(campaign) {
-  const base = newCampaign(campaign.name)
-  return {
-    ...base,
-    ...campaign,
-    settings: migrateSettings(base.settings, campaign.settings),
-    combat: { ...base.combat, ...campaign.combat },
-    loot: { ...base.loot, ...campaign.loot, config: { ...base.loot.config, ...campaign.loot?.config } },
-    journal: { ...base.journal, ...campaign.journal },
-    calendar: migrateCalendar({ ...base.calendar, ...campaign.calendar }),
-    npcs: (campaign.npcs || []).map(migrateNpc),
-    homebrew: { ...base.homebrew, ...campaign.homebrew },
-  }
-}
+const toSummary = (server) => ({
+  id: server.id,
+  name: server.name,
+  createdAt: server.createdAt,
+  role: server.role,
+  partyCount: server.sections?.party?.data?.length ?? 0,
+  journalCount: server.sections?.journal?.data?.entries?.length ?? 0,
+})
 
-/**
- * Campaigns still on the old fantasy default calendar move to the real-world
- * months, keeping the same year, month number, day and time.
- */
-function migrateCalendar(calendar) {
-  if (!isLegacyDefaultCalendar(calendar.config)) return calendar
-  return { config: DEFAULT_CALENDAR, now: convertCalendarTime(calendar.now, calendar.config, DEFAULT_CALENDAR) }
-}
-
-/** NPC gender used to be masculine / feminine / neutral; it's now male / female. */
-function migrateNpc(npc) {
-  const legacy = { masculine: 'male', feminine: 'female' }
-  if (legacy[npc.gender]) return { ...npc, gender: legacy[npc.gender] }
-  if (npc.gender === 'neutral') return { ...npc, gender: Math.random() < 0.5 ? 'male' : 'female' }
-  return npc
-}
-
-function loadStore() {
+function readLegacy() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      const campaigns = {}
-      for (const [id, campaign] of Object.entries(parsed.campaigns || {})) campaigns[id] = migrate(campaign)
-      const activeId = campaigns[parsed.activeId] ? parsed.activeId : Object.keys(campaigns)[0] || null
-      return { activeId, campaigns }
-    }
-  } catch (error) {
-    console.warn('Could not read saved campaigns; starting fresh.', error)
+    const parsed = JSON.parse(localStorage.getItem(LEGACY_KEY))
+    const campaigns = Object.values(parsed?.campaigns || {}).filter((c) => c && typeof c.name === 'string')
+    return campaigns.length ? { parsed, campaigns } : null
+  } catch {
+    return null
   }
-  // First visit: no campaigns yet. The app shows a welcome screen until one is created.
-  return { activeId: null, campaigns: {} }
 }
 
 const CampaignContext = createContext(null)
 
 export function CampaignProvider({ children }) {
-  const [store, setStore] = useState(loadStore)
+  const { user } = useAuth()
+  const { toast, confirm } = useUi()
+  const activeKey = `codex:active-campaign:${user.id}`
+  const legacyDismissedKey = `codex:legacy-import-dismissed:${user.id}`
 
-  // Persist on every change. The data is small, so a full write is fine.
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
-    } catch (error) {
-      console.error('Saving failed — localStorage may be full.', error)
-    }
-  }, [store])
+  const [status, setStatus] = useState('loading') // loading | ready | error
+  const [loadError, setLoadError] = useState(null)
+  const [summaries, setSummaries] = useState([])
+  const [campaign, setCampaign] = useState(null)
+  const [saveState, setSaveState] = useState('saved') // saved | pending | saving | error
+  const [legacyCount, setLegacyCount] = useState(() => readLegacy()?.campaigns.length ?? 0)
 
-  // Keep multiple open tabs in sync.
-  useEffect(() => {
-    const onStorage = (event) => {
-      if (event.key === STORAGE_KEY && event.newValue) setStore(loadStore())
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+  const campaignRef = useRef(null) // latest campaign, for the save loop
+  const synced = useRef(null) // what the server has for the active campaign
+  const saving = useRef(null) // the running save loop's promise
+  const timer = useRef(null)
+  const lastRefresh = useRef(0)
+
+  /** Makes a campaign from the server the active one. */
+  const activate = useCallback(
+    (server) => {
+      const next = fromServer(server)
+      synced.current = next.synced
+      campaignRef.current = next.campaign
+      setCampaign(next.campaign)
+      setSaveState('saved')
+      localStorage.setItem(activeKey, server.id)
+    },
+    [activeKey],
+  )
+
+  const deactivate = useCallback(() => {
+    synced.current = null
+    campaignRef.current = null
+    setCampaign(null)
+    setSaveState('saved')
   }, [])
 
-  const campaign = store.campaigns[store.activeId] || null
+  /* ---------- saving ---------- */
+
+  /** Saves pending changes now. Resolves true once everything is saved, false if saving failed. */
+  const flush = useCallback(() => {
+    clearTimeout(timer.current)
+    if (saving.current) return saving.current
+
+    const run = async () => {
+      // Loop until nothing is left: edits made while a save is in flight go out next.
+      while (isDirty(campaignRef.current, synced.current)) {
+        const current = campaignRef.current
+        const base = synced.current
+        const changes = { sections: {} }
+        if (current.name !== base.name) changes.name = current.name
+        for (const key of SECTIONS) {
+          if (current[key] !== base.sections[key]) changes.sections[key] = { data: current[key], baseVersion: base.versions[key] }
+        }
+
+        setSaveState('saving')
+        let result
+        try {
+          result = await api.saveCampaign(current.id, changes)
+        } catch (error) {
+          setSaveState('error')
+          if (error.status === 404 || error.status === 403) {
+            toast(`Couldn’t save “${current.name}”: ${error.message}`, { tone: 'danger', duration: 8000 })
+            return false
+          }
+          if (error.status === 400 || error.status === 413) {
+            toast(`Couldn’t save: ${error.message}`, { tone: 'danger', duration: 8000 })
+            return false
+          }
+          timer.current = setTimeout(flush, RETRY_DELAY) // offline or server error: keep trying
+          return false
+        }
+
+        const next = { ...base, sections: { ...base.sections }, versions: { ...base.versions } }
+        if ('name' in changes) next.name = changes.name
+        for (const [key, version] of Object.entries(result.saved)) {
+          next.sections[key] = changes.sections[key].data
+          next.versions[key] = version
+        }
+
+        // Sections changed elsewhere since we loaded them: take the server's copy.
+        const reloaded = []
+        for (const [key, { data, version }] of Object.entries(result.conflicts)) {
+          next.versions[key] = version
+          if (data === null) continue // the row is missing; the next pass recreates it
+          const fixed = migrate({ ...campaignRef.current, [key]: data })[key]
+          next.sections[key] = fixed
+          campaignRef.current = { ...campaignRef.current, [key]: fixed }
+          reloaded.push(key)
+        }
+        synced.current = next
+        if (reloaded.length) {
+          setCampaign((prev) => (prev?.id === current.id ? { ...prev, ...Object.fromEntries(reloaded.map((key) => [key, campaignRef.current[key]])) } : prev))
+          const names = reloaded.map((key) => SECTION_LABELS[key] || key).join(', ')
+          toast(`The ${names} changed somewhere else, so the latest version was loaded. Your most recent edit there wasn’t kept.`, { duration: 8000 })
+        }
+      }
+      setSaveState('saved')
+      return true
+    }
+
+    saving.current = run().finally(() => {
+      saving.current = null
+    })
+    return saving.current
+  }, [toast])
+
+  // Save a moment after each change.
+  useEffect(() => {
+    campaignRef.current = campaign
+    if (!isDirty(campaign, synced.current)) return
+    setSaveState((s) => (s === 'saving' || s === 'error' ? s : 'pending'))
+    clearTimeout(timer.current)
+    timer.current = setTimeout(flush, SAVE_DELAY)
+  }, [campaign, flush])
+
+  // Leaving the tab saves straight away; closing it with unsaved changes asks first.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' && isDirty(campaignRef.current, synced.current)) flush()
+    }
+    const onBeforeUnload = (event) => {
+      if (saving.current || isDirty(campaignRef.current, synced.current)) event.preventDefault()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+    }
+  }, [flush])
+
+  /* ---------- loading ---------- */
+
+  const load = useCallback(async () => {
+    setStatus('loading')
+    try {
+      const list = await api.listCampaigns()
+      setSummaries(list)
+      const saved = localStorage.getItem(activeKey)
+      const pick = list.find((c) => c.id === saved) || list[0]
+      if (pick) activate(await api.fetchCampaign(pick.id))
+      else deactivate()
+      setStatus('ready')
+    } catch (error) {
+      setLoadError(error)
+      setStatus('error')
+    }
+  }, [activeKey, activate, deactivate])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  /** Pulls in changes made elsewhere (another tab, device, or the MCP server). */
+  const refresh = useCallback(async () => {
+    const current = campaignRef.current
+    if (!current || saving.current || isDirty(current, synced.current) || Date.now() - lastRefresh.current < 2000) return
+    lastRefresh.current = Date.now()
+    try {
+      const [list, server] = await Promise.all([api.listCampaigns(), api.fetchCampaign(current.id)])
+      setSummaries(list)
+      // Skip if anything changed locally while we were fetching.
+      if (campaignRef.current?.id !== current.id || saving.current || isDirty(campaignRef.current, synced.current)) return
+      const changed = SECTIONS.filter((key) => (server.sections[key]?.version ?? 0) !== synced.current.versions[key])
+      if (!changed.length && server.name === synced.current.name) return
+      const fresh = fromServer(server)
+      // Keep untouched sections as the same objects so open pages don't reset.
+      const merged = { ...campaignRef.current, name: fresh.campaign.name }
+      const next = { ...synced.current, name: fresh.campaign.name, sections: { ...synced.current.sections }, versions: { ...synced.current.versions } }
+      for (const key of changed) {
+        merged[key] = fresh.campaign[key]
+        next.sections[key] = fresh.campaign[key]
+        next.versions[key] = fresh.synced.versions[key]
+      }
+      synced.current = next
+      campaignRef.current = merged
+      setCampaign(merged)
+    } catch (error) {
+      if (error.status === 404) {
+        toast(`“${current.name}” was deleted somewhere else.`)
+        load()
+      }
+      // Anything else (offline, etc.): try again next time.
+    }
+  }, [load, toast])
+
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === 'visible' && refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [refresh])
+
+  /* ---------- campaigns saved in this browser before accounts ---------- */
+
+  const importLegacy = useCallback(async () => {
+    const legacy = readLegacy()
+    if (!legacy) return
+    try {
+      let last = null
+      for (const c of legacy.campaigns) last = await api.createCampaign(c)
+      // Keep a copy under another key rather than deleting it outright.
+      localStorage.setItem(`${LEGACY_KEY}:imported`, JSON.stringify(legacy.parsed))
+      localStorage.removeItem(LEGACY_KEY)
+      setLegacyCount(0)
+      setSummaries(await api.listCampaigns())
+      if (!campaignRef.current && last) activate(last)
+      const n = legacy.campaigns.length
+      toast(`Imported ${n} campaign${n === 1 ? '' : 's'} into your account`, { tone: 'success' })
+    } catch (error) {
+      toast(`Import failed: ${error.message}`, { tone: 'danger' })
+      setSummaries(await api.listCampaigns().catch(() => summaries))
+    }
+  }, [activate, toast, summaries])
+
+  // Offer the import once, after the account's campaigns have loaded.
+  const offered = useRef(false)
+  useEffect(() => {
+    if (status !== 'ready' || offered.current || !legacyCount || localStorage.getItem(legacyDismissedKey)) return
+    offered.current = true
+    const names = readLegacy()?.campaigns.map((c) => `“${c.name}”`).join(', ')
+    confirm({
+      title: 'Import campaigns from this browser?',
+      message: `This browser has ${legacyCount === 1 ? 'a campaign' : `${legacyCount} campaigns`} saved from before accounts: ${names}. Import ${legacyCount === 1 ? 'it' : 'them'} into your account? You can also do this later from App settings.`,
+      confirmLabel: 'Import',
+      cancelLabel: 'Not now',
+    }).then((ok) => {
+      if (ok) importLegacy()
+      else localStorage.setItem(legacyDismissedKey, '1')
+    })
+  }, [status, legacyCount, legacyDismissedKey, confirm, importLegacy])
+
+  /* ---------- editing ---------- */
 
   const update = useCallback((fn) => {
-    setStore((prev) => {
-      const current = prev.campaigns[prev.activeId]
-      if (!current) return prev
+    setCampaign((current) => {
+      if (!current) return current
       const next = fn(current)
-      if (next === current) return prev
-      return { ...prev, campaigns: { ...prev.campaigns, [prev.activeId]: next } }
+      return next === current ? current : next
     })
   }, [])
 
@@ -155,36 +350,90 @@ export function CampaignProvider({ children }) {
     [update],
   )
 
+  /** Saves what's pending before leaving the active campaign. False (with a toast) if that failed. */
+  const settle = useCallback(async () => {
+    if (await flush()) return true
+    toast('Your latest changes haven’t been saved yet. Check your connection and try again.', { tone: 'danger' })
+    return false
+  }, [flush, toast])
+
+  // The campaign list, with the active campaign's live name and counts.
+  const campaigns = useMemo(
+    () =>
+      summaries.map((s) =>
+        s.id === campaign?.id ? { ...s, name: campaign.name, partyCount: campaign.party.length, journalCount: campaign.journal.entries.length } : s,
+      ),
+    [summaries, campaign],
+  )
+
   const value = useMemo(
     () => ({
       campaign,
+      campaigns,
+      status,
+      loadError,
+      saveState,
+      reload: load,
       update,
       addLog,
       advanceTime,
-      campaigns: Object.values(store.campaigns).sort((a, b) => a.createdAt - b.createdAt),
-      createCampaign(name) {
-        const created = newCampaign(name)
-        setStore((prev) => ({ activeId: created.id, campaigns: { ...prev.campaigns, [created.id]: created } }))
+      legacyCount,
+      importLegacy,
+      /** Creates a campaign and switches to it. Resolves true on success. */
+      async createCampaign(name) {
+        if (!(await settle())) return false
+        try {
+          const server = await api.createCampaign(newCampaign(name))
+          setSummaries((list) => [...list, toSummary(server)])
+          activate(server)
+          return true
+        } catch (error) {
+          toast(`Couldn’t create the campaign: ${error.message}`, { tone: 'danger' })
+          return false
+        }
       },
-      switchCampaign(id) {
-        setStore((prev) => (prev.campaigns[id] ? { ...prev, activeId: id } : prev))
+      async switchCampaign(id) {
+        if (id === campaignRef.current?.id || !(await settle())) return false
+        try {
+          activate(await api.fetchCampaign(id))
+          return true
+        } catch (error) {
+          toast(`Couldn’t open that campaign: ${error.message}`, { tone: 'danger' })
+          return false
+        }
       },
-      deleteCampaign(id) {
-        setStore((prev) => {
-          const campaigns = { ...prev.campaigns }
-          delete campaigns[id]
-          // Deleting the last campaign returns to the welcome screen.
-          const activeId = campaigns[prev.activeId] ? prev.activeId : Object.keys(campaigns)[0] || null
-          return { activeId, campaigns }
-        })
+      async deleteCampaign(id) {
+        try {
+          if (id === campaignRef.current?.id) clearTimeout(timer.current)
+          await api.deleteCampaign(id)
+          const rest = summaries.filter((c) => c.id !== id)
+          setSummaries(rest)
+          if (id === campaignRef.current?.id) {
+            // Deleting the last campaign returns to the welcome screen.
+            if (rest.length) activate(await api.fetchCampaign(rest[0].id))
+            else deactivate()
+          }
+          return true
+        } catch (error) {
+          toast(`Couldn’t delete the campaign: ${error.message}`, { tone: 'danger' })
+          return false
+        }
       },
-      /** Replaces or adds a campaign from an exported backup file. */
-      importCampaign(data) {
-        const imported = migrate({ ...data, id: data.id || uid() })
-        setStore((prev) => ({ activeId: imported.id, campaigns: { ...prev.campaigns, [imported.id]: imported } }))
+      /** Adds a campaign from an exported backup, or overwrites the one with the same id. */
+      async importCampaign(data, { replace = false } = {}) {
+        if (!(await settle())) return false
+        try {
+          const server = await api.createCampaign(data, { replace })
+          setSummaries(await api.listCampaigns())
+          activate(server)
+          return true
+        } catch (error) {
+          toast(`Import failed: ${error.message}`, { tone: 'danger' })
+          return false
+        }
       },
     }),
-    [campaign, update, addLog, advanceTime, store.campaigns],
+    [campaign, campaigns, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast],
   )
 
   return <CampaignContext.Provider value={value}>{children}</CampaignContext.Provider>

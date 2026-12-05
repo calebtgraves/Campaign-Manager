@@ -48,8 +48,7 @@ export default function CampaignSettings() {
       tone: 'danger',
     })
     if (!ok) return
-    deleteCampaign(campaign.id)
-    navigate('/')
+    if (await deleteCampaign(campaign.id)) navigate('/')
   }
 
   return (

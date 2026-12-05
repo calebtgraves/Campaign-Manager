@@ -31,7 +31,7 @@ It started as the DM half of a D&D character creator I began a few years ago. Th
 - Multiple campaigns, each with its own party, encounters, NPCs, loot, journal and calendar. A first visit opens a welcome screen where you name your first campaign or import a backup; nothing is created until you ask.
 - **Two settings pages.** *Campaign settings* holds everything that belongs to one campaign: name, table rules (including a "Use XP" switch for milestone levelling, which hides XP totals and awards while keeping encounter difficulty), world calendar, export and delete. *App settings* covers the whole app: theme, the campaign list, importing backups, and the SRD cache.
 - **Type-to-search dropdowns.** Every dropdown is an autocomplete: type to filter, arrow keys and Enter to pick. Fields that allow homebrew (NPC and character race, class, occupation) accept anything you type; the rest only accept an option from their list.
-- Everything is saved in `localStorage`. Export a campaign as a JSON backup from its Campaign settings and import it from App settings.
+- Campaigns are saved to your account (sign in with email and password, or Google) as you work. Export a campaign as a JSON backup from its Campaign settings and import it from App settings. Campaigns saved in the browser before accounts existed are offered for import on first sign-in.
 - **Light and dark themes.** Toggle from the top bar, or pick Light / Dark / System in App settings. Light mode switches the whole app, navigation included, to warm parchment. The dashboard banner keeps its oxblood leather in both themes.
 
 | Light mode | |
@@ -66,10 +66,12 @@ Both JSON data sets are published with the site and loaded with `fetch()` at run
 public/data/             Published JSON data sets (NPC + treasure tables)
 src/
 ├─ lib/                  Pure logic: api, dice, rules, loot, npc, calendar, combat, parsers
-├─ state/                Campaign store (localStorage), UI services, cross-feature actions
+├─ state/                Auth gate, campaign store (saved to the server), UI services, cross-feature actions
 ├─ components/           Layout, dice tray, stat block, pickers, editors, shared UI
 ├─ pages/                One file per screen
 └─ styles/               Design tokens + component and page styles
+worker/                  Cloudflare Worker: auth, /api/campaigns, domain layer
+migrations/              D1 (SQLite) schema migrations
 docs/screenshots/        README images
 ```
 
@@ -77,14 +79,16 @@ docs/screenshots/        README images
 
 ```bash
 npm install        # first time only
-npm run dev        # dev server with hot reload (http://localhost:5173)
+npx wrangler d1 migrations apply campaign-manager-db --local   # create the local database
+npm run dev        # app + Worker with hot reload (http://localhost:5173)
 npm run build      # production build into dist/
-npm run preview    # serve the production build locally
+npm run preview    # build, then serve it in the Workers runtime
+npm run deploy     # build and deploy to Cloudflare
 ```
 
-The build uses relative paths, so `dist/` can be served from any folder or static host.
+Local secrets go in `.dev.vars` (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
 
 ## Roadmap
 
 - **Player app.** The other half of the original Character Creator. Players will be able to link their sheet to the DM's party panel, so HP and conditions sync both ways. The data model already marks each party member as app-tracked or player-tracked to prepare for this.
-- Cloud sync to replace `localStorage`.
+- An MCP server so AI assistants can work with campaigns.

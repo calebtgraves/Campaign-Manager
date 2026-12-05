@@ -1,0 +1,28 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "campaign-manager",
+	"main": "worker/index.js",
+	"compatibility_date": "2026-12-01",
+	// Needed by the auth library in Phase 1.
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		// Unknown paths fall back to index.html (the app uses a hash router, so this rarely matters).
+		"not_found_handling": "single-page-application",
+		// These paths always go to the Worker, never to the asset layer or the SPA fallback.
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"observability": {
+		"enabled": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "campaign-manager-db",
+			"database_id": "ffdef704-bd4b-4594-a4e2-3f50c3d84b74"
+		}
+	]
+}

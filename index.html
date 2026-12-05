@@ -12,6 +12,11 @@
       rel="stylesheet"
     />
     <title>Campaign Codex</title>
+    <style>
+      /* The theme's page colour before the stylesheets arrive, so a reload never flashes white. */
+      html { background: #0e0a0a; }
+      html[data-theme='light'] { background: #f3ede3; }
+    </style>
     <script>
       // Apply the saved light/dark theme before first paint (see src/lib/theme.js).
       ;(function () {
@@ -22,13 +27,7 @@
     </script>
   </head>
   <body>
-    <div id="root">
-      <!-- Static splash: shown until React mounts (and keeps a heading for the template's test). -->
-      <div class="splash">
-        <h1>Campaign Codex</h1>
-        <p>Opening the tome…</p>
-      </div>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

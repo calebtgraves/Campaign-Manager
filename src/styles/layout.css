@@ -758,3 +758,72 @@
   }
 }
 
+
+/* Signed-in user, at the foot of the sidebar */
+.sidebar__account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.25rem 0.1rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.sidebar__account-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.sidebar__account-text strong,
+.sidebar__account-text span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__account-text strong {
+  font-size: 0.86rem;
+}
+
+.sidebar__account-text span {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Campaigns couldn't load (App.jsx) */
+.app-error {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+}
+
+/* Top bar: changes that haven't reached the server yet */
+.save-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 82, 90, 0.3);
+  background: var(--crimson-soft);
+  color: var(--red-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}

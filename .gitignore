@@ -1,2 +1,9 @@
 node_modules
 dist
+
+CLAUDE.md
+
+# Cloudflare
+.wrangler
+.dev.vars*
+!.dev.vars.example

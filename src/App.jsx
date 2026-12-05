@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Welcome from './pages/Welcome'
 import { useCampaign } from './state/CampaignContext'
-import { LoadingState } from './components/ui'
+import { ErrorState, LoadingState } from './components/ui'
 
 // Each page is its own chunk so the first load stays small.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -27,8 +27,17 @@ const page = (Component) => (
 )
 
 export default function App() {
-  const { campaign } = useCampaign()
+  const { campaign, status, loadError, reload } = useCampaign()
 
+  // Campaigns load quickly; show the plain themed page rather than flashing a loader.
+  if (status === 'loading') return null
+  if (status === 'error') {
+    return (
+      <div className="app-error">
+        <ErrorState error={loadError} onRetry={reload} />
+      </div>
+    )
+  }
   // No campaigns yet (first visit, or the last one was deleted).
   if (!campaign) return <Welcome />
 

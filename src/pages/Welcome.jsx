@@ -26,12 +26,15 @@ export default function Welcome() {
   const fileRef = useRef(null)
   const navigate = useNavigate()
 
-  const create = (event) => {
+  const [busy, setBusy] = useState(false)
+
+  const create = async (event) => {
     event.preventDefault()
-    if (!name.trim()) return
-    createCampaign(name.trim())
+    if (!name.trim() || busy) return
+    setBusy(true)
     // A new campaign starts on its settings (name, table rules, calendar, coins).
-    navigate('/campaign-settings')
+    if (await createCampaign(name.trim())) navigate('/campaign-settings')
+    else setBusy(false)
   }
 
   const onImport = async (event) => {
@@ -40,8 +43,7 @@ export default function Welcome() {
     if (!file) return
     try {
       const data = await readBackup(file)
-      importCampaign(data)
-      navigate('/')
+      if (await importCampaign(data)) navigate('/')
     } catch (error) {
       toast(`Import failed: ${error.message}`, { tone: 'danger' })
     }
@@ -77,7 +79,7 @@ export default function Welcome() {
               <span className="field__label">Campaign name</span>
               <input className="input welcome__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. The Sunken Crown" autoFocus />
             </label>
-            <button className="btn btn--primary btn--lg" type="submit" disabled={!name.trim()}>
+            <button className="btn btn--primary btn--lg" type="submit" disabled={!name.trim() || busy}>
               Create campaign
             </button>
           </form>

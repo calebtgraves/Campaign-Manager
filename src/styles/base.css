@@ -261,26 +261,6 @@ kbd {
   background-clip: padding-box;
 }
 
-/* Static splash (before React mounts) */
-.splash {
-  min-height: 100vh;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  gap: 0.5rem;
-}
-
-.splash h1 {
-  font-family: var(--font-brand);
-  font-size: 3rem;
-  color: var(--gold);
-  font-weight: 600;
-}
-
-.splash p {
-  color: var(--text-muted);
-}
-
 /* ---------- Utilities ---------- */
 .muted {
   color: var(--text-muted);

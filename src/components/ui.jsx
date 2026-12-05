@@ -40,9 +40,9 @@ export function EmptyState({ icon: Icon, title, children, action }) {
 
 export function LoadingState({ label = 'Loading…' }) {
   return (
-    <div className="loading-state" role="status">
+    // Icon only on screen; the label is for screen readers.
+    <div className="loading-state" role="status" aria-label={label}>
       <Loader2 className="spin" aria-hidden="true" />
-      <span>{label}</span>
     </div>
   )
 }

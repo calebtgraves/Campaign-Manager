@@ -8,10 +8,12 @@ import {
   BookOpen,
   Castle,
   ChevronDown,
+  CloudOff,
   Coins,
   Dices,
   Feather,
   LayoutDashboard,
+  LogOut,
   Menu,
   ScrollText,
   Settings,
@@ -27,6 +29,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react'
+import { useAuth } from '../state/AuthContext'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
 import { formatClock, toGameDate } from '../lib/calendar'
@@ -118,8 +121,7 @@ function CampaignSwitcher() {
                 placeholder: 'e.g. The Sunken Crown',
                 confirmLabel: 'Create campaign',
               })
-              if (name) {
-                createCampaign(name)
+              if (name && (await createCampaign(name))) {
                 toast(`Started “${name}”`, { tone: 'success' })
                 navigate('/campaign-settings') // a new campaign starts on its settings
               }
@@ -197,14 +199,53 @@ function Sidebar({ open, onNavigate }) {
           <Settings size={18} aria-hidden="true" />
           <span>App settings</span>
         </NavLink>
+        <AccountRow />
         <p className="sidebar__credit">SRD 5.1 content via dnd5eapi.co</p>
       </div>
     </aside>
   )
 }
 
+/** The signed-in user, with a sign-out button. Unsaved work (an NPC draft) is checked first. */
+function AccountRow() {
+  const { user, signOut } = useAuth()
+  const { confirmLeave } = useUi()
+  const initials = (user.name || user.email)
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  return (
+    <div className="sidebar__account">
+      {user.image ? (
+        <img className="sidebar__avatar" src={user.image} alt="" referrerPolicy="no-referrer" />
+      ) : (
+        <span className="sidebar__avatar" aria-hidden="true">
+          {initials}
+        </span>
+      )}
+      <div className="sidebar__account-text">
+        <strong>{user.name}</strong>
+        <span>{user.email}</span>
+      </div>
+      <button
+        className="btn btn--ghost btn--icon"
+        title="Sign out"
+        aria-label="Sign out"
+        onClick={async () => {
+          if (await confirmLeave()) signOut()
+        }}
+      >
+        <LogOut size={16} />
+      </button>
+    </div>
+  )
+}
+
 function Topbar({ onMenu }) {
-  const { campaign } = useCampaign()
+  const { campaign, saveState } = useCampaign()
   const { setTrayOpen, trayOpen, theme, setThemePreference } = useUi()
   const navigate = useNavigate()
   const date = toGameDate(campaign.calendar.now, campaign.calendar.config)
@@ -234,6 +275,12 @@ function Topbar({ onMenu }) {
       )}
 
       <div className="topbar__spacer" />
+
+      {saveState === 'error' && (
+        <span className="save-error" role="status" title="Changes are kept in this tab and saved as soon as the server can be reached.">
+          <CloudOff size={15} aria-hidden="true" /> Not saved yet. Retrying…
+        </span>
+      )}
 
       <button
         className="btn btn--subtle btn--icon"

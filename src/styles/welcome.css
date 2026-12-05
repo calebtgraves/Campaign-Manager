@@ -177,3 +177,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Sign-in screen (same card as Welcome)
+   ========================================================================== */
+
+.signin__google {
+  gap: 0.6rem;
+}
+
+.signin__error {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(226, 82, 90, 0.3);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--crimson-soft);
+  color: var(--red-text);
+  font-size: 0.88rem;
+}
+
+.welcome__body .segmented__option {
+  flex: 1;
+  justify-content: center;
+}
