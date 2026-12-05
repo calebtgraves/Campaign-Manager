@@ -8,11 +8,17 @@
 		"nodejs_compat"
 	],
 	"assets": {
+		// Lets the Worker read the app's own data tables (public/data) for the MCP generators.
+		"binding": "ASSETS",
 		// Unknown paths fall back to index.html (the app uses a hash router, so this rarely matters).
 		"not_found_handling": "single-page-application",
 		// These paths always go to the Worker, never to the asset layer or the SPA fallback.
 		"run_worker_first": [
-			"/api/*"
+			"/api/*",
+			"/mcp",
+			"/authorize",
+			"/oauth/*",
+			"/.well-known/*"
 		]
 	},
 	"observability": {
@@ -23,6 +29,13 @@
 			"binding": "DB",
 			"database_name": "campaign-manager-db",
 			"database_id": "ffdef704-bd4b-4594-a4e2-3f50c3d84b74"
+		}
+	],
+	// OAuth clients, grants and tokens for the MCP server (@cloudflare/workers-oauth-provider).
+	"kv_namespaces": [
+		{
+			"binding": "OAUTH_KV",
+			"id": "b9988b610c4340549db67d1b158d6a6c"
 		}
 	]
 }

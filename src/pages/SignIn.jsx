@@ -4,7 +4,7 @@
  */
 import { useState } from 'react'
 import { Moon, ScrollText, Sun } from 'lucide-react'
-import { authClient } from '../lib/auth'
+import { authClient, signInNext } from '../lib/auth'
 import { useUi } from '../state/UiContext'
 import { Ornaments, Segmented } from '../components/ui'
 import '../styles/welcome.css'
@@ -66,7 +66,10 @@ export default function SignIn({ sessionError }) {
     setBusy('google')
     setError(null)
     const origin = window.location.origin
-    const result = await authClient.signIn.social({ provider: 'google', callbackURL: `${origin}/`, errorCallbackURL: `${origin}/` })
+    // Keep ?next= (connecting an AI assistant) through the round trip to Google.
+    const next = signInNext()
+    const callbackURL = next ? `${origin}/?next=${encodeURIComponent(next)}` : `${origin}/`
+    const result = await authClient.signIn.social({ provider: 'google', callbackURL, errorCallbackURL: callbackURL })
     // Success navigates away to Google, so only a failure lands here.
     if (result?.error) {
       setError(describe(result.error))
@@ -98,6 +101,7 @@ export default function SignIn({ sessionError }) {
         <section className="welcome__body">
           <h2 className="section-title">{signingUp ? 'Create your account' : 'Welcome back'}</h2>
           <p className="muted">
+            {signInNext() ? 'Sign in to connect an AI assistant to your campaigns. ' : ''}
             {signingUp ? 'Your campaigns are saved to your account, so they follow you to any device.' : 'Sign in to open your campaigns.'}
           </p>
 

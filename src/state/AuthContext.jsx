@@ -3,7 +3,7 @@
  * session, so everything inside it can rely on useAuth().user being set.
  */
 import { createContext, useCallback, useContext, useMemo } from 'react'
-import { authClient } from '../lib/auth'
+import { authClient, signInNext } from '../lib/auth'
 import SignIn from '../pages/SignIn'
 
 const AuthContext = createContext(null)
@@ -22,6 +22,13 @@ export function AuthGate({ children }) {
   // The session check is quick; show the plain themed page rather than flashing a loader.
   if (isPending && !data) return null
   if (!data?.user) return <SignIn sessionError={error} />
+
+  // Signed in on the way to connecting an AI assistant: go back to its consent page.
+  const next = signInNext()
+  if (next) {
+    window.location.replace(next)
+    return null
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

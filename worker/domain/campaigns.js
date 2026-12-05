@@ -164,13 +164,30 @@ export async function createCampaign(db, userId, input, { replace = false } = {}
  * Each section saves only if nobody else has changed it since; sections are
  * independent, so some can save while others conflict.
  *
+ * With { atomic: true } it's all or nothing: if any section conflicts, nothing
+ * is saved and every section comes back as a conflict.
+ *
  * Returns { saved: { [section]: newVersion }, conflicts: { [section]: { data, version } } }.
  */
-export async function saveSections(db, userId, campaignId, changes) {
+export async function saveSections(db, userId, campaignId, changes, { atomic = false } = {}) {
   await requireRole(db, userId, campaignId, CAN_EDIT)
   const now = Date.now()
   const entries = Object.entries(changes?.sections || {})
   const statements = []
+
+  // Guards first: each fails the statement (and so rolls back the whole batch) if a
+  // section's version has moved. json('') is used because it's an error in SQLite.
+  if (atomic) {
+    for (const [section, { baseVersion }] of entries) {
+      statements.push(
+        db
+          .prepare(
+            `SELECT CASE WHEN COALESCE((SELECT "version" FROM "campaign_section" WHERE "campaignId" = ? AND "section" = ?), 0) = ? THEN 1 ELSE json('') END`,
+          )
+          .bind(campaignId, section, baseVersion),
+      )
+    }
+  }
 
   if (changes?.name !== undefined) {
     statements.push(db.prepare('UPDATE "campaign" SET "name" = ?, "updatedAt" = ? WHERE "id" = ?').bind(cleanName(changes.name), now, campaignId))
@@ -194,7 +211,15 @@ export async function saveSections(db, userId, campaignId, changes) {
   }
   if (!statements.length) return { saved: {}, conflicts: {} }
 
-  const results = await db.batch(statements)
+  let results
+  try {
+    results = await db.batch(statements)
+  } catch (error) {
+    if (atomic && /malformed JSON/i.test(String(error?.message))) {
+      return { saved: {}, conflicts: await readSections(db, campaignId, entries.map(([section]) => section)) }
+    }
+    throw error
+  }
   const saved = {}
   const lost = []
   entries.forEach(([section, { baseVersion }], i) => {
@@ -208,4 +233,50 @@ export async function saveSections(db, userId, campaignId, changes) {
 export async function deleteCampaign(db, userId, campaignId) {
   await requireRole(db, userId, campaignId, ['owner'])
   await db.prepare('DELETE FROM "campaign" WHERE "id" = ?').bind(campaignId).run()
+}
+
+/* ---------- read-modify-write, for the MCP tools ---------- */
+
+/** A campaign as the app sees it (migrated), plus the role and section versions. */
+export async function loadCampaign(db, userId, campaignId) {
+  const server = await getCampaign(db, userId, campaignId)
+  const raw = { id: server.id, name: server.name, createdAt: server.createdAt }
+  for (const [key, section] of Object.entries(server.sections)) raw[key] = section.data
+  const versions = {}
+  for (const key of SECTIONS) versions[key] = server.sections[key]?.version ?? 0
+  return { campaign: migrate(raw), role: server.role, versions }
+}
+
+/**
+ * The server-side twin of the app's update(fn): loads the campaign, applies
+ * fn (which returns the next campaign, immutably, like update() in the app),
+ * and saves the sections that changed. If someone else changed one of those
+ * sections in the meantime, it waits a moment and runs fn again on fresh data
+ * (up to MAX_ATTEMPTS times), so fn must be safe to repeat. This lets an AI
+ * assistant make several changes at once without losing any.
+ *
+ * fn may also return { campaign, result } to pass a value back to the caller.
+ * Returns { campaign, result }.
+ */
+const MAX_ATTEMPTS = 8
+
+export async function mutateCampaign(db, userId, campaignId, fn) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    // Back off a little more each time, with jitter so parallel callers spread out.
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * (15 + Math.random() * 35)))
+    const { campaign, role, versions } = await loadCampaign(db, userId, campaignId)
+    if (!CAN_EDIT.includes(role)) throw forbidden('You can’t change this campaign')
+    const out = await fn(campaign)
+    const next = out && out.campaign && 'result' in out ? out.campaign : out
+    const result = out && out.campaign && 'result' in out ? out.result : undefined
+    if (!next || next === campaign) return { campaign, result }
+
+    const changes = { sections: {} }
+    if (next.name !== campaign.name) changes.name = next.name
+    for (const key of SECTIONS) if (next[key] !== campaign[key]) changes.sections[key] = { data: next[key], baseVersion: versions[key] }
+    const { conflicts } = await saveSections(db, userId, campaignId, changes, { atomic: true })
+    if (!Object.keys(conflicts).length) return { campaign: next, result }
+    // Another write landed first. Nothing was saved (atomic), so fn runs again on fresh data.
+  }
+  throw new DomainError('The campaign is being changed too quickly elsewhere. Try again in a moment.', 409)
 }

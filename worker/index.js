@@ -3,11 +3,26 @@
  *
  * Static files (the React build) are served by Cloudflare's asset layer before
  * this code runs. Only the paths listed in `run_worker_first` in
- * wrangler.jsonc (/api/*, later /mcp) reach this handler.
+ * wrangler.jsonc reach it:
+ *
+ *   /api/*          the app's API (Hono): auth, campaigns
+ *   /mcp            the MCP server for AI assistants (OAuth bearer token required)
+ *   /authorize      the consent page MCP clients send the DM to
+ *   /oauth/*        OAuth token and client registration endpoints
+ *   /.well-known/*  OAuth discovery metadata
+ *
+ * OAuthProvider wraps everything: it serves the OAuth endpoints, checks tokens
+ * on /mcp, and passes all other requests to the Hono app.
  */
+import { OAuthProvider } from '@cloudflare/workers-oauth-provider'
+import { createMcpHandler } from 'agents/mcp/server'
 import { Hono } from 'hono'
-import { getAuth, loadSession, requireUser } from './auth'
+import { APP_ORIGINS, getAuth, loadSession, requireUser } from './auth'
+import { buildMcpServer, SCOPES } from './mcp/server'
+import { getAuthorize, postAuthorize } from './oauth/authorize'
 import campaigns from './routes/campaigns'
+
+/* ---------- the app's API ---------- */
 
 const app = new Hono()
 const api = new Hono()
@@ -38,5 +53,52 @@ api.route('/campaigns', campaigns)
 api.all('*', (c) => c.json({ error: 'Not found' }, 404))
 
 app.route('/api', api)
+app.get('/authorize', getAuthorize)
+app.post('/authorize', postAuthorize)
 
-export default app
+/* ---------- MCP ---------- */
+
+// Reached only with a valid token: ctx.props is what the consent page stored, ctx.auth the token's scopes.
+const mcpApi = {
+  fetch(request, env, ctx) {
+    const userId = ctx.props?.userId
+    if (!userId) return new Response('Unauthorized', { status: 401 })
+    const scopes = ctx.auth?.scope ?? []
+    const origin = new URL(request.url).origin
+    const handler = createMcpHandler(() => buildMcpServer({ env, origin, userId, scopes }), { route: '/mcp' })
+    return handler(request, env, ctx)
+  },
+}
+
+/* ---------- OAuth around it all ---------- */
+
+// The resource URL differs between localhost and production, so build one provider per origin.
+const providers = new Map()
+
+function providerFor(origin) {
+  if (!providers.has(origin)) {
+    providers.set(
+      origin,
+      new OAuthProvider({
+        apiRoute: '/mcp',
+        apiHandler: mcpApi,
+        defaultHandler: app,
+        authorizeEndpoint: '/authorize',
+        tokenEndpoint: '/oauth/token',
+        clientRegistrationEndpoint: '/oauth/register',
+        scopesSupported: [SCOPES.read, SCOPES.write, 'offline_access'],
+        resourceMetadata: { resource: `${origin}/mcp`, authorization_servers: [origin] },
+        accessTokenTTL: 60 * 60, // an hour; clients refresh with their refresh token
+      }),
+    )
+  }
+  return providers.get(origin)
+}
+
+export default {
+  fetch(request, env, ctx) {
+    const requestOrigin = new URL(request.url).origin
+    const origin = APP_ORIGINS.includes(requestOrigin) ? requestOrigin : APP_ORIGINS[0]
+    return providerFor(origin).fetch(request, env, ctx)
+  },
+}

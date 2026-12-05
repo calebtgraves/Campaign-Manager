@@ -60,6 +60,10 @@ Both JSON data sets are published with the site and loaded with `fetch()` at run
 
 ---
 
+## Connecting an AI assistant (MCP)
+
+The app is also an MCP server at `/mcp`, so assistants such as Claude can read and update your campaigns: party, NPCs (rolled from the same tables as the NPCs page), journal and the in-game clock. Add `https://<your-app>/mcp` as a custom connector; you'll be asked to sign in and approve access, and you can grant read-only access by unticking "Make changes".
+
 ## Project structure
 
 ```
@@ -70,7 +74,7 @@ src/
 ├─ components/           Layout, dice tray, stat block, pickers, editors, shared UI
 ├─ pages/                One file per screen
 └─ styles/               Design tokens + component and page styles
-worker/                  Cloudflare Worker: auth, /api/campaigns, domain layer
+worker/                  Cloudflare Worker: auth, /api/campaigns, MCP server + OAuth, domain layer
 migrations/              D1 (SQLite) schema migrations
 docs/screenshots/        README images
 ```
@@ -91,4 +95,4 @@ Local secrets go in `.dev.vars` (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOG
 ## Roadmap
 
 - **Player app.** The other half of the original Character Creator. Players will be able to link their sheet to the DM's party panel, so HP and conditions sync both ways. The data model already marks each party member as app-tracked or player-tracked to prepare for this.
-- An MCP server so AI assistants can work with campaigns.
+- More MCP tools (combat, encounters, loot, compendium) and live updates in the open app.
