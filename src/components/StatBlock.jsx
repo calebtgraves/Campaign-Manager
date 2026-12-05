@@ -11,6 +11,7 @@ import { ErrorState, LoadingState } from './ui'
 import { useLibrary } from '../state/LibraryContext'
 import { isHomebrewIndex } from '../state/useMonsters'
 import { RollChip, RollableText } from './Rollable'
+import { useSpellMatcher } from './SpellLink'
 
 function formatSpeed(speed = {}) {
   return Object.entries(speed)
@@ -34,6 +35,18 @@ function profGroups(proficiencies = []) {
   return { saves, skills }
 }
 
+const isSpellcasting = (entry) => /spellcasting/i.test(entry.name || '')
+
+/** A Spellcasting entry: its lines kept, and the spells it lists open their card. */
+function SpellcastingText({ text, label }) {
+  const spells = useSpellMatcher()
+  return (
+    <span className="statblock__spellcasting">
+      <RollableText text={text} label={label} spells={spells} />
+    </span>
+  )
+}
+
 function Section({ title, entries, label, intro }) {
   if (!entries?.length) return null
   return (
@@ -46,7 +59,11 @@ function Section({ title, entries, label, intro }) {
             {entry.name}
             {entry.usage ? ` (${formatUsage(entry.usage)})` : ''}.
           </strong>{' '}
-          <RollableText text={entry.desc} label={`${label} · ${entry.name}`} />
+          {isSpellcasting(entry) ? (
+            <SpellcastingText text={entry.desc} label={`${label} · ${entry.name}`} />
+          ) : (
+            <RollableText text={entry.desc} label={`${label} · ${entry.name}`} />
+          )}
         </p>
       ))}
     </section>

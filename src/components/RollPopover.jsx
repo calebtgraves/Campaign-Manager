@@ -3,50 +3,18 @@
  * stat block). It sits above the anchor, or below when there isn't room, follows it
  * as the page or a panel scrolls, and stays until dismissed or the user clicks elsewhere.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { RefreshCw, X } from 'lucide-react'
 import { naturalResult } from '../lib/dice'
 import { cx } from '../lib/util'
 import { useUi } from '../state/UiContext'
-
-const GAP = 8 // space between the anchor and the popover
-const EDGE = 8 // keep this far from the viewport edges
+import { useAnchoredPosition } from './AnchoredPopover'
 
 export default function RollPopover() {
   const { rollPopover, closeRollPopover, roll } = useUi()
   const ref = useRef(null)
-  const [pos, setPos] = useState(null)
-
-  // Position against the anchor, and keep doing so while anything scrolls or resizes.
-  useLayoutEffect(() => {
-    if (!rollPopover) return undefined
-    const place = () => {
-      const anchor = rollPopover.anchor
-      const el = ref.current
-      if (!anchor?.isConnected) return closeRollPopover() // the thing it belonged to is gone
-      if (!el) return undefined
-      const a = anchor.getBoundingClientRect()
-      // offset sizes ignore the entrance animation's scale, so the first placement is exact
-      const width = el.offsetWidth
-      const height = el.offsetHeight
-      const roomAbove = a.top - GAP - EDGE
-      const roomBelow = window.innerHeight - a.bottom - GAP - EDGE
-      const above = roomAbove >= height || roomAbove > roomBelow
-      const top = above ? a.top - GAP - height : a.bottom + GAP
-      const left = Math.min(Math.max(EDGE, a.left + a.width / 2 - width / 2), window.innerWidth - width - EDGE)
-      const arrow = Math.min(Math.max(14, a.left + a.width / 2 - left), width - 14)
-      setPos({ top, left, above, arrow })
-      return undefined
-    }
-    place()
-    window.addEventListener('scroll', place, true) // capture: also catches scrolling panels and modals
-    window.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('scroll', place, true)
-      window.removeEventListener('resize', place)
-    }
-  }, [rollPopover, closeRollPopover])
+  const pos = useAnchoredPosition(rollPopover?.anchor, ref, closeRollPopover, rollPopover?.id)
 
   // Any click outside closes it (clicking another roll closes this one and opens that one).
   useEffect(() => {

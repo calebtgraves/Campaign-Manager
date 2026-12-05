@@ -9,6 +9,7 @@ import { toMonsterSummary, toSpellSummary } from '../../../src/lib/api'
 import { EMPTY_ITEM_FORM, formToItem, ITEM_CATEGORIES, ITEM_RARITIES, itemToForm, parseItem } from '../../../src/lib/itemParser'
 import { EMPTY_SPELL_FORM, formToSpell, LEVEL_NAMES, parseSpell, SCHOOLS, spellToForm } from '../../../src/lib/spellParser'
 import { EMPTY_FORM, formToMonster, monsterToForm, parseStatBlock } from '../../../src/lib/statblockParser'
+import { spellList } from '../../domain/compendium'
 import { CREATURE_TYPES, crSchema, itemRow, monsterRow, SIZES, spellRow, ToolError } from '../shared'
 
 /** A free-text field (the app's text inputs). */
@@ -45,8 +46,8 @@ const statBlockFields = z
     senses: field('e.g. "darkvision 60 ft., passive Perception 12"'),
     languages: field('e.g. "Common, Goblin" or "—"'),
     cr: crSchema.optional().describe('Challenge rating'),
-    traits: field(`Special traits. ${entriesHelp}`),
-    actions: field(`Actions. ${entriesHelp}`),
+    traits: field(`Special traits (not spells: use spellcasting). ${entriesHelp}`),
+    actions: field(`Actions (not spells: use spellcasting). ${entriesHelp}`),
     bonusActions: field(`Bonus actions. ${entriesHelp}`),
     reactions: field(`Reactions. ${entriesHelp}`),
     legendary: field(`Legendary actions: an optional intro paragraph, then entries. ${entriesHelp}`),
@@ -86,6 +87,44 @@ const itemFields = z
   })
   .describe('Item fields, as in the app’s editor')
 
+const ABILITY_NAMES = ['Intelligence', 'Wisdom', 'Charisma']
+
+const spellcastingSchema = z
+  .object({
+    innate: z.boolean().optional().describe('Innate spellcasting (e.g. "At will", "3/day each") rather than a spellcaster with spell slots. Default false'),
+    casterLevel: z.number().int().min(1).max(20).optional().describe('Spellcaster level, for slot-based casters, e.g. 11'),
+    ability: z.enum(ABILITY_NAMES),
+    saveDc: z.number().int().min(1).max(40).describe('Spell save DC'),
+    attackBonus: z.number().int().min(-5).max(30).optional().describe('Spell attack bonus, e.g. 7 for +7'),
+    casterClass: z.string().optional().describe('Class whose spell list it uses, e.g. "wizard" (slot-based casters)'),
+    note: z.string().optional().describe('Anything else for the intro, e.g. "requiring no material components"'),
+    groups: z
+      .array(
+        z.object({
+          label: z.string().min(1).describe('e.g. "Cantrips (at will)", "1st level (4 slots)", "At will", "3/day each", "1/day each"'),
+          spells: z.array(z.string().min(1)).min(1).describe('Exact spell names from search_spells (SRD or homebrew); add a new spell with save_spell first'),
+        }),
+      )
+      .min(1),
+  })
+  .describe(
+    'The creature’s spells. ALWAYS give spells here, never in traits or actions: this writes the standard Spellcasting (or Innate Spellcasting) trait, replacing any existing one, so the app links each spell to its details. Every spell must exist (search_spells).',
+  )
+
+/** Writes the Spellcasting trait from structured input, checking every spell exists. */
+async function spellcastingEntry(library, sc, monsterName) {
+  const known = new Map((await spellList(library)).map((s) => [s.name.toLowerCase(), s.name]))
+  const unknown = sc.groups.flatMap((g) => g.spells).filter((n) => !known.has(n.trim().toLowerCase()))
+  if (unknown.length) throw new ToolError(`Unknown spell${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}. Use search_spells for the exact name, or save_spell to add a homebrew one first.`)
+  const who = `The ${(monsterName || 'creature').toLowerCase()}`
+  const stats = `spell save DC ${sc.saveDc}${sc.attackBonus !== undefined ? `, ${sc.attackBonus >= 0 ? '+' : ''}${sc.attackBonus} to hit with spell attacks` : ''}`
+  const intro = sc.innate
+    ? `${who}'s innate spellcasting ability is ${sc.ability} (${stats}). It can innately cast the following spells${sc.note ? `, ${sc.note}` : ''}:`
+    : `${who} is ${sc.casterLevel ? `a${[8, 11, 18].includes(sc.casterLevel) ? 'n' : ''} ${sc.casterLevel}${['th', 'st', 'nd', 'rd'][sc.casterLevel % 10 > 3 || [11, 12, 13].includes(sc.casterLevel) ? 0 : sc.casterLevel % 10]}-level spellcaster` : 'a spellcaster'}. Its spellcasting ability is ${sc.ability} (${stats}). It has the following ${sc.casterClass ? `${sc.casterClass.toLowerCase()} ` : ''}spells prepared${sc.note ? ` (${sc.note})` : ''}:`
+  const lines = sc.groups.map((g) => `${sc.innate ? '' : '- '}${g.label.replace(/:\s*$/, '')}: ${g.spells.map((n) => known.get(n.trim().toLowerCase()).toLowerCase()).join(', ')}`)
+  return { name: sc.innate ? 'Innate Spellcasting' : 'Spellcasting', desc: `${intro}\n\n${lines.join('\n')}` }
+}
+
 /** Merges pasted-text results and fields into an editor form (strings, as the app's inputs give). */
 function buildForm(base, parsed, fields = {}) {
   const form = { ...base, ...(parsed?.form || {}) }
@@ -120,20 +159,27 @@ export default function register({ tool, library, changeLibrary }) {
       write: true,
       title: 'Save a homebrew stat block',
       description:
-        'Adds a homebrew stat block to the DM’s library (usable in every campaign), or edits one given its index. Give pasted stat block text (read by the app’s parser, 2014 or 2024 layout), fields, or both: fields override the text. When editing, fields left out stay as they are. Returns any parser warnings: check them.',
+        'Adds a homebrew stat block to the DM’s library (usable in every campaign), or edits one given its index. Give pasted stat block text (read by the app’s parser, 2014 or 2024 layout), fields, or both: fields override the text. When editing, fields left out stay as they are. To give it spells, use spellcasting (never traits or actions), so each spell links to its details in the app. Returns any parser warnings: check them.',
       inputSchema: z.object({
         index: z.string().optional().describe('A homebrew "hb-…" index to edit'),
         text: z.string().optional().describe('A whole stat block as copied from a page or PDF'),
         fields: statBlockFields.optional(),
+        spellcasting: spellcastingSchema.optional(),
       }),
     },
-    async ({ index, text, fields }) => {
+    async ({ index, text, fields, spellcasting }) => {
       if (!index && !text && !fields?.name) throw new ToolError('Give the stat block’s text, or fields with at least a name.')
-      const { result } = await changeLibrary((l) => {
+      const lib = spellcasting ? await library() : null
+      const { result } = await changeLibrary(async (l) => {
         const existing = index ? l.monsters.find((m) => m.index === index) : null
         if (index && !existing) throw new ToolError(`No homebrew stat block “${index}”. Use list_homebrew.`)
         const parsed = text ? parseStatBlock(text) : null
-        const monster = formToMonster(buildForm(existing ? monsterToForm(existing) : EMPTY_FORM, parsed, fields), existing)
+        let monster = formToMonster(buildForm(existing ? monsterToForm(existing) : EMPTY_FORM, parsed, fields), existing)
+        if (spellcasting) {
+          const entry = await spellcastingEntry(lib, spellcasting, monster.name)
+          const rest = (monster.special_abilities || []).filter((e) => !/spellcasting/i.test(e.name))
+          monster = { ...monster, special_abilities: [...rest, entry] }
+        }
         return {
           library: { ...l, monsters: upsert(l.monsters, monster, 'index') },
           result: { saved: monsterRow(toMonsterSummary(monster)), ...(parsed?.warnings.length ? { warnings: parsed.warnings } : {}) },
