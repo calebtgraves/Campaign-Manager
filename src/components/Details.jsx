@@ -1,0 +1,443 @@
+/**
+ * Detail views for anything the app lists — stat blocks, items, spells,
+ * conditions and loot treasure — plus the app-wide details panel.
+ *
+ * Any page can call `openDetails(target)` from useUi() to show one:
+ *   { type: 'monster', index, name }
+ *   { type: 'item', source: 'magic' | 'mundane', index, name }   (SRD item)
+ *   { type: 'item', item }                                       (item summary, e.g. homebrew)
+ *   { type: 'spell', index, name }
+ *   { type: 'condition', index, name }
+ *   { type: 'loot', entry }                                      (a loot-pile entry)
+ *   { type: 'npc', id } · { type: 'pile', id } · { type: 'encounter', id }   (campaign records)
+ *   { type: 'combat', entry }                                    (a finished combat from the journal)
+ */
+import { useNavigate } from 'react-router-dom'
+import { Castle, Pencil } from 'lucide-react'
+import { getConditions, getItemDetail, getItemList, getSpell } from '../lib/api'
+import { useAsync } from '../lib/hooks'
+import { COINS, pileValue } from '../lib/loot'
+import { NPC_FIELDS } from '../lib/npc'
+import { itemSubtitle } from '../lib/itemParser'
+import { formatCR } from '../lib/rules'
+import { formatGameDate } from '../lib/calendar'
+import { useCampaign } from '../state/CampaignContext'
+import { useUi } from '../state/UiContext'
+import Markdown from './Markdown'
+import StatBlock from './StatBlock'
+import { MonsterThumb } from './Pickers'
+import { Drawer, ErrorState, LoadingState, OpenTarget, RarityBadge } from './ui'
+
+const LEVEL_LABELS = ['Cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th']
+const VALUABLE_LABELS = { gem: 'Gemstone', art: 'Art object', trinket: 'Trinket' }
+
+function FactGrid({ facts }) {
+  const shown = facts.filter(([, v]) => v !== null && v !== undefined && v !== '')
+  if (!shown.length) return null
+  return (
+    <dl className="fact-grid">
+      {shown.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Full detail for an item summary (SRD equipment, SRD magic item, or homebrew). */
+export function ItemDetail({ item }) {
+  const { openDetails } = useUi()
+  const isCustom = item.source === 'custom' || item.custom
+  const homebrewCategory = item.homebrewCategory || item.category
+  const { data, error, loading, reload } = useAsync(() => (isCustom ? Promise.resolve(item) : getItemDetail(item)), [item.id || item.index])
+  if (loading) return <LoadingState label="Unrolling the scroll…" />
+  if (error) return <ErrorState error={error} onRetry={reload} />
+
+  const desc = isCustom ? item.desc : item.source === 'magic' ? data.desc?.slice(1) : data.desc
+  const variants = data.variants || []
+
+  return (
+    <div className="item-detail">
+      <FactGrid
+        facts={[
+          ['Category', isCustom ? `Homebrew${homebrewCategory && !['Other', 'Homebrew'].includes(homebrewCategory) ? ` · ${homebrewCategory}` : ''}` : item.category],
+          ['Type', isCustom ? itemSubtitle({ ...item, category: homebrewCategory }) : item.subtitle],
+          ['Rarity', item.rarity],
+          ['Attunement', item.source === 'magic' || item.kind === 'magic' ? (item.attunement ? `Required${item.attunementNote ? ` ${item.attunementNote}` : ''}` : 'Not required') : null],
+          ['Cost', item.cost || (item.valueGp ? `${item.valueGp} gp` : null)],
+          ['Weight', item.weight ? `${item.weight} lb.` : null],
+          ['Damage', item.damage],
+          ['Armor Class', item.armorClass],
+          ['Stealth', item.stealthDisadvantage ? 'Disadvantage' : null],
+          ['Properties', item.properties?.length ? item.properties.join(', ') : null],
+        ]}
+      />
+      {desc?.length ? <Markdown>{desc}</Markdown> : <p className="muted">{isCustom ? 'No description yet.' : 'No description in the SRD for this item.'}</p>}
+      {data.special?.length > 0 && <Markdown>{data.special}</Markdown>}
+      {variants.length > 0 && (
+        <div className="item-detail__variants">
+          <h3 className="eyebrow">Variants</h3>
+          <div className="chip-group">
+            {variants.map((v) => (
+              <button key={v.index} className="chip" onClick={() => openDetails({ type: 'item', source: 'magic', index: v.index, name: v.name })}>
+                {v.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Looks up an SRD item summary by source + index, then shows it. */
+function SrdItemDetail({ source, index }) {
+  const { data: items, error, loading, reload } = useAsync(getItemList, [])
+  if (loading) return <LoadingState label="Unrolling the scroll…" />
+  if (error) return <ErrorState error={error} onRetry={reload} />
+  const item = items.find((i) => i.source === source && i.index === index)
+  if (!item) return <p className="muted">This item isn’t in the SRD list.</p>
+  return <ItemDetail item={item} />
+}
+
+/** A spell by index (SRD, or homebrew "hb-…" from the campaign), or a `spell` object (editor preview). */
+export function SpellDetail({ index, spell = null }) {
+  const { campaign } = useCampaign()
+  const homebrew = !spell && String(index || '').startsWith('hb-')
+  const remote = useAsync(() => (spell || homebrew ? null : getSpell(index)), [index, !!spell, homebrew])
+  const data = spell || (homebrew ? campaign?.homebrew?.spells?.find((s) => s.index === index) : remote.data)
+  if (homebrew && !data) return <p className="muted">This homebrew spell has been deleted.</p>
+  if (!spell && !homebrew) {
+    if (remote.loading) return <LoadingState />
+    if (remote.error) return <ErrorState error={remote.error} onRetry={remote.reload} />
+  }
+  if (!data) return null
+  return (
+    <div className="item-detail">
+      {data.homebrew && <span className="badge badge--gold">Homebrew</span>}
+      <FactGrid
+        facts={[
+          ['Level', data.level === 0 ? `${data.school.name} cantrip` : `${LEVEL_LABELS[data.level]}-level ${data.school.name.toLowerCase()}`],
+          ['Casting time', data.casting_time + (data.ritual ? ' (ritual)' : '')],
+          ['Range', data.range],
+          ['Components', `${data.components.join(', ')}${data.material ? ` (${data.material})` : ''}`],
+          ['Duration', `${data.concentration ? 'Concentration, ' : ''}${data.duration}`],
+          ['Classes', data.classes.map((c) => c.name).join(', ')],
+        ]}
+      />
+      <Markdown>{data.desc}</Markdown>
+      {data.higher_level?.length > 0 && (
+        <div>
+          <h3 className="eyebrow">At higher levels</h3>
+          <Markdown>{data.higher_level}</Markdown>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ConditionDetail({ index }) {
+  const { data, error, loading, reload } = useAsync(getConditions, [])
+  if (loading) return <LoadingState />
+  if (error) return <ErrorState error={error} onRetry={reload} />
+  if (index === 'concentrating') {
+    return (
+      <Markdown>
+        {[
+          'Some spells require you to maintain concentration in order to keep their magic active.',
+          '- Casting another spell that requires concentration ends it.',
+          '- Taking damage requires a Constitution saving throw: DC 10 or half the damage taken, whichever is higher.',
+          '- Being incapacitated or killed ends it.',
+        ]}
+      </Markdown>
+    )
+  }
+  const condition = data.find((c) => c.index === index)
+  if (!condition) return <p className="muted">No SRD description for this condition.</p>
+  return <Markdown>{condition.desc}</Markdown>
+}
+
+/** A loot-pile entry: SRD items show full detail; gems, art, trinkets and homebrew show what we know. */
+/** The spell a spell scroll holds, opening that spell's details. */
+function ScrollSpellSection({ spell }) {
+  const { openDetails } = useUi()
+  return (
+    <div className="detail-section">
+      <h3 className="eyebrow">Spell on this scroll</h3>
+      <OpenTarget onClick={() => openDetails({ type: 'spell', index: spell.index, name: spell.name })} title={`View ${spell.name}`}>
+        <span className="grow">
+          <span className="open-target__title">{spell.name}</span>
+          <span className="open-target__meta">{spell.level === 0 ? 'Cantrip' : `Level ${spell.level}`}</span>
+        </span>
+      </OpenTarget>
+    </div>
+  )
+}
+
+function LootEntryDetail({ entry }) {
+  const { campaign } = useCampaign()
+  if (entry.ref)
+    return (
+      <>
+        {entry.spell && <ScrollSpellSection spell={entry.spell} />}
+        <SrdItemDetail source={entry.ref.source} index={entry.ref.index} />
+      </>
+    )
+  const custom = entry.customId && campaign.loot.customItems.find((c) => c.id === entry.customId)
+  if (custom) return <ItemDetail item={{ ...custom, id: `custom:${custom.id}`, source: 'custom', custom: true }} />
+  return (
+    <div className="item-detail">
+      <FactGrid
+        facts={[
+          ['Kind', VALUABLE_LABELS[entry.kind] || 'Treasure'],
+          ['Value', entry.valueGp ? `${entry.valueGp.toLocaleString()} gp each` : 'No set value'],
+          ['Quantity', entry.quantity > 1 ? entry.quantity : null],
+          ['Total', entry.valueGp && entry.quantity > 1 ? `${(entry.valueGp * entry.quantity).toLocaleString()} gp` : null],
+        ]}
+      />
+      <p className="muted">
+        {entry.kind === 'gem'
+          ? 'A gemstone from the treasure tables. Its value is what a jeweler or merchant would typically pay.'
+          : entry.kind === 'art'
+            ? 'An art object from the treasure tables. Its value is what a collector or merchant would typically pay.'
+            : entry.kind === 'trinket'
+              ? 'A curious trinket — no real value, but a great hook for a story.'
+              : 'A custom treasure entry.'}
+      </p>
+    </div>
+  )
+}
+
+/** Shown when a linked thing has since been deleted. */
+function Gone({ what }) {
+  return <p className="muted">This {what} is no longer in your campaign — it may have been deleted.</p>
+}
+
+/** A saved NPC (read-only here, with a jump to edit it on the NPCs page). */
+function NpcDetail({ id }) {
+  const { campaign } = useCampaign()
+  const { openDetails, closeDetails } = useUi()
+  const navigate = useNavigate()
+  const npc = campaign.npcs.find((n) => n.id === id)
+  if (!npc) return <Gone what="NPC" />
+  const traits = NPC_FIELDS.filter(([field]) => !['name', 'race', 'gender', 'age', 'occupation', 'alignment'].includes(field))
+  return (
+    <div className="item-detail">
+      <FactGrid
+        facts={[
+          ['Race', npc.race],
+          ['Gender', npc.gender ? npc.gender.charAt(0).toUpperCase() + npc.gender.slice(1) : null],
+          ['Age', npc.age ? `${npc.age} years` : null],
+          ['Occupation', npc.occupation],
+          ['Alignment', npc.alignment?.replace(/\b\w/g, (c) => c.toUpperCase())],
+          ['Status', npc.dead ? `Dead${npc.diedAt != null ? ` (died ${formatGameDate(npc.diedAt, campaign.calendar.config, { withTime: false })})` : ''}` : null],
+        ]}
+      />
+      <dl className="detail-list">
+        {traits
+          .filter(([field]) => npc[field])
+          .map(([field, label]) => (
+            <div key={field}>
+              <dt>{label}</dt>
+              <dd>{npc[field]}</dd>
+            </div>
+          ))}
+        {npc.notes && (
+          <div>
+            <dt>Your notes</dt>
+            <dd className="detail-list__notes">{npc.notes}</dd>
+          </div>
+        )}
+      </dl>
+      {npc.statBlock && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Stat block</h3>
+          <OpenTarget onClick={() => openDetails({ type: 'monster', index: npc.statBlock, name: npc.name })} title="View stat block">
+            <span className="grow open-target__title">{npc.statBlock.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</span>
+          </OpenTarget>
+        </div>
+      )}
+      <div className="row">
+        <button
+          className="btn btn--subtle"
+          onClick={() => {
+            closeDetails()
+            navigate('/npcs', { state: { openNpc: npc.id } })
+          }}
+        >
+          <Pencil size={15} /> Edit on the NPCs page
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** A saved or awarded loot pile; each entry opens its own details. */
+function PileDetail({ id }) {
+  const { campaign } = useCampaign()
+  const { openDetails } = useUi()
+  const pile = campaign.loot.piles.find((p) => p.id === id)
+  if (!pile) return <Gone what="loot pile" />
+  const coins = COINS.filter((c) => pile.coins[c]).map((c) => `${pile.coins[c].toLocaleString()} ${c}`)
+  return (
+    <div className="item-detail">
+      <FactGrid
+        facts={[
+          ['Total value', `${Math.round(pileValue(pile)).toLocaleString()} gp`],
+          ['Coins', coins.length ? coins.join(', ') : 'None'],
+          ['Awarded', pile.awardedAt ? new Date(pile.awardedAt).toLocaleDateString() : 'Not yet'],
+        ]}
+      />
+      {pile.items.length > 0 && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Items</h3>
+          <ul className="detail-entries">
+            {pile.items.map((item) => (
+              <li key={item.id}>
+                <OpenTarget onClick={() => openDetails({ type: 'loot', entry: item })} title={`View ${item.name}`}>
+                  <span className="grow">
+                    <span className="open-target__title">
+                      {item.quantity > 1 ? `${item.quantity}× ` : ''}
+                      {item.name}
+                      {item.spell ? ` · ${item.spell.name}` : ''}
+                    </span>
+                    <span className="open-target__meta">{item.rarity || (item.valueGp ? `${item.valueGp} gp each` : item.kind)}</span>
+                  </span>
+                </OpenTarget>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A planned encounter: its creatures, each opening its stat block. */
+function EncounterDetail({ id }) {
+  const { campaign, update } = useCampaign()
+  const { openDetails, closeDetails } = useUi()
+  const navigate = useNavigate()
+  const encounter = campaign.encounters.find((e) => e.id === id)
+  if (!encounter) return <Gone what="encounter" />
+  return (
+    <div className="item-detail">
+      {encounter.monsters.length === 0 ? (
+        <p className="muted">No creatures in this encounter.</p>
+      ) : (
+        <ul className="detail-entries">
+          {encounter.monsters.map((m) => (
+            <li key={m.index}>
+              <OpenTarget onClick={() => openDetails({ type: 'monster', index: m.index, name: m.name })} title={`View the ${m.name} stat block`}>
+                <MonsterThumb monster={m} />
+                <span className="grow">
+                  <span className="open-target__title">
+                    {m.count}× {m.name}
+                  </span>
+                  <span className="open-target__meta">
+                    CR {formatCR(m.cr)} · AC {m.ac} · HP {m.hp}
+                  </span>
+                </span>
+              </OpenTarget>
+            </li>
+          ))}
+        </ul>
+      )}
+      {encounter.notes && <p className="detail-list__notes">{encounter.notes}</p>}
+      <div className="row">
+        <button
+          className="btn btn--subtle"
+          onClick={() => {
+            update((c) => ({ ...c, activeEncounterId: encounter.id }))
+            closeDetails()
+            navigate('/encounters')
+          }}
+        >
+          <Castle size={15} /> Open in the encounter builder
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Summary of a finished combat from the journal. */
+function CombatDetail({ entry }) {
+  const { openDetails } = useUi()
+  return (
+    <div className="item-detail">
+      <FactGrid
+        facts={[
+          ['Rounds', entry.rounds],
+          ['XP earned', entry.xp !== undefined ? entry.xp.toLocaleString() : null],
+          ['Defeated', entry.defeated?.length],
+        ]}
+      />
+      {entry.defeated?.length > 0 && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Defeated</h3>
+          <ul className="detail-entries">
+            {entry.defeated.map((d, i) =>
+              d.index ? (
+                <li key={i}>
+                  <OpenTarget onClick={() => openDetails({ type: 'monster', index: d.index, name: d.name })} title={`View the ${d.name} stat block`}>
+                    <span className="grow open-target__title">{d.name}</span>
+                  </OpenTarget>
+                </li>
+              ) : (
+                <li key={i} className="detail-entries__plain">
+                  {d.name}
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DetailBody({ target }) {
+  switch (target.type) {
+    case 'npc':
+      return <NpcDetail id={target.id} />
+    case 'pile':
+      return <PileDetail id={target.id} />
+    case 'encounter':
+      return <EncounterDetail id={target.id} />
+    case 'combat':
+      return <CombatDetail entry={target.entry} />
+    case 'monster':
+      return <StatBlock index={target.index} />
+    case 'item':
+      return target.item ? <ItemDetail item={target.item} /> : <SrdItemDetail source={target.source} index={target.index} />
+    case 'spell':
+      return <SpellDetail index={target.index} />
+    case 'condition':
+      return <ConditionDetail index={target.index} />
+    case 'loot':
+      return <LootEntryDetail entry={target.entry} />
+    default:
+      return null
+  }
+}
+
+function titleFor(target) {
+  if (!target) return ''
+  if (target.name) return target.name
+  if (target.item) return target.item.name
+  if (target.entry) return target.entry.name
+  return ''
+}
+
+/** The single app-wide details panel. It sits above dialogs so it can open from inside one. */
+export default function DetailsHost() {
+  const { details, closeDetails } = useUi()
+  const rarity = details?.item?.rarity || details?.entry?.rarity
+  return (
+    <Drawer open={!!details} onClose={closeDetails} title={titleFor(details)} top actions={rarity ? <RarityBadge rarity={rarity} /> : null}>
+      {details && <DetailBody key={`${details.type}:${details.index || details.id || details.item?.id || details.entry?.id}`} target={details} />}
+    </Drawer>
+  )
+}

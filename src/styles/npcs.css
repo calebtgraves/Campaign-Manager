@@ -1,0 +1,543 @@
+/* ==========================================================================
+   NPC generator & roster
+   ========================================================================== */
+
+.npcs__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.npc-generator {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.npc-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 0.9rem;
+  align-items: end;
+}
+
+.npc-options__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.npc-options__actions kbd {
+  margin-left: 0.25rem;
+  color: rgba(255, 244, 230, 0.7);
+  border-color: rgba(255, 244, 230, 0.25);
+}
+
+.npc-card {
+  overflow: hidden;
+  animation: rise 0.3s var(--ease);
+}
+
+.npc-card__header {
+  position: relative;
+  display: flex;
+  gap: 1.1rem;
+  padding: 1.5rem 9rem 1.25rem 1.5rem;
+  background:
+    radial-gradient(80% 120% at 0% 0%, rgba(145, 26, 26, 0.32), transparent 65%),
+    radial-gradient(60% 100% at 100% 0%, rgba(242, 207, 114, 0.06), transparent 70%);
+  border-bottom: 1px solid var(--border);
+}
+
+.npc-card__corner {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Section-wide lock / re-roll buttons */
+.npc-section__controls {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+}
+
+.npc-section__controls .icon-toggle {
+  width: 28px;
+  height: 28px;
+}
+
+.npc-section__controls .icon-toggle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.icon-toggle.is-partial {
+  color: var(--gold);
+  opacity: 0.6;
+}
+
+.npc-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.npc-card__crest {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  font-family: var(--font-brand);
+  font-size: 2.6rem;
+  color: #f8d775;
+  background: linear-gradient(160deg, #4a1517, #1e0b0c);
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 207, 114, 0.4),
+    0 12px 26px -12px rgba(145, 26, 26, 0.9);
+}
+
+.npc-field--name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Editable fields look like plain text until hovered or focused. */
+.npc-name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0.3rem;
+  margin-left: -0.3rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.npc-name-input:hover,
+.npc-field__input:hover {
+  border-color: var(--border-strong);
+}
+
+.npc-name-input:focus,
+.npc-field__input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  background: rgb(var(--shade) / calc(0.2 * var(--shade-k)));
+  box-shadow: var(--ring);
+}
+
+.npc-card__headline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.npc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.65rem;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--shade) / calc(0.22 * var(--shade-k)));
+  font-size: 0.86rem;
+  text-transform: capitalize;
+  cursor: text;
+}
+
+.npc-pill:has(select) {
+  cursor: pointer;
+}
+
+.npc-pill:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.npc-pill__input,
+.npc-pill__select {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.86rem;
+  text-transform: capitalize;
+}
+
+.npc-pill__input:focus,
+.npc-pill__select:focus {
+  outline: none;
+}
+
+.npc-pill__input--number {
+  width: 3ch;
+  text-align: right;
+}
+
+.npc-pill__select {
+  cursor: pointer;
+}
+
+.npc-pill__select option {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.npc-pill__suffix {
+  color: var(--text-muted);
+  text-transform: none;
+}
+
+.npc-pill.is-locked {
+  border-color: rgba(242, 207, 114, 0.5);
+  background: var(--gold-soft);
+}
+
+.npc-field__controls {
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+
+.npc-pill:hover .npc-field__controls,
+.npc-field:hover .npc-field__controls,
+.npc-field.is-locked .npc-field__controls,
+.npc-pill.is-locked .npc-field__controls,
+.npc-field__controls:focus-within {
+  opacity: 1;
+}
+
+.npc-card__groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.npc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.npc-group + .npc-group {
+  border-left: 1px solid var(--border);
+}
+
+.npc-group .eyebrow {
+  margin: 0;
+}
+
+.npc-field {
+  padding: 0.5rem 0.6rem;
+  margin: 0 -0.6rem;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.npc-field:hover {
+  background: rgb(var(--tint) / calc(0.025 * var(--tint-k)));
+}
+
+.npc-field.is-locked {
+  background: var(--gold-soft);
+}
+
+.npc-field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.npc-field__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.npc-field__input {
+  display: block;
+  width: calc(100% + 0.6rem);
+  margin: 0.1rem -0.3rem 0;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.93rem;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+
+.npc-card__notes {
+  padding: 0 1.25rem 1rem;
+}
+
+.npc-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--border);
+  background: rgb(var(--shade) / calc(0.15 * var(--shade-k)));
+}
+
+.npc-card__stat {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.npc-card__stat-select {
+  width: 260px;
+  max-width: 100%;
+}
+
+.npc-card__stat-select .autocomplete__input {
+  min-height: 32px;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  font-size: 0.86rem;
+}
+
+.npc-card__saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--green-text);
+}
+
+.hook-card {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+
+.hook-card > svg {
+  margin-top: 0.2rem;
+  flex: none;
+}
+
+.hook-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.hook-line p {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+/* Roster */
+.npc-roster {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: calc(100vh - var(--topbar-height) - 2rem);
+}
+
+.npc-roster__header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.npc-roster__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  overflow-y: auto;
+}
+
+.npc-roster__item {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.3rem 0.3rem 0;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.15s;
+}
+
+.npc-roster__item:hover {
+  border-color: rgba(242, 207, 114, 0.22);
+}
+
+.npc-roster__item.is-active {
+  border-color: rgba(242, 207, 114, 0.5);
+  background: var(--surface-2);
+}
+
+.npc-roster__item > button.grow {
+  display: flex;
+  flex-direction: column;
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+}
+
+.npc-roster__name {
+  font-weight: 600;
+}
+
+.npc-roster__meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.npc-roster__meta::first-letter {
+  text-transform: uppercase;
+}
+
+.npc-roster__time {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+
+@media (max-width: 1200px) {
+  .npc-card__groups {
+    grid-template-columns: 1fr;
+  }
+
+  .npc-group + .npc-group {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 960px) {
+  .npcs__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .npc-roster {
+    position: static;
+    max-height: none;
+  }
+
+  .npc-options {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .npc-options__actions {
+    grid-column: 1 / -1;
+  }
+
+  .npc-options__actions .btn {
+    flex: 1;
+  }
+}
+
+/* ---------- Locked fields: read-only until unlocked ---------- */
+.npc-pill.is-locked,
+.npc-pill.is-locked .npc-pill__input,
+.npc-pill.is-locked .npc-pill__select,
+.npc-field.is-locked .npc-field__input,
+.npc-field--name.is-locked .npc-name-input {
+  cursor: default;
+}
+
+.npc-pill.is-locked .npc-pill__select:disabled {
+  opacity: 1;
+  color: var(--text);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.npc-pill.is-locked:focus-within {
+  border-color: rgba(242, 207, 114, 0.5);
+  box-shadow: none;
+}
+
+.npc-name-input:read-only:hover,
+.npc-name-input:read-only:focus,
+.npc-field__input:read-only:hover,
+.npc-field__input:read-only:focus {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.npc-field__controls .icon-toggle:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* ---------- Dead NPCs ---------- */
+.npc-card.is-dead .npc-card__crest {
+  color: var(--text-muted);
+  background: linear-gradient(160deg, #3a3434, #1a1717);
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / calc(0.18 * var(--tint-k)));
+}
+
+.npc-card.is-dead .npc-card__header {
+  background: radial-gradient(80% 120% at 0% 0%, rgb(var(--tint) / calc(0.06 * var(--tint-k))), transparent 65%);
+}
+
+.npc-dead-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--tint) / calc(0.06 * var(--tint-k)));
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.npc-dead-badge__when {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.npc-roster__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.npc-roster__item.is-dead .npc-roster__name {
+  color: var(--text-muted);
+}
+
+.npc-roster__item.is-dead .npc-roster__meta,
+.npc-roster__item.is-dead .npc-roster__time {
+  opacity: 0.7;
+}

@@ -1,0 +1,298 @@
+/* ==========================================================================
+   Settings
+   ========================================================================== */
+
+/* Masonry: cards flow down two columns and stack tightly, with no row gaps. */
+.settings__grid {
+  columns: 2 420px;
+  column-gap: 1.25rem;
+}
+
+.settings__grid > * {
+  break-inside: avoid;
+  margin-bottom: 1.25rem;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.campaign-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.campaign-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.4rem 0.35rem 0;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.campaign-list li.is-active {
+  border-color: rgba(242, 207, 114, 0.4);
+  background: var(--gold-soft);
+}
+
+.campaign-list li > .grow {
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem 0.75rem;
+  text-align: left;
+}
+
+.month-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 1rem;
+}
+
+.month-editor__row {
+  display: grid;
+  grid-template-columns: 22px 1fr 72px auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.month-editor__row .input--narrow {
+  width: 100%;
+}
+
+.settings-danger {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red-text);
+}
+
+.settings-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+
+@media (max-width: 600px) {
+  .month-editor {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Weekday chips (TagListEditor) ---------- */
+.tag-list {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0.3rem;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--shade) / calc(0.22 * var(--shade-k)));
+  cursor: text;
+}
+
+.tag-list:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.tag-list__chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.15rem 0.2rem 0.15rem 0.25rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 0.88rem;
+  cursor: grab;
+  user-select: none;
+  transition:
+    border-color 0.15s,
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.tag-list__chip:hover {
+  border-color: rgba(242, 207, 114, 0.45);
+}
+
+/* Where the dragged chip will land: an empty dashed slot the same size. */
+.tag-list__chip.is-dragging {
+  border: 1px dashed var(--gold);
+  background: var(--gold-soft);
+  box-shadow: none;
+}
+
+.tag-list__chip.is-dragging > * {
+  visibility: hidden;
+}
+
+/* The chip in your hand: lifted, tilted, following the pointer. */
+.tag-list__ghost {
+  position: fixed;
+  z-index: 150;
+  pointer-events: none;
+  border-color: var(--gold);
+  background: var(--surface-2);
+  box-shadow:
+    0 14px 28px -10px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgba(242, 207, 114, 0.35);
+  transform: rotate(-3deg) scale(1.04);
+  cursor: grabbing;
+  transition: none;
+  animation: tag-lift 0.12s var(--ease);
+}
+
+@keyframes tag-lift {
+  from {
+    transform: rotate(0) scale(1);
+  }
+}
+
+.tag-list__ghost .tag-list__name {
+  font-weight: 550;
+}
+
+body.is-grabbing,
+body.is-grabbing * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Touch: the grip is the drag handle (the rest of the chip lets a swipe scroll the row). */
+.tag-list__grip {
+  touch-action: none;
+}
+
+.tag-list__grip {
+  color: var(--text-faint);
+}
+
+.tag-list__order {
+  min-width: 1.1em;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.tag-list__name {
+  padding: 0.1rem 0.25rem;
+  border-radius: 6px;
+  font-weight: 550;
+  cursor: text;
+}
+
+.tag-list__name:hover {
+  background: rgb(var(--tint) / calc(0.06 * var(--tint-k)));
+}
+
+.tag-list__remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--text-faint);
+}
+
+.tag-list__remove:hover:not(:disabled) {
+  color: var(--crimson-bright);
+  background: rgb(var(--tint) / calc(0.06 * var(--tint-k)));
+}
+
+.tag-list__remove:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.tag-list__edit {
+  flex: none;
+  padding: 0.25rem 0.45rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-focus);
+  background: var(--surface-2);
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+
+.tag-list__edit:focus {
+  outline: none;
+}
+
+/* The last "chip" in the row: scroll to the end to add another. */
+.tag-list__add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 170px;
+  padding: 0 0.5rem;
+  border-radius: 9px;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-faint);
+}
+
+.tag-list__add:focus-within {
+  border-style: solid;
+  border-color: var(--border-focus);
+}
+
+.tag-list__add input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.9rem;
+}
+
+.tag-list__add input:focus {
+  outline: none;
+}
+
+/* One row of chips that scrolls sideways; faded edges show there's more. */
+.tag-list__scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--tint) / calc(0.2 * var(--tint-k))) transparent;
+}
+
+.tag-list__scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.tag-list__scroll::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgb(var(--tint) / calc(0.2 * var(--tint-k)));
+}
+
+.tag-list__scroll.fade-left {
+  mask-image: linear-gradient(90deg, transparent, #000 28px);
+}
+
+.tag-list__scroll.fade-right {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+.tag-list__scroll.fade-left.fade-right {
+  mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}

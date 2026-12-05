@@ -1,0 +1,395 @@
+/* ==========================================================================
+   Campaign Codex — design tokens, reset, typography
+   The palette modernizes the original Character Creator: oxblood leather,
+   gold leaf (#f8d775) and parchment, as a dark or light layered UI.
+   ========================================================================== */
+
+/* Theme-independent tokens */
+:root {
+  /* Brand */
+  --oxblood: #911a1a;
+  --oxblood-deep: #591818;
+  --crimson: #c2343c;
+  --crimson-bright: #e2525a;
+  --crimson-soft: rgba(226, 82, 90, 0.14);
+
+  /* Semantic */
+  --success: #5cc28a;
+  --success-soft: rgba(92, 194, 138, 0.14);
+  --warning: #e9a94f;
+  --warning-soft: rgba(233, 169, 79, 0.14);
+  --info: #6fa8e6;
+  --info-soft: rgba(111, 168, 230, 0.14);
+  --arcane: #b08cf0;
+  --arcane-soft: rgba(176, 140, 240, 0.14);
+
+  /* Parchment (stat blocks) */
+  --parchment: #f5ead2;
+  --parchment-2: #ecdcb8;
+  --parchment-ink: #2b1d15;
+  --parchment-red: #8c1f22;
+
+  /* Type */
+  --font-brand: 'Grenze Gotisch', 'Grenze', Georgia, serif;
+  --font-display: 'Grenze', Georgia, serif;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+
+  /* Shape & depth */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sidebar-width: 256px;
+  --topbar-height: 64px;
+}
+
+/* ---------- Theme colors ----------
+   Dark is the default. The dashboard banner is "leather" and keeps the dark
+   palette in both themes, so it's listed here too. */
+:root,
+[data-theme='light'] .theme-dark-island {
+  --bg: #0e0a0a;
+  --bg-raised: #140f0f;
+  --surface: #1a1314;
+  --surface-2: #211819;
+  --surface-3: #2a1f20;
+  --surface-hover: #2f2324;
+  --raised: var(--surface-3);
+  --border: rgba(242, 207, 114, 0.08);
+  --border-strong: rgba(242, 207, 114, 0.16);
+  --border-focus: rgba(242, 207, 114, 0.55);
+  --text: #f2eadf;
+  --text-muted: #b4a597;
+  --text-faint: #7f7066;
+  --text-strong: #fff6e8;
+  --gold: #f2cf72;
+  --gold-strong: #f8d775;
+  --gold-deep: #c9a24a;
+  --gold-soft: rgba(242, 207, 114, 0.12);
+  --gold-glow: rgba(242, 207, 114, 0.25);
+  --on-gold: #2a1a0c;
+  --green-text: #8ee0b2;
+  --red-text: #ff9aa0;
+  --blue-text: #9cc6f2;
+  --purple-text: #cdb4f7;
+  --amber-text: #f3c27f;
+  --orange-text: #f5b27c;
+  /* Overlays: --tint lightens (hover), --shade darkens (input wells) */
+  --tint: 255 255 255;
+  --tint-k: 1;
+  --shade: 0 0 0;
+  --shade-k: 1;
+  --topbar-bg: rgba(14, 10, 10, 0.78);
+  --sidebar-bg:
+    radial-gradient(140% 50% at 0% 0%, rgba(145, 26, 26, 0.35), transparent 60%),
+    radial-gradient(100% 40% at 100% 100%, rgba(242, 207, 114, 0.06), transparent 70%),
+    linear-gradient(180deg, #1c0f10, #120b0b);
+  --brand-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  --glass: rgba(26, 19, 20, 0.96);
+  --bg-glow-1: rgba(145, 26, 26, 0.16);
+  --bg-glow-2: rgba(242, 207, 114, 0.05);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 30px 60px -20px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.4);
+  --ring: 0 0 0 3px rgba(242, 207, 114, 0.22);
+  color-scheme: dark;
+  color: var(--text);
+}
+
+/* Light: parchment pages bound in the same oxblood leather */
+[data-theme='light'] {
+  --bg: #f3ede3;
+  --bg-raised: #faf6ef;
+  --surface: #fffdf8;
+  --surface-2: #f8f2e8;
+  --surface-3: #efe6d7;
+  --surface-hover: #ebe1d0;
+  --raised: #ffffff;
+  --border: rgba(96, 60, 28, 0.12);
+  --border-strong: rgba(96, 60, 28, 0.2);
+  --border-focus: rgba(156, 106, 16, 0.6);
+  --text: #2b1d16;
+  --text-muted: #6b5848;
+  --text-faint: #978575;
+  --text-strong: #1a0f0a;
+  --gold: #946410;
+  --gold-strong: #8a5a08;
+  --gold-deep: #a5741c;
+  --gold-soft: rgba(176, 124, 20, 0.12);
+  --gold-glow: rgba(176, 124, 20, 0.25);
+  --on-gold: #ffffff;
+  --green-text: #1d7547;
+  --red-text: #b3262e;
+  --blue-text: #245f9e;
+  --purple-text: #6a45bd;
+  --amber-text: #94570b;
+  --orange-text: #b0501a;
+  --crimson-soft: rgba(194, 52, 60, 0.1);
+  --tint: 80 48 20;
+  --tint-k: 1.2;
+  --shade: 110 70 30;
+  --shade-k: 0.2;
+  --topbar-bg: rgba(250, 246, 239, 0.85);
+  --sidebar-bg:
+    radial-gradient(140% 50% at 0% 0%, rgba(145, 26, 26, 0.08), transparent 60%),
+    radial-gradient(100% 40% at 100% 100%, rgba(176, 124, 20, 0.08), transparent 70%),
+    linear-gradient(180deg, #f8f1e5, #efe5d4);
+  --brand-shadow: none;
+  --glass: rgba(255, 253, 248, 0.97);
+  --bg-glow-1: rgba(145, 26, 26, 0.06);
+  --bg-glow-2: rgba(176, 124, 20, 0.07);
+  --shadow-sm: 0 1px 2px rgba(80, 50, 20, 0.1);
+  --shadow: 0 10px 28px -14px rgba(80, 50, 20, 0.28), 0 2px 6px rgba(80, 50, 20, 0.07);
+  --shadow-lg: 0 30px 60px -22px rgba(80, 50, 20, 0.38), 0 8px 20px rgba(80, 50, 20, 0.1);
+  --ring: 0 0 0 3px rgba(176, 124, 20, 0.2);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, var(--bg-glow-1), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, var(--bg-glow-2), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgba(242, 207, 114, 0.3);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  padding: 0.1em 0.45em;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--shade) / calc(0.25 * var(--shade-k)));
+  color: var(--text-muted);
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Static splash (before React mounts) */
+.splash {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+
+.splash h1 {
+  font-family: var(--font-brand);
+  font-size: 3rem;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.splash p {
+  color: var(--text-muted);
+}
+
+/* ---------- Utilities ---------- */
+.muted {
+  color: var(--text-muted);
+}
+
+.faint {
+  color: var(--text-faint);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.gold {
+  color: var(--gold);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.row--wrap {
+  flex-wrap: wrap;
+}
+
+.row--between {
+  justify-content: space-between;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.stack--sm {
+  gap: 0.5rem;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(226, 82, 90, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(226, 82, 90, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

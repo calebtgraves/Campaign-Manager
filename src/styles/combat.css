@@ -1,0 +1,879 @@
+/* ==========================================================================
+   Combat tracker
+   ========================================================================== */
+
+.combat-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.combat-start__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.8rem;
+  padding: 3rem 2rem;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 90% at 50% 0%, rgba(145, 26, 26, 0.35), transparent 70%),
+    var(--surface);
+}
+
+.combat-start__hero .section-title {
+  font-size: 2.2rem;
+}
+
+.combat-start__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.combat-start__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgb(var(--tint) / calc(0.02 * var(--tint-k)));
+}
+
+.combat-start__list strong,
+.combat-start__list .faint {
+  display: block;
+}
+
+/* Header */
+.combat-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  background:
+    radial-gradient(60% 140% at 0% 50%, rgba(145, 26, 26, 0.3), transparent 70%),
+    var(--surface);
+}
+
+.combat-header__round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #4a1517, #210b0c);
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 207, 114, 0.35),
+    0 10px 24px -10px rgba(145, 26, 26, 0.9);
+}
+
+.combat-header__round .eyebrow {
+  font-size: 0.6rem;
+  color: #c9a24a;
+}
+
+.combat-header__round strong {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #f8d775;
+}
+
+.combat-header__info {
+  flex: 1;
+  min-width: 220px;
+}
+
+.combat-header__name {
+  width: 100%;
+  padding: 0 0.3rem;
+  margin-left: -0.3rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 500;
+}
+
+.combat-header__name:hover {
+  border-color: var(--border);
+}
+
+.combat-header__name:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.combat-header__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.keys-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+  padding: 0.7rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  animation: rise 0.2s var(--ease);
+}
+
+.combat__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.combat__toolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+/* Initiative list */
+.initiative-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Shared by the rows and the column labels above them, so they line up. */
+.initiative-list,
+.initiative-head {
+  --combatant-cols: 64px minmax(0, 1fr) 92px 150px 66px;
+}
+
+.initiative-head {
+  display: grid;
+  grid-template-columns: var(--combatant-cols);
+  gap: 0.9rem;
+  padding: 0 0.8rem 0.4rem 0.7rem;
+  border: 1px solid transparent;
+  border-top: 0;
+  border-bottom: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.initiative-head > span:nth-child(1),
+.initiative-head > span:nth-child(3) {
+  text-align: center;
+}
+
+.combatant {
+  --accent: var(--text-faint);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--combatant-cols);
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 0.8rem 0.7rem 0.7rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    box-shadow 0.25s,
+    opacity 0.2s;
+  animation: rise 0.25s var(--ease);
+}
+
+.combatant::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  opacity: 0.8;
+}
+
+.combatant--pc {
+  --accent: var(--info);
+}
+
+.combatant--monster {
+  --accent: var(--crimson-bright);
+}
+
+.combatant--npc {
+  --accent: var(--arcane);
+}
+
+.combatant--lair {
+  --accent: var(--gold);
+}
+
+.combatant.is-turn {
+  border-color: rgba(242, 207, 114, 0.55);
+  background:
+    linear-gradient(90deg, rgba(242, 207, 114, 0.12), rgba(242, 207, 114, 0.02) 60%),
+    var(--surface-2);
+  box-shadow:
+    0 0 0 3px rgba(242, 207, 114, 0.1),
+    0 12px 30px -14px rgba(242, 207, 114, 0.35);
+}
+
+.combatant.is-turn::after {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  border: 7px solid transparent;
+  border-left-color: var(--gold);
+  transform: translateY(-50%);
+}
+
+.combatant.is-defeated {
+  opacity: 0.45;
+}
+
+.combatant.is-defeated .combatant__name {
+  text-decoration: line-through;
+}
+
+.combatant__init {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.init-input {
+  width: 56px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--shade) / calc(0.3 * var(--shade-k)));
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--gold-strong);
+}
+
+.init-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.init-input::placeholder {
+  color: var(--text-faint);
+}
+
+.combatant__roll {
+  position: absolute;
+  right: -2px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.combatant:hover .combatant__roll,
+.combatant__roll:focus-visible {
+  opacity: 1;
+}
+
+.combatant__roll:hover {
+  color: var(--gold);
+}
+
+.combatant__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.combatant__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.combatant__name {
+  font-weight: 650;
+  font-size: 1.02rem;
+  text-align: left;
+}
+
+.combatant__name:not(:disabled):hover {
+  color: var(--gold);
+}
+
+.combatant__name:disabled {
+  cursor: default;
+}
+
+.kind-badge {
+  padding: 0.05rem 0.4rem;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kind-badge--pc {
+  background: var(--info-soft);
+  color: var(--blue-text);
+}
+
+.kind-badge--monster {
+  background: var(--crimson-soft);
+  color: var(--red-text);
+}
+
+.kind-badge--npc {
+  background: var(--arcane-soft);
+  color: var(--purple-text);
+}
+
+.kind-badge--lair {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.combatant__conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 22px;
+  padding: 0 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  background: var(--warning-soft);
+  color: var(--amber-text);
+  border: 1px solid rgba(233, 169, 79, 0.25);
+}
+
+.condition svg {
+  opacity: 0.6;
+}
+
+.condition:hover svg {
+  opacity: 1;
+}
+
+.condition__rounds {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(var(--shade) / calc(0.3 * var(--shade-k)));
+  font-size: 0.65rem;
+}
+
+.condition--conc {
+  background: var(--arcane-soft);
+  color: var(--purple-text);
+  border-color: rgba(176, 140, 240, 0.3);
+}
+
+.condition--add {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-faint);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.combatant:hover .condition--add,
+.combatant.is-turn .condition--add,
+.condition--add:focus-visible {
+  opacity: 1;
+}
+
+.condition--add:hover {
+  color: var(--gold);
+  border-color: rgba(242, 207, 114, 0.4);
+}
+
+.condition-add {
+  position: relative;
+}
+
+.condition-picker {
+  top: calc(100% + 6px);
+  left: 0;
+  width: 320px;
+  padding: 0.75rem;
+}
+
+.condition-picker__rounds label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 0.6rem;
+}
+
+.condition-picker__rounds .input {
+  width: 64px;
+  min-height: 30px;
+}
+
+.condition-picker__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.condition-picker__grid .chip {
+  min-height: 26px;
+  font-size: 0.76rem;
+}
+
+.combatant__ac {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.combatant__ac svg {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  color: rgba(242, 207, 114, 0.16);
+  fill: rgba(242, 207, 114, 0.04);
+  pointer-events: none;
+}
+
+.ac-input {
+  position: relative;
+  width: 46px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.ac-input:hover {
+  border-color: var(--border);
+}
+
+.ac-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  background: rgb(var(--shade) / calc(0.3 * var(--shade-k)));
+}
+
+.combatant__hp {
+  min-width: 0;
+}
+
+.hp-button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  text-align: left;
+  transition: all 0.15s;
+}
+
+.hp-button:hover {
+  border-color: var(--border-strong);
+  background: rgb(var(--shade) / calc(0.2 * var(--shade-k)));
+}
+
+.hp-button__numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hp-button__numbers strong {
+  font-size: 1.15rem;
+}
+
+.hp-button__numbers > span {
+  color: var(--text-faint);
+  font-size: 0.85rem;
+}
+
+.hp-button__temp {
+  color: var(--blue-text) !important;
+  font-weight: 650;
+}
+
+.combatant__external {
+  display: inline-block;
+  padding: 0.3rem 0.55rem;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  font-size: 0.76rem;
+  color: var(--text-faint);
+}
+
+.combatant__actions {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.combatant__actions .is-on {
+  color: var(--crimson-bright);
+}
+
+.death-saves {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.death-saves__track {
+  display: flex;
+  gap: 4px;
+}
+
+.death-saves__pip {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.death-saves__track.is-success {
+  color: var(--success);
+}
+
+.death-saves__track.is-fail {
+  color: var(--crimson-bright);
+}
+
+.death-saves__pip.is-filled {
+  background: currentColor;
+}
+
+/* Side panel */
+.combat__side {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100vh - var(--topbar-height) - 2rem);
+}
+
+.combat__statblock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.combat__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.6rem;
+  padding: 2rem 1.5rem;
+}
+
+.combat-log {
+  flex: none;
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.combat-log ul {
+  list-style: none;
+  margin: 0;
+  padding: 0.6rem 1rem 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.combat-log li {
+  display: flex;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  animation: rise 0.2s var(--ease);
+}
+
+.combat-log__round {
+  flex: none;
+  min-width: 28px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--gold-deep);
+  padding-top: 0.1rem;
+}
+
+/* HP modal */
+.hp-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.hp-target {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.hp-target:hover {
+  background: rgb(var(--tint) / calc(0.03 * var(--tint-k)));
+}
+
+.hp-target.is-on {
+  background: var(--gold-soft);
+}
+
+.hp-target .chip {
+  min-height: 24px;
+  padding: 0 0.5rem;
+}
+
+.end-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.end-summary > div {
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: rgb(var(--shade) / calc(0.22 * var(--shade-k)));
+  border: 1px solid var(--border);
+}
+
+.end-summary dt {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.end-summary dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+
+@media (max-width: 1200px) {
+  .combat__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .combat__side {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .combat-start {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Rows stack into two lines here, so column labels no longer apply. */
+  .initiative-head {
+    display: none;
+  }
+
+  .combatant {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'init main actions'
+      'init ac hp';
+  }
+
+  .combatant__init {
+    grid-area: init;
+  }
+
+  .combatant__main {
+    grid-area: main;
+  }
+
+  .combatant__actions {
+    grid-area: actions;
+  }
+
+  .combatant__ac {
+    grid-area: ac;
+    justify-content: flex-start;
+  }
+
+  .combatant__hp {
+    grid-area: hp;
+    min-width: 130px;
+  }
+
+  .combat__toolbar {
+    flex-wrap: wrap;
+  }
+}
+
+/* NPC picker */
+.npc-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+}
+
+.npc-pick-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgb(var(--tint) / calc(0.02 * var(--tint-k)));
+}
+
+.npc-pick-list .open-target__title svg {
+  display: inline;
+  vertical-align: -1px;
+}
+
+/* The tagline is a sentence, not a title. */
+.npc-pick-list__meta {
+  text-transform: none;
+}
+
+.npc-pick-list__meta::first-letter {
+  text-transform: uppercase;
+}
+
+.npc-pick-list li.is-dead .open-target__title {
+  color: var(--text-muted);
+}
+
+/* End combat: per-NPC "Dead" / "XP" checks */
+.end-npc {
+  cursor: default;
+  background: rgb(var(--tint) / calc(0.03 * var(--tint-k)));
+}
+
+.end-npc__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.end-npc__check:hover {
+  background: rgb(var(--tint) / calc(0.05 * var(--tint-k)));
+}
+
+.end-npc__check.is-on {
+  color: var(--text);
+}
+
+/* Cards with a stat block open it from anywhere on the card (like OpenTarget elsewhere). */
+.combatant.is-viewable {
+  cursor: pointer;
+}
+
+/* An overlay, so the active-turn colouring underneath still shows. */
+.combatant.is-viewable:hover {
+  background-image: linear-gradient(rgb(var(--tint) / calc(0.04 * var(--tint-k))), rgb(var(--tint) / calc(0.04 * var(--tint-k))));
+}
+
+.combatant.is-viewable:hover .combatant__name {
+  color: var(--gold);
+}
+
+.combatant__eye {
+  flex: none;
+  color: var(--text-faint);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.combatant.is-viewable:hover .combatant__eye {
+  opacity: 1;
+}
+
+/* Controls keep their own cursors. */
+.combatant.is-viewable input {
+  cursor: text;
+}

@@ -1,0 +1,55 @@
+import { lazy, Suspense } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import Welcome from './pages/Welcome'
+import { useCampaign } from './state/CampaignContext'
+import { LoadingState } from './components/ui'
+
+// Each page is its own chunk so the first load stays small.
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Combat = lazy(() => import('./pages/Combat'))
+const Encounters = lazy(() => import('./pages/Encounters'))
+const Party = lazy(() => import('./pages/Party'))
+const Npcs = lazy(() => import('./pages/Npcs'))
+const Journal = lazy(() => import('./pages/Journal'))
+const Loot = lazy(() => import('./pages/Loot'))
+const Monsters = lazy(() => import('./pages/Monsters'))
+const Items = lazy(() => import('./pages/Items'))
+const Reference = lazy(() => import('./pages/Reference'))
+const SettingsPage = lazy(() => import('./pages/Settings'))
+const CampaignSettings = lazy(() => import('./pages/CampaignSettings'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+const page = (Component) => (
+  <Suspense fallback={<LoadingState label="Turning the page…" />}>
+    <Component />
+  </Suspense>
+)
+
+export default function App() {
+  const { campaign } = useCampaign()
+
+  // No campaigns yet (first visit, or the last one was deleted).
+  if (!campaign) return <Welcome />
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={page(Dashboard)} />
+        <Route path="combat" element={page(Combat)} />
+        <Route path="encounters" element={page(Encounters)} />
+        <Route path="party" element={page(Party)} />
+        <Route path="npcs" element={page(Npcs)} />
+        <Route path="journal" element={page(Journal)} />
+        <Route path="loot" element={page(Loot)} />
+        <Route path="stat-blocks" element={page(Monsters)} />
+        <Route path="monsters" element={<Navigate to="/stat-blocks" replace />} />
+        <Route path="items" element={page(Items)} />
+        <Route path="reference" element={page(Reference)} />
+        <Route path="campaign-settings" element={page(CampaignSettings)} />
+        <Route path="settings" element={page(SettingsPage)} />
+        <Route path="*" element={page(NotFound)} />
+      </Route>
+    </Routes>
+  )
+}

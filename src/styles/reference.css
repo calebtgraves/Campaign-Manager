@@ -1,0 +1,153 @@
+/* ==========================================================================
+   Reference: conditions, rules, spells
+   ========================================================================== */
+
+.condition-card h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.45rem;
+  color: var(--gold);
+  margin-bottom: 0.5rem;
+}
+
+.condition-card .prose {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.condition-card .prose ul {
+  padding-left: 1.1rem;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.rules__tree {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  max-height: calc(100vh - var(--topbar-height) - 2rem);
+  overflow-y: auto;
+  padding-bottom: 0.6rem;
+}
+
+.rules__search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.rules__tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rules__tree > ul {
+  padding: 0.4rem;
+}
+
+.rule-node {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 8px;
+}
+
+.rule-node:hover {
+  background: rgb(var(--tint) / calc(0.03 * var(--tint-k)));
+}
+
+.rule-node.is-active {
+  background: var(--gold-soft);
+}
+
+.rule-node.is-active .rule-node__name {
+  color: var(--gold);
+}
+
+.rule-node__caret {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text-faint);
+  transition: transform 0.15s var(--ease);
+}
+
+.rule-node__caret.is-open {
+  transform: rotate(90deg);
+}
+
+.rule-node__name {
+  flex: 1;
+  padding: 0.35rem 0.3rem;
+  text-align: left;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.rule-node__name:hover {
+  color: var(--text);
+}
+
+.rules__content {
+  min-height: 400px;
+}
+
+.rule-text h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 2.2rem;
+  margin-bottom: 0.8rem;
+}
+
+.rule-text__crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--gold-deep);
+}
+
+.rule-text__crumb:hover {
+  color: var(--gold);
+}
+
+.rule-text .prose {
+  max-width: 76ch;
+}
+
+.rule-text__children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.spell-level {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .rules {
+    grid-template-columns: 1fr;
+  }
+
+  .rules__tree {
+    position: static;
+    max-height: 320px;
+  }
+}

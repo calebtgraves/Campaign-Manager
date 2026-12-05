@@ -1,0 +1,343 @@
+/* ==========================================================================
+   Dashboard
+   ========================================================================== */
+
+.dash-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  flex-wrap: wrap;
+  padding: 3rem 3rem 2.6rem;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  border-color: rgba(242, 207, 114, 0.18);
+  /* Modern leather cover: oxblood gradients with a soft gold sheen */
+  background:
+    radial-gradient(80% 140% at 0% 0%, rgba(145, 26, 26, 0.55), transparent 60%),
+    radial-gradient(60% 120% at 100% 100%, rgba(89, 24, 24, 0.6), transparent 70%),
+    radial-gradient(40% 60% at 85% 10%, rgba(242, 207, 114, 0.12), transparent 70%),
+    linear-gradient(135deg, #2a1012, #160b0c);
+}
+
+.dash-hero .ornaments {
+  opacity: 0.55;
+}
+
+.dash-hero__text {
+  position: relative;
+  max-width: 720px;
+}
+
+.dash-hero__title {
+  margin: 0.3rem 0 0.6rem;
+  font-family: var(--font-brand);
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  font-weight: 600;
+  line-height: 0.95;
+  color: var(--gold-strong);
+  text-shadow:
+    0 2px 0 rgb(var(--shade) / calc(0.5 * var(--shade-k))),
+    0 0 40px rgba(242, 207, 114, 0.18);
+}
+
+.dash-hero__date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1.02rem;
+  font-weight: 550;
+}
+
+.dash-hero__date svg {
+  color: var(--gold);
+}
+
+.dash-hero__time {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.dash-hero__actions {
+  position: relative;
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-card .card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.dash-combat.is-live {
+  border-color: rgba(226, 82, 90, 0.35);
+  background:
+    radial-gradient(80% 60% at 100% 0%, rgba(194, 52, 60, 0.18), transparent 70%),
+    var(--surface);
+}
+
+.dash-combat__name {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+}
+
+.dash-mini-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dash-mini-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+
+.dash-mini-list li.is-turn {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.dash-mini-list li.is-defeated {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.dash-mini-list .mono {
+  min-width: 22px;
+}
+
+.dash-mini-hp {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgb(var(--tint) / calc(0.07 * var(--tint-k)));
+  overflow: hidden;
+}
+
+.dash-mini-hp > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+}
+
+.dash-party {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.dash-party li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.dash-party strong,
+.dash-party .faint {
+  display: block;
+}
+
+.dash-party__hp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.dash-inspiration {
+  background:
+    radial-gradient(80% 80% at 100% 0%, rgba(176, 140, 240, 0.12), transparent 70%),
+    var(--surface);
+}
+
+.dash-inspiration__hook {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+
+.dash-inspiration__trinket {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.dash-inspiration__trinket svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--arcane);
+}
+
+.dash-journal {
+  grid-column: span 2;
+}
+
+.dash-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.dash-events li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.dash-events__body {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.dash-events__dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 0.45rem;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.dash-events__dot.is-combat {
+  background: var(--crimson-bright);
+}
+
+.dash-events__dot.is-npc {
+  background: var(--arcane);
+}
+
+.dash-events__dot.is-rest,
+.dash-events__dot.is-time {
+  background: var(--info);
+}
+
+.dash-events__dot.is-session {
+  background: var(--success);
+}
+
+.dash-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.quick-tile {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 0.8rem;
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+  border-radius: 14px;
+}
+
+.quick-tile__icon {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.quick-tile__label {
+  font-weight: 600;
+}
+
+.quick-tile__hint {
+  grid-column: 2;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+}
+
+.quick-tile__arrow {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  color: var(--text-faint);
+  transition:
+    transform 0.2s var(--ease),
+    color 0.2s;
+}
+
+.quick-tile:hover .quick-tile__arrow {
+  color: var(--gold);
+  transform: translateX(3px);
+}
+
+@media (max-width: 1150px) {
+  .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-journal {
+    grid-column: auto;
+  }
+
+  .dash-hero {
+    padding: 2rem 1.5rem;
+  }
+}
+
+.dash-events__static {
+  display: flex;
+}
+
+.dash-events__title {
+  white-space: normal;
+}

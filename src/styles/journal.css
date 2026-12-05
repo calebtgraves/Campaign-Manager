@@ -1,0 +1,384 @@
+/* ==========================================================================
+   Journal: clock, calendar, timeline
+   ========================================================================== */
+
+.journal__layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.journal__side {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Clock — background shifts with the time of day */
+.clock {
+  --sky-a: rgba(111, 168, 230, 0.3);
+  --sky-b: rgba(242, 207, 114, 0.12);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.2rem;
+  padding: 1.6rem 1.25rem 1.1rem;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 70% at 50% 0%, var(--sky-a), transparent 70%),
+    radial-gradient(60% 60% at 100% 100%, var(--sky-b), transparent 70%),
+    var(--surface);
+  transition: background 0.6s;
+}
+
+.clock--dawn {
+  --sky-a: rgba(233, 149, 79, 0.35);
+  --sky-b: rgba(176, 140, 240, 0.15);
+}
+
+.clock--morning,
+.clock--midday {
+  --sky-a: rgba(242, 207, 114, 0.3);
+  --sky-b: rgba(111, 168, 230, 0.15);
+}
+
+.clock--afternoon {
+  --sky-a: rgba(242, 180, 100, 0.28);
+  --sky-b: rgba(111, 168, 230, 0.12);
+}
+
+.clock--dusk {
+  --sky-a: rgba(194, 52, 60, 0.38);
+  --sky-b: rgba(176, 140, 240, 0.18);
+}
+
+.clock--night,
+.clock--deep-night {
+  --sky-a: rgba(80, 90, 180, 0.3);
+  --sky-b: rgba(176, 140, 240, 0.1);
+}
+
+.clock__sky {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 0.4rem;
+  border-radius: 50%;
+  color: var(--gold-strong);
+  background: rgb(var(--shade) / calc(0.25 * var(--shade-k)));
+  box-shadow: 0 0 40px var(--sky-a);
+}
+
+.clock__time {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock__date {
+  font-weight: 600;
+  margin-top: 0.3rem;
+}
+
+.clock__year {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.clock__presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.clock__presets .btn {
+  padding: 0 0.35rem;
+  font-size: 0.76rem;
+}
+
+.clock__custom {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  gap: 0.4rem;
+  width: 100%;
+  margin: 0.5rem 0 0.4rem;
+}
+
+/* Month view */
+.month-view__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.month-view__head strong {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.2rem;
+}
+
+.month-view__grid {
+  display: grid;
+  gap: 3px;
+}
+
+.month-view__weekday {
+  text-align: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  padding-bottom: 0.2rem;
+}
+
+.month-view__day {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  transition: background 0.12s;
+}
+
+.month-view__day:hover {
+  background: rgb(var(--tint) / calc(0.05 * var(--tint-k)));
+}
+
+.month-view__day.has-entries::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.month-view__day.is-today {
+  color: var(--on-gold);
+  background: var(--gold);
+  font-weight: 700;
+}
+
+.month-view__day.is-today.has-entries::after {
+  background: var(--on-gold);
+}
+
+.month-view__day.is-selected {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+/* Composer */
+.journal__feed {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.composer__title {
+  padding: 1rem 1.2rem 0.3rem;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.composer__title:focus,
+.composer__body:focus {
+  outline: none;
+}
+
+.composer__body {
+  min-height: 100px;
+  padding: 0.3rem 1.2rem 1rem;
+  border: 0;
+  background: transparent;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.composer:focus-within {
+  border-color: rgba(242, 207, 114, 0.3);
+}
+
+.composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 1rem 0.65rem 1.2rem;
+  border-top: 1px solid var(--border);
+  background: rgb(var(--shade) / calc(0.15 * var(--shade-k)));
+}
+
+.journal__filters {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* Timeline */
+.session-group__title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.4rem;
+  color: var(--gold);
+  margin: 0.6rem 0 0.6rem;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.1rem;
+  border-left: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.timeline__item {
+  --tone: var(--gold);
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  animation: rise 0.25s var(--ease);
+}
+
+.timeline__item--combat {
+  --tone: var(--crimson-bright);
+}
+
+.timeline__item--loot {
+  --tone: var(--gold);
+}
+
+.timeline__item--npc {
+  --tone: var(--arcane);
+}
+
+.timeline__item--rest,
+.timeline__item--time {
+  --tone: var(--info);
+}
+
+.timeline__item--session {
+  --tone: var(--success);
+}
+
+.timeline__icon {
+  position: absolute;
+  left: calc(-1.1rem - 15px);
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--tone);
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent);
+}
+
+.timeline__content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.8rem 1.4rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.timeline__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.timeline__head h3 {
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+.timeline__actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.timeline__item:hover .timeline__actions,
+.timeline__actions:focus-within {
+  opacity: 1;
+}
+
+/* Entries that link to something (an NPC, a loot pile…) are open targets; others are static. */
+.timeline__static {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.timeline__title {
+  font-size: 0.98rem;
+}
+
+.timeline__body {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  font-size: 0.92rem;
+}
+
+.timeline__meta {
+  display: flex;
+  font-weight: 400;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  font-size: 0.74rem;
+  color: var(--text-faint);
+}
+
+@media (max-width: 1000px) {
+  .journal__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .journal__side {
+    position: static;
+  }
+}
+
+/* Unit picker in the custom time advance (minutes / hours / days) */
+.journal__unit {
+  width: 130px;
+  flex: none;
+}

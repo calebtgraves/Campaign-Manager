@@ -1,0 +1,90 @@
+# Campaign Codex — a Dungeon Master’s toolkit
+
+**Campaign Codex** is a client-side web app for Dungeon Masters running *Dungeons & Dragons* 5th Edition (2014 rules). It replaces the stack of browser tabs, index cards and scrap paper behind the DM screen with one app. You plan encounters against your real party and run combat with initiative, HP and conditions. You can also roll NPCs and loot, keep a session journal with an in-world calendar, and look up monsters, items, spells and rules.
+
+It started as the DM half of a D&D character creator I began a few years ago. The visual style keeps that project’s oxblood leather, gold-leaf ornaments and parchment, rebuilt as a modern dark interface.
+
+![Campaign Codex dashboard](docs/screenshots/dashboard.png)
+
+---
+
+## Features
+
+### At the table
+- **Combat tracker.** Initiative order, rounds and turns, HP with temp HP (damage and healing are picked on a scroll wheel you can also type into, beside a floating stat block with damage vulnerabilities, resistances and immunities highlighted), conditions with optional round durations, concentration-check reminders (DC = half the damage, minimum 10), death saves, a battle log and keyboard shortcuts (`N`/`Space` next turn, `P` previous, `D`/`H` damage/heal, `?` help). Roster NPCs can join from the combat page with their stat blocks (when combat ends, each downed NPC can be marked dead and, optionally, award XP), and column labels sit above the turn order. The active monster’s full stat block appears beside the turn order. Area damage can hit several targets at once, and any target can take half on a save.
+- **Encounter builder.** Builds encounters with the DMG XP thresholds and monster-count multipliers, balanced against your actual party (or a custom size and level). A live difficulty meter shows Easy / Medium / Hard / Deadly. A **random encounter** generator searches monster combinations that land in the difficulty you pick. One click sends the encounter to the combat tracker, either as a new fight or added to the one in progress.
+- **Works with real dice too.** Stat-block attack bonuses and damage dice are click-to-roll, and the result pops up right beside what you clicked until you dismiss it or click elsewhere, but every number (initiative, HP, damage) can also be typed in. Monster initiative is rolled automatically by default; turn that off in Campaign settings if you roll it at the table.
+- **Dice tray** (`R`). Build dice pools, type any notation (`2d6+3`, `4d6kh3`, `2d20kl1`), roll with advantage/disadvantage, and see a timestamped history. Natural 20s and natural 1s are highlighted. Rolls made with real dice can be logged into the same history.
+
+### Your world
+- **Party panel.** Tracking is optional for each character. The DM can track a character’s AC, HP, passives and inspiration in the app, or mark the character as *player-tracked* for players who use a physical sheet or another app. Shows passive Perception/Insight/Investigation for the whole party. Short and long rests restore HP and advance the clock.
+- **NPC generator.** Table-driven, no AI. It draws from a JSON data set I wrote and published with the app. Every field (name, race, occupation, voice, mannerism, ideal, bond, flaw, secret, stat block…) can be edited by hand, locked, or re-rolled on its own, both before and after the NPC is saved. Each section of the card can also be locked or re-rolled as a whole (individual locks are respected), and locks are saved with the NPC. Alignment rolls fit the occupation (no lawful good pickpockets), and a locked alignment steers the occupation roll. Each NPC links to an SRD stat block so they can join combat instantly. Saved NPCs go into a searchable roster with notes, and can be marked dead (logged in the journal). An unsaved NPC is never lost by accident: closing it, opening another, leaving the page or switching campaigns first asks whether to save or discard it.
+- **Loot generator.** Individual and hoard treasure modeled on the DMG tables. You can set the CR tier, scale coins, change the magic item rarity odds and categories, add gems, art objects and trinkets, and roll from a **homebrew item pool**. Locked items stay through a re-roll, and any single item can be re-rolled. Ending a combat can jump straight to loot pre-set for that fight. Each campaign picks the coins it uses (say, gold only, or no electrum); coins it doesn’t use are converted into ones it does, so treasure keeps its value. Spell scrolls come with a random spell of their level, which you can change or re-roll. Click any treasure entry to see its details.
+- **Journal and calendar.** An in-world clock and calendar. It starts as the real-world January–December calendar, and you can rename months, change their lengths and set your own weekdays with quick time advances, plus a session log. Entries are stamped with both the real date and the in-game date. Combat summaries, loot awards, rests and new NPCs are logged automatically.
+
+### Compendium
+- **Stat Blocks.** All 334 SRD monster and NPC stat blocks, filterable by CR range, type, size, alignment, movement, damage immunity/resistance/vulnerability and legendary actions. Pages load more results as you scroll, and stat blocks open in a side panel. "Encounter" asks which encounter to add the creature to, or starts a new one. **Homebrew stat blocks:** paste a stat block from anywhere (D&D Beyond, Roll20, a wiki, a PDF; 2014 or 2024 layout) and a parser fills in an editable form with a live preview, or write one from scratch. Homebrew is saved with the campaign and works everywhere SRD stat blocks do: encounters, combat, NPC stat blocks, clickable rolls.
+- **Items.** SRD equipment, magic items and your homebrew, filterable by category, rarity, attunement, weapon and armor properties, and max cost. Any item can be added to the current loot pile.
+- **Reference.** Conditions, the full SRD rules tree and a spell finder (filter by level, class, school, concentration, ritual).
+
+### Campaign management
+- Multiple campaigns, each with its own party, encounters, NPCs, loot, journal and calendar. A first visit opens a welcome screen where you name your first campaign or import a backup; nothing is created until you ask.
+- **Two settings pages.** *Campaign settings* holds everything that belongs to one campaign: name, table rules (including a "Use XP" switch for milestone levelling, which hides XP totals and awards while keeping encounter difficulty), world calendar, export and delete. *App settings* covers the whole app: theme, the campaign list, importing backups, and the SRD cache.
+- **Type-to-search dropdowns.** Every dropdown is an autocomplete: type to filter, arrow keys and Enter to pick. Fields that allow homebrew (NPC and character race, class, occupation) accept anything you type; the rest only accept an option from their list.
+- Everything is saved in `localStorage`. Export a campaign as a JSON backup from its Campaign settings and import it from App settings.
+- **Light and dark themes.** Toggle from the top bar, or pick Light / Dark / System in App settings. Light mode switches the whole app, navigation included, to warm parchment. The dashboard banner keeps its oxblood leather in both themes.
+
+| Light mode | |
+| --- | --- |
+| ![Dashboard in light mode](docs/screenshots/dashboard-light.png) | ![Combat in light mode](docs/screenshots/combat-light.png) |
+
+| Combat tracker | Encounter builder |
+| --- | --- |
+| ![Combat](docs/screenshots/combat.png) | ![Encounters](docs/screenshots/encounters.png) |
+| **Stat Blocks compendium** | **NPC generator** |
+| ![Monsters](docs/screenshots/monsters.png) | ![NPCs](docs/screenshots/npcs.png) |
+| **Loot generator** | **Party** |
+| ![Loot](docs/screenshots/loot.png) | ![Party](docs/screenshots/party.png) |
+
+---
+
+## Data sources
+
+| Source | Used for |
+| --- | --- |
+| [D&D 5e SRD API](https://www.dnd5eapi.co) (`/api/2014`, `/graphql/2014`) | Monsters, equipment, magic items, spells, conditions, rules, races and classes. Bulk lists come from the GraphQL endpoint in a single request each, so the compendium pages can filter in the browser. Details come from the REST endpoints. Responses are cached in memory and in `localStorage` for a week. |
+| [`public/data/npc-tables.json`](public/data/npc-tables.json) | My own JSON data set for the NPC generator and plot hooks: name syllables per race, occupations (each mapped to an SRD stat block), traits, ideals, bonds, flaws, secrets. |
+| [`public/data/treasure-tables.json`](public/data/treasure-tables.json) | My own JSON data set of gems, art objects and trinkets for the loot generator. |
+
+Both JSON data sets are published with the site and loaded with `fetch()` at runtime. All monster, item, spell and rule content is from the System Reference Document 5.1 under the OGL / CC-BY-4.0.
+
+---
+
+## Project structure
+
+```
+public/data/             Published JSON data sets (NPC + treasure tables)
+src/
+├─ lib/                  Pure logic: api, dice, rules, loot, npc, calendar, combat, parsers
+├─ state/                Campaign store (localStorage), UI services, cross-feature actions
+├─ components/           Layout, dice tray, stat block, pickers, editors, shared UI
+├─ pages/                One file per screen
+└─ styles/               Design tokens + component and page styles
+docs/screenshots/        README images
+```
+
+## Running locally
+
+```bash
+npm install        # first time only
+npm run dev        # dev server with hot reload (http://localhost:5173)
+npm run build      # production build into dist/
+npm run preview    # serve the production build locally
+```
+
+The build uses relative paths, so `dist/` can be served from any folder or static host.
+
+## Roadmap
+
+- **Player app.** The other half of the original Character Creator. Players will be able to link their sheet to the DM's party panel, so HP and conditions sync both ways. The data model already marks each party member as app-tracked or player-tracked to prepare for this.
+- Cloud sync to replace `localStorage`.

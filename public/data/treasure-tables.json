@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "description": "Gem, art object, and trinket tables for the Campaign Codex loot generator. Original content.",
+  "gems": {
+    "10": ["Azurite", "Banded agate", "Blue quartz", "Eye agate", "Hematite", "Lapis lazuli", "Malachite", "Moss agate", "Obsidian", "Rhodochrosite", "Tiger eye", "Turquoise"],
+    "50": ["Bloodstone", "Carnelian", "Chalcedony", "Chrysoprase", "Citrine", "Jasper", "Moonstone", "Onyx", "Quartz", "Sardonyx", "Star rose quartz", "Zircon"],
+    "100": ["Amber", "Amethyst", "Chrysoberyl", "Coral", "Garnet", "Jade", "Jet", "Pearl", "Spinel", "Tourmaline"],
+    "500": ["Alexandrite", "Aquamarine", "Black pearl", "Blue spinel", "Peridot", "Topaz"],
+    "1000": ["Black opal", "Blue sapphire", "Emerald", "Fire opal", "Opal", "Star ruby", "Star sapphire", "Yellow sapphire"],
+    "5000": ["Black sapphire", "Diamond", "Jacinth", "Ruby"]
+  },
+  "art": {
+    "25": [
+      "Silver ewer etched with river reeds",
+      "Carved bone statuette of a dancing hare",
+      "Small gold bracelet with a broken clasp",
+      "Cloth-of-gold vestments, slightly moth-eaten",
+      "Black velvet mask stitched with silver thread",
+      "Copper chalice with silver filigree",
+      "Pair of engraved bone dice",
+      "Small mirror in a painted wooden frame",
+      "Embroidered silk handkerchief",
+      "Gold locket holding a faded portrait"
+    ],
+    "250": [
+      "Gold ring set with bloodstones",
+      "Carved ivory statuette of a forgotten king",
+      "Large gold bracelet shaped like a coiled serpent",
+      "Silver necklace with a gemstone pendant",
+      "Bronze crown, dented but intact",
+      "Silk robe with gold embroidery",
+      "Large well-made tapestry of a hunting scene",
+      "Brass mug with jade inlay",
+      "Box of turquoise animal figurines",
+      "Gold birdcage with electrum filigree"
+    ],
+    "750": [
+      "Silver chalice set with moonstones",
+      "Silver-plated steel longsword with jet in the hilt",
+      "Carved harp of exotic wood with ivory inlay",
+      "Small gold idol of a sun deity",
+      "Gold dragon comb set with red garnets",
+      "Bottle stopper cork embossed with gold leaf and amethysts",
+      "Ceremonial electrum dagger with a black pearl in the pommel",
+      "Silver and gold brooch shaped like a moth",
+      "Obsidian statuette with gold fittings and inlay",
+      "Painted gold war mask"
+    ],
+    "2500": [
+      "Fine gold chain set with a fire opal",
+      "Old masterpiece painting of a stormy sea",
+      "Embroidered silk and velvet mantle set with moonstones",
+      "Platinum bracelet set with a sapphire",
+      "Embroidered glove set with jewel chips",
+      "Jeweled anklet",
+      "Gold music box that plays a lost lullaby",
+      "Gold circlet set with four aquamarines",
+      "Eye patch with a mock eye of sapphire and moonstone",
+      "Necklace string of small pink pearls"
+    ],
+    "7500": [
+      "Jeweled gold crown",
+      "Jeweled platinum ring",
+      "Small gold statuette set with rubies",
+      "Gold cup set with emeralds",
+      "Gold jewelry box with platinum filigree",
+      "Painted gold child's sarcophagus",
+      "Jade game board with solid gold playing pieces",
+      "Bejeweled ivory drinking horn with gold filigree"
+    ]
+  },
+  "trinkets": [
+    "A tiny wooden boat that always points north when placed in water",
+    "A glass eye that seems to follow you around the room",
+    "A pouch of seeds labeled only 'DO NOT PLANT'",
+    "A rusted key with a tag reading 'room 9'",
+    "A deck of cards with one card missing — the same one, every deck",
+    "A letter sealed with wax, addressed to someone who died a century ago",
+    "A small brass bell that makes no sound",
+    "A smooth stone that is always slightly warm",
+    "A doll made of corn husks wearing a tiny crown",
+    "A vial of sand that glitters faintly in moonlight",
+    "A wooden whistle carved like a fish",
+    "A silver thimble engraved with a family crest",
+    "A music sheet for a song nobody can play correctly",
+    "A clay pipe that smells faintly of cinnamon",
+    "A monocle with a crack shaped like a lightning bolt",
+    "A child's drawing of a dragon, signed and dated",
+    "A wax-sealed jar containing a single firefly that never dies",
+    "A feather quill that writes in red ink, no matter the ink",
+    "A ring made from a twisted iron nail",
+    "A tiny portrait of the party's own faces — painted long before they met"
+  ]
+}

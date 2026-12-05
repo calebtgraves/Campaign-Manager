@@ -1,0 +1,1403 @@
+{
+  "version": 1,
+  "description": "Random tables for the Campaign Codex NPC generator. Original content; races match the D&D 5e SRD.",
+  "races": {
+    "human": {
+      "weight": 40,
+      "age": [
+        16,
+        75
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Al",
+            "Bran",
+            "Cor",
+            "Dar",
+            "Ed",
+            "Gar",
+            "Hal",
+            "Jor",
+            "Kel",
+            "Mar",
+            "Ord",
+            "Ros",
+            "Tam",
+            "Wil",
+            "Ber",
+            "Fen",
+            "Leo",
+            "Os",
+            "Ral",
+            "Ste"
+          ],
+          "suffixes": [
+            "ric",
+            "den",
+            "win",
+            "mond",
+            "ard",
+            "an",
+            "ton",
+            "rick",
+            "vin",
+            "ley",
+            "bert",
+            "wick",
+            "fred",
+            "mar",
+            "ius"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Ade",
+            "Bri",
+            "Cel",
+            "Da",
+            "El",
+            "Fay",
+            "Gwen",
+            "Hel",
+            "Isa",
+            "Jes",
+            "Lia",
+            "Mae",
+            "Nel",
+            "Ro",
+            "Sel",
+            "Tes",
+            "Vi",
+            "Wyn",
+            "Ma",
+            "Ka"
+          ],
+          "suffixes": [
+            "la",
+            "nna",
+            "ra",
+            "lyn",
+            "beth",
+            "sa",
+            "wen",
+            "da",
+            "ria",
+            "na",
+            "dra",
+            "lie",
+            "ssa",
+            "th",
+            "ine"
+          ]
+        },
+        "surnames": {
+          "prefixes": [
+            "Ash",
+            "Black",
+            "Brook",
+            "Cross",
+            "Dun",
+            "Fair",
+            "Green",
+            "Hart",
+            "Iron",
+            "Mill",
+            "North",
+            "Oak",
+            "Red",
+            "Stone",
+            "Thorn",
+            "West",
+            "Wool",
+            "Copper"
+          ],
+          "suffixes": [
+            "wood",
+            "field",
+            "well",
+            "ford",
+            "smith",
+            "brook",
+            "ridge",
+            "hall",
+            "worth",
+            "gate",
+            "ley",
+            "wright",
+            "mere",
+            "stead",
+            "hollow"
+          ]
+        }
+      }
+    },
+    "dwarf": {
+      "weight": 10,
+      "age": [
+        40,
+        300
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Bal",
+            "Dur",
+            "Grom",
+            "Thor",
+            "Kaz",
+            "Bror",
+            "Orm",
+            "Rur",
+            "Har",
+            "Dag",
+            "Mor",
+            "Thrain",
+            "Gund",
+            "Brok"
+          ],
+          "suffixes": [
+            "in",
+            "rik",
+            "dak",
+            "grim",
+            "nar",
+            "dun",
+            "gar",
+            "mund",
+            "or",
+            "ak",
+            "rum",
+            "bek"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Ama",
+            "Bel",
+            "Dis",
+            "Ger",
+            "Hil",
+            "Ilda",
+            "Kat",
+            "Mag",
+            "Ris",
+            "Tor",
+            "Vis",
+            "Bru"
+          ],
+          "suffixes": [
+            "dis",
+            "gret",
+            "ra",
+            "hild",
+            "ja",
+            "na",
+            "wyn",
+            "bryn",
+            "dra",
+            "lin"
+          ]
+        },
+        "surnames": {
+          "prefixes": [
+            "Anvil",
+            "Battle",
+            "Coal",
+            "Deep",
+            "Fire",
+            "Gold",
+            "Granite",
+            "Hammer",
+            "Iron",
+            "Rune",
+            "Stone",
+            "Under"
+          ],
+          "suffixes": [
+            "beard",
+            "forge",
+            "hammer",
+            "fist",
+            "delver",
+            "shield",
+            "helm",
+            "brow",
+            "mantle",
+            "vein"
+          ]
+        }
+      }
+    },
+    "elf": {
+      "weight": 10,
+      "age": [
+        100,
+        700
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Ael",
+            "Cael",
+            "Ely",
+            "Fae",
+            "Gal",
+            "Ilph",
+            "Lae",
+            "Mae",
+            "Nae",
+            "Rol",
+            "Syl",
+            "Thal",
+            "Vae",
+            "Eryn"
+          ],
+          "suffixes": [
+            "andor",
+            "ion",
+            "riel",
+            "thas",
+            "lan",
+            "wyn",
+            "dil",
+            "rin",
+            "vanis",
+            "aeth",
+            "ior",
+            "las"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Ael",
+            "Bae",
+            "Ca",
+            "Ena",
+            "Ili",
+            "Lia",
+            "Mia",
+            "Nai",
+            "Shan",
+            "Thia",
+            "Vala",
+            "Yse",
+            "Ara"
+          ],
+          "suffixes": [
+            "lia",
+            "riel",
+            "thiel",
+            "wyn",
+            "sae",
+            "nora",
+            "lee",
+            "ndra",
+            "rae",
+            "this",
+            "lis",
+            "vyre"
+          ]
+        },
+        "surnames": {
+          "prefixes": [
+            "Amber",
+            "Dawn",
+            "Gold",
+            "Leaf",
+            "Moon",
+            "Silver",
+            "Star",
+            "Sun",
+            "Wind",
+            "Mist",
+            "Thistle",
+            "Briar"
+          ],
+          "suffixes": [
+            "whisper",
+            "song",
+            "bough",
+            "petal",
+            "brook",
+            "shade",
+            "glade",
+            "flower",
+            "dew",
+            "veil"
+          ]
+        }
+      }
+    },
+    "halfling": {
+      "weight": 10,
+      "age": [
+        20,
+        150
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Bil",
+            "Cob",
+            "Dod",
+            "Fin",
+            "Hob",
+            "Mer",
+            "Nib",
+            "Per",
+            "Ros",
+            "Tob",
+            "Wel",
+            "Pip"
+          ],
+          "suffixes": [
+            "bo",
+            "ry",
+            "nick",
+            "son",
+            "by",
+            "lo",
+            "kin",
+            "ias",
+            "wick",
+            "ley"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Bel",
+            "Cal",
+            "Dai",
+            "Ella",
+            "Lav",
+            "Mar",
+            "Peo",
+            "Rosa",
+            "Sera",
+            "Tan",
+            "Wil",
+            "Ver"
+          ],
+          "suffixes": [
+            "la",
+            "lie",
+            "sy",
+            "nia",
+            "ri",
+            "da",
+            "nie",
+            "bell",
+            "mae",
+            "ly"
+          ]
+        },
+        "surnames": {
+          "prefixes": [
+            "Apple",
+            "Bram",
+            "Brush",
+            "Good",
+            "Green",
+            "Hill",
+            "Honey",
+            "Tea",
+            "Thistle",
+            "Under",
+            "Warm",
+            "Tumble"
+          ],
+          "suffixes": [
+            "bottle",
+            "foot",
+            "gather",
+            "hill",
+            "barrel",
+            "leaf",
+            "kettle",
+            "dale",
+            "button",
+            "burrow"
+          ]
+        }
+      }
+    },
+    "gnome": {
+      "weight": 6,
+      "age": [
+        40,
+        400
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Al",
+            "Bod",
+            "Dim",
+            "Fon",
+            "Glim",
+            "Nack",
+            "Orr",
+            "Seeb",
+            "Wren",
+            "Zook",
+            "Bim",
+            "Tink"
+          ],
+          "suffixes": [
+            "ston",
+            "dle",
+            "bo",
+            "kin",
+            "le",
+            "ryn",
+            "o",
+            "wick",
+            "niz",
+            "sprocket"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Bim",
+            "Car",
+            "Ell",
+            "Lil",
+            "Nis",
+            "Orla",
+            "Roy",
+            "Tana",
+            "Zan",
+            "Quil",
+            "Fizz",
+            "Wil"
+          ],
+          "suffixes": [
+            "bi",
+            "ywyn",
+            "a",
+            "ly",
+            "sa",
+            "na",
+            "pip",
+            "nie",
+            "wen",
+            "bell"
+          ]
+        },
+        "surnames": {
+          "prefixes": [
+            "Cog",
+            "Fizzle",
+            "Gear",
+            "Glitter",
+            "Nim",
+            "Quick",
+            "Spark",
+            "Tinker",
+            "Whistle",
+            "Copper"
+          ],
+          "suffixes": [
+            "gadget",
+            "wick",
+            "spinner",
+            "bottom",
+            "nose",
+            "fuse",
+            "spindle",
+            "bolt",
+            "toggle",
+            "wheel"
+          ]
+        }
+      }
+    },
+    "half-elf": {
+      "weight": 6,
+      "age": [
+        20,
+        180
+      ],
+      "borrow": [
+        "human",
+        "elf"
+      ]
+    },
+    "half-orc": {
+      "weight": 6,
+      "age": [
+        14,
+        70
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Dench",
+            "Gor",
+            "Hag",
+            "Krusk",
+            "Mor",
+            "Ront",
+            "Shump",
+            "Thok",
+            "Grak",
+            "Brug",
+            "Uzg"
+          ],
+          "suffixes": [
+            "ash",
+            "nak",
+            "gul",
+            "rok",
+            "ug",
+            "thar",
+            "dan",
+            "mak",
+            "osh",
+            "ruk"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Baggi",
+            "Emen",
+            "Eng",
+            "Kan",
+            "Myev",
+            "Neg",
+            "Ovak",
+            "Shau",
+            "Vol",
+            "Yev",
+            "Grish"
+          ],
+          "suffixes": [
+            "a",
+            "ka",
+            "tha",
+            "ga",
+            "ra",
+            "na",
+            "ush",
+            "ira",
+            "en"
+          ]
+        },
+        "surnames": {
+          "prefixes": [
+            "Bone",
+            "Blood",
+            "Gut",
+            "Iron",
+            "Skull",
+            "Storm",
+            "Tusk",
+            "War",
+            "Ash",
+            "Grim"
+          ],
+          "suffixes": [
+            "splitter",
+            "crusher",
+            "hide",
+            "fang",
+            "maw",
+            "jaw",
+            "brand",
+            "howl",
+            "tooth",
+            "scar"
+          ]
+        }
+      }
+    },
+    "dragonborn": {
+      "weight": 6,
+      "age": [
+        15,
+        80
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Ar",
+            "Bal",
+            "Don",
+            "Gher",
+            "Hesk",
+            "Kri",
+            "Med",
+            "Nad",
+            "Pand",
+            "Rhog",
+            "Tor",
+            "Shed"
+          ],
+          "suffixes": [
+            "jhan",
+            "asar",
+            "aar",
+            "ash",
+            "inn",
+            "v",
+            "rash",
+            "jed",
+            "rinn",
+            "hun",
+            "jor"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Akr",
+            "Bir",
+            "Dar",
+            "Far",
+            "Har",
+            "Kav",
+            "Kor",
+            "Mis",
+            "Nal",
+            "Sor",
+            "Thav",
+            "Uad"
+          ],
+          "suffixes": [
+            "a",
+            "isa",
+            "ann",
+            "ideh",
+            "ra",
+            "ann",
+            "inn",
+            "kira",
+            "aar",
+            "jit"
+          ]
+        },
+        "surnames": {
+          "list": [
+            "Vharkesh",
+            "Ozrinthal",
+            "Kethrandar",
+            "Myrrathis",
+            "Torvalyx",
+            "Zhaundrel",
+            "Askarion",
+            "Belkoriath",
+            "Sarvenkor",
+            "Ithrazul",
+            "Quorthan",
+            "Drevaxis"
+          ]
+        }
+      }
+    },
+    "tiefling": {
+      "weight": 6,
+      "age": [
+        16,
+        90
+      ],
+      "names": {
+        "male": {
+          "prefixes": [
+            "Ak",
+            "Ama",
+            "Bar",
+            "Dam",
+            "Ekem",
+            "Iad",
+            "Kair",
+            "Leuc",
+            "Mel",
+            "Mord",
+            "Ska",
+            "Zar"
+          ],
+          "suffixes": [
+            "menos",
+            "kas",
+            "akas",
+            "akos",
+            "ron",
+            "aos",
+            "on",
+            "is",
+            "ech",
+            "ai",
+            "mos"
+          ]
+        },
+        "female": {
+          "prefixes": [
+            "Akt",
+            "Ana",
+            "Bry",
+            "Cri",
+            "Dam",
+            "Ea",
+            "Kal",
+            "Lerr",
+            "Mak",
+            "Nem",
+            "Orian",
+            "Rie"
+          ],
+          "suffixes": [
+            "a",
+            "kis",
+            "seis",
+            "ella",
+            "aia",
+            "ista",
+            "ia",
+            "ika",
+            "eia",
+            "ve"
+          ]
+        },
+        "surnames": {
+          "list": []
+        },
+        "virtueNames": [
+          "Ash",
+          "Ember",
+          "Hope",
+          "Mercy",
+          "Quest",
+          "Riddle",
+          "Sorrow",
+          "Torment",
+          "Wander",
+          "Glory",
+          "Reverie",
+          "Candor",
+          "Solace",
+          "Vigil"
+        ]
+      }
+    }
+  },
+  "occupations": [
+    {
+      "name": "Blacksmith",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Innkeeper",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Barkeep",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Farmer",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Fishmonger",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Herbalist",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Cartographer",
+      "statBlock": "commoner",
+      "group": "Scholar"
+    },
+    {
+      "name": "Scribe",
+      "statBlock": "commoner",
+      "group": "Scholar"
+    },
+    {
+      "name": "Merchant",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Jeweler",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Stablehand",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Miner",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Baker",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Ferryman",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Street performer",
+      "statBlock": "commoner",
+      "group": "Entertainer"
+    },
+    {
+      "name": "Minstrel",
+      "statBlock": "commoner",
+      "group": "Entertainer"
+    },
+    {
+      "name": "City guard",
+      "statBlock": "guard",
+      "group": "Martial"
+    },
+    {
+      "name": "Caravan guard",
+      "statBlock": "guard",
+      "group": "Martial"
+    },
+    {
+      "name": "Watch captain",
+      "statBlock": "veteran",
+      "group": "Martial"
+    },
+    {
+      "name": "Retired soldier",
+      "statBlock": "veteran",
+      "group": "Martial"
+    },
+    {
+      "name": "Knight errant",
+      "statBlock": "knight",
+      "group": "Martial"
+    },
+    {
+      "name": "Pit fighter",
+      "statBlock": "gladiator",
+      "group": "Martial"
+    },
+    {
+      "name": "Mercenary",
+      "statBlock": "thug",
+      "group": "Martial"
+    },
+    {
+      "name": "Hunter",
+      "statBlock": "scout",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Trail guide",
+      "statBlock": "scout",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Hedge druid",
+      "statBlock": "druid",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Temple acolyte",
+      "statBlock": "acolyte",
+      "group": "Faith"
+    },
+    {
+      "name": "High priest",
+      "statBlock": "priest",
+      "group": "Faith"
+    },
+    {
+      "name": "Wandering preacher",
+      "statBlock": "acolyte",
+      "group": "Faith"
+    },
+    {
+      "name": "Doomsayer",
+      "statBlock": "cultist",
+      "group": "Faith"
+    },
+    {
+      "name": "Court wizard",
+      "statBlock": "mage",
+      "group": "Arcane"
+    },
+    {
+      "name": "Hedge wizard",
+      "statBlock": "mage",
+      "group": "Arcane"
+    },
+    {
+      "name": "Alchemist",
+      "statBlock": "commoner",
+      "group": "Arcane"
+    },
+    {
+      "name": "Noble heir",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Diplomat",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Tax collector",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Fence",
+      "statBlock": "spy",
+      "group": "Underworld"
+    },
+    {
+      "name": "Smuggler",
+      "statBlock": "bandit",
+      "group": "Underworld"
+    },
+    {
+      "name": "Pickpocket",
+      "statBlock": "spy",
+      "group": "Underworld"
+    },
+    {
+      "name": "Highway robber",
+      "statBlock": "bandit",
+      "group": "Underworld"
+    },
+    {
+      "name": "Gang enforcer",
+      "statBlock": "thug",
+      "group": "Underworld"
+    },
+    {
+      "name": "Information broker",
+      "statBlock": "spy",
+      "group": "Underworld"
+    }
+  ],
+  "ageCategories": [
+    "young",
+    "adult",
+    "middle-aged",
+    "old",
+    "venerable"
+  ],
+  "appearance": [
+    "a crooked, often-broken nose",
+    "ink-stained fingers",
+    "a faded tattoo of a ship on one forearm",
+    "mismatched eyes, one grey and one green",
+    "a braided beard (or hair) threaded with copper rings",
+    "a burn scar that runs down the neck",
+    "immaculate, slightly out-of-date clothing",
+    "a missing front tooth they whistle through",
+    "freckles that look almost like a star chart",
+    "an elegant walking cane they clearly don't need",
+    "a heavy cloak far too warm for the weather",
+    "a jangling collection of charms and trinkets",
+    "calloused, enormous hands",
+    "a nervous habit of chewing on a reed",
+    "a single gold earring shaped like a key",
+    "dirt permanently under their fingernails",
+    "unusually sharp, angular features",
+    "a voice much deeper than you'd expect",
+    "a perpetual squint, as if reading tiny print",
+    "a pet mouse that rides on their shoulder",
+    "a ragged eyepatch embroidered with a rose",
+    "hair dyed an improbable shade of blue",
+    "a ceremonial dagger worn openly at the hip",
+    "a laugh that fills the whole room"
+  ],
+  "voices": [
+    "speaks in a slow, gravelly drawl",
+    "talks quickly and finishes your sentences",
+    "has a lilting, sing-song cadence",
+    "whispers, as if everything is a secret",
+    "booms every word like a town crier",
+    "uses far too many big words, often incorrectly",
+    "has a thick regional accent from far away",
+    "pauses dramatically mid-sentence",
+    "clipped and military — never wastes a word",
+    "warm and grandmotherly, calls everyone 'dear'",
+    "nasal, with a habit of sniffing between thoughts",
+    "dry and sarcastic, never quite smiling"
+  ],
+  "mannerisms": [
+    "taps their fingers in a steady rhythm",
+    "constantly polishes a coin",
+    "refers to themselves in the third person",
+    "quotes proverbs nobody has heard of",
+    "laughs at their own jokes before the punchline",
+    "never makes eye contact",
+    "makes far too much eye contact",
+    "hums an old tune when thinking",
+    "keeps checking over their shoulder",
+    "counts things out loud under their breath",
+    "gestures wildly while talking",
+    "cracks their knuckles before answering anything",
+    "doodles on whatever surface is nearby",
+    "insists on shaking everyone's hand",
+    "pockets small objects absent-mindedly"
+  ],
+  "interactionTraits": [
+    "argumentative",
+    "arrogant",
+    "blustering",
+    "rude",
+    "curious",
+    "friendly",
+    "honest",
+    "hot-tempered",
+    "irritable",
+    "ponderous",
+    "quiet",
+    "suspicious",
+    "cheerful",
+    "flirtatious",
+    "nervous",
+    "generous"
+  ],
+  "talents": [
+    "plays a fiddle beautifully",
+    "knows every back alley in town",
+    "can recite the genealogy of every noble family",
+    "an expert at games of chance",
+    "draws remarkably accurate maps from memory",
+    "can mimic almost any voice",
+    "brews an excellent, extremely strong ale",
+    "is a superb knife thrower",
+    "speaks four languages fluently",
+    "can identify any herb by smell",
+    "never forgets a face",
+    "a gifted storyteller who draws a crowd",
+    "can pick most locks with a hairpin",
+    "an accomplished rider and animal handler"
+  ],
+  "ideals": [
+    "Community — we survive only if we look out for one another.",
+    "Freedom — no one should live in chains, literal or otherwise.",
+    "Greed — coin is the only thing that never lies.",
+    "Honor — a promise given is a debt that must be paid.",
+    "Knowledge — the truth is worth any price.",
+    "Power — the strong make the rules.",
+    "Faith — the gods have a plan, even for me.",
+    "Tradition — the old ways kept us alive for a reason.",
+    "Redemption — everyone deserves a second chance, especially me.",
+    "Family — blood (or chosen kin) comes before everything.",
+    "Beauty — the world needs more art and less war.",
+    "Independence — I answer to no one."
+  ],
+  "bonds": [
+    "owes a life debt to a stranger they're still searching for",
+    "is saving every coin to buy back the family farm",
+    "would die for the child they took in off the streets",
+    "protects a secret map left by a dead mentor",
+    "is fiercely loyal to the local temple",
+    "still loves someone who left town years ago",
+    "keeps a promise to an old adventuring companion",
+    "feels responsible for a fire that destroyed a neighborhood",
+    "is sworn to a noble house that no longer exists",
+    "carries a letter they've never had the courage to deliver"
+  ],
+  "flaws": [
+    "can't resist a wager, no matter the odds",
+    "lies reflexively, even about small things",
+    "is terrified of the dark",
+    "holds a grudge forever",
+    "drinks to forget, and forgets too much",
+    "trusts authority figures blindly",
+    "can't keep a secret to save their life",
+    "is quick to anger when their pride is wounded",
+    "secretly envies everyone who seems happy",
+    "will abandon anyone to save their own skin",
+    "is convinced they are destined for greatness",
+    "spends money the moment they have it"
+  ],
+  "secrets": [
+    "is an informant for the thieves' guild",
+    "is the last heir to a disgraced noble line",
+    "has a bounty on their head in the next kingdom",
+    "is being blackmailed by the town's magistrate",
+    "accidentally poisoned the last mayor",
+    "worships a forbidden deity in their cellar",
+    "is actually a polymorphed creature who has forgotten their true form",
+    "has seen the cult's meeting place and is too scared to tell anyone",
+    "buried a chest of stolen gold outside of town",
+    "has a twin nobody in town knows about",
+    "made a bargain with a fey lord and the bill is coming due",
+    "has no secrets — and finds that people never believe it"
+  ],
+  "motivations": [
+    "wants to leave this town and see the world",
+    "needs money for a sick relative's treatment",
+    "seeks revenge against a local crime boss",
+    "is desperate to win the upcoming harvest festival contest",
+    "wants to prove themselves to a disapproving parent",
+    "is trying to find a missing sibling",
+    "hopes to be accepted into a wizard's academy",
+    "wants to quietly retire without trouble",
+    "is building a collection of rare monster trophies",
+    "wants to expose corruption in the city watch"
+  ],
+  "hooks": [
+    "A merchant caravan arrived a day early — with no drivers aboard.",
+    "Every dog in the village has started howling at the same hour each night.",
+    "A local child claims a talking raven gave them a golden key.",
+    "The town well tastes of salt, though the sea is fifty miles away.",
+    "A noble is offering a fortune to anyone who can retrieve a 'family heirloom' from a ruined chapel.",
+    "Graves in the old cemetery have been dug up — from the inside.",
+    "A traveling circus sets up camp, and townsfolk who visit come back… happier. Too happy.",
+    "The bridge toll collector is demanding payment in secrets instead of coin.",
+    "A map tattooed on a dead smuggler's back points to an island that isn't on any chart.",
+    "Strange lights have been seen in the abandoned wizard's tower on the hill.",
+    "The baker's bread has started granting brief prophetic visions.",
+    "A dragon's shadow passed over the town at noon — but no one saw the dragon.",
+    "A beloved priest has gone missing, and the temple bells keep ringing on their own.",
+    "Two rival guilds have hired the party for the same job without realizing it.",
+    "A stranger arrives in town claiming to be the party's long-lost relative."
+  ],
+  "alignments": [
+    "lawful good",
+    "neutral good",
+    "chaotic good",
+    "lawful neutral",
+    "neutral",
+    "chaotic neutral",
+    "lawful evil",
+    "neutral evil",
+    "chaotic evil"
+  ],
+  "alignmentWeights": {
+    "description": "Relative odds of each alignment (in this order) for an occupation group, with per-occupation overrides. 0 = never rolled.",
+    "order": [
+      "lawful good",
+      "neutral good",
+      "chaotic good",
+      "lawful neutral",
+      "neutral",
+      "chaotic neutral",
+      "lawful evil",
+      "neutral evil",
+      "chaotic evil"
+    ],
+    "groups": {
+      "Craft": [
+        3,
+        3,
+        2,
+        3,
+        4,
+        2,
+        1,
+        1,
+        0.5
+      ],
+      "Trade": [
+        2,
+        3,
+        2,
+        3,
+        4,
+        2,
+        1.5,
+        1.5,
+        0.5
+      ],
+      "Labor": [
+        2,
+        3,
+        2,
+        2,
+        5,
+        2,
+        1,
+        1,
+        0.5
+      ],
+      "Scholar": [
+        3,
+        3,
+        2,
+        4,
+        4,
+        2,
+        1.5,
+        1,
+        0.5
+      ],
+      "Entertainer": [
+        1,
+        3,
+        4,
+        1,
+        3,
+        4,
+        0.5,
+        1,
+        1
+      ],
+      "Martial": [
+        4,
+        2,
+        1,
+        5,
+        3,
+        1,
+        2,
+        1,
+        0.5
+      ],
+      "Wilderness": [
+        1,
+        3,
+        3,
+        2,
+        5,
+        3,
+        0.5,
+        1,
+        0.5
+      ],
+      "Faith": [
+        5,
+        3,
+        1,
+        4,
+        2,
+        0.5,
+        1.5,
+        0.5,
+        0.3
+      ],
+      "Arcane": [
+        2,
+        2,
+        2,
+        3,
+        4,
+        3,
+        2,
+        2,
+        1
+      ],
+      "Nobility": [
+        3,
+        2,
+        0.5,
+        5,
+        2,
+        1,
+        4,
+        2,
+        0.5
+      ],
+      "Underworld": [
+        0,
+        0.5,
+        1.5,
+        0.5,
+        2,
+        4,
+        2,
+        3,
+        3
+      ]
+    },
+    "occupations": {
+      "Doomsayer": [
+        0,
+        0,
+        0,
+        0.5,
+        1,
+        2,
+        3,
+        3,
+        4
+      ],
+      "Knight errant": [
+        5,
+        3,
+        2,
+        3,
+        1,
+        0.5,
+        1,
+        0,
+        0
+      ],
+      "Mercenary": [
+        0.5,
+        1,
+        1,
+        2,
+        4,
+        3,
+        2,
+        3,
+        1
+      ],
+      "Gang enforcer": [
+        0,
+        0,
+        0.5,
+        0.5,
+        1.5,
+        3,
+        3,
+        3,
+        3
+      ],
+      "Highway robber": [
+        0,
+        0,
+        1.5,
+        0,
+        1,
+        4,
+        1,
+        3,
+        3
+      ],
+      "Pit fighter": [
+        0.5,
+        1,
+        2,
+        2,
+        3,
+        4,
+        1,
+        2,
+        2
+      ],
+      "Information broker": [
+        0,
+        0.5,
+        1,
+        2,
+        4,
+        3,
+        2,
+        3,
+        1
+      ]
+    }
+  }
+}
