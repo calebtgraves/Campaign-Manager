@@ -4,6 +4,9 @@
  * error.status holds the HTTP status (0 when the server couldn't be reached).
  */
 
+/** How often a visible tab checks for changes made elsewhere (e.g. by an AI assistant). */
+export const POLL_DELAY = 4000
+
 async function request(path, { method = 'GET', body, keepalive, base = '/api/campaigns' } = {}) {
   let response
   try {
@@ -25,6 +28,8 @@ async function request(path, { method = 'GET', body, keepalive, base = '/api/cam
 
 export const listCampaigns = () => request('')
 export const fetchCampaign = (id) => request(`/${encodeURIComponent(id)}`)
+/** { name, versions: { [section]: version } }, for noticing changes made elsewhere. */
+export const fetchCampaignVersions = (id) => request(`/${encodeURIComponent(id)}/versions`)
 export const createCampaign = (campaign, { replace = false } = {}) => request('', { method: 'POST', body: { campaign, replace } })
 export const deleteCampaign = (id) => request(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
 /** changes: { name?, sections: { [section]: { data, baseVersion } } } */
@@ -32,5 +37,6 @@ export const saveCampaign = (id, changes, options = {}) => request(`/${encodeURI
 
 /** The homebrew library: { sections: { monsters|spells|items: { data, version } } } */
 export const fetchLibrary = () => request('', { base: '/api/library' })
+export const fetchLibraryVersions = () => request('/versions', { base: '/api/library' })
 /** changes: { sections: { [section]: { data, baseVersion } } } */
 export const saveLibrary = (changes) => request('', { base: '/api/library', method: 'PATCH', body: changes })

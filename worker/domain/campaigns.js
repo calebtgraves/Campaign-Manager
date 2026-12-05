@@ -96,6 +96,26 @@ export async function getCampaign(db, userId, campaignId) {
   return { ...row, sections }
 }
 
+/**
+ * Just the name and section versions of a campaign, in one small query: what the
+ * open app polls to notice changes made elsewhere. { name, versions: { [section]: n } }
+ */
+export async function getCampaignVersions(db, userId, campaignId) {
+  const { results } = await db
+    .prepare(
+      `SELECT c."name", s."section", s."version"
+         FROM "campaign" c JOIN "campaign_member" m ON m."campaignId" = c."id"
+         LEFT JOIN "campaign_section" s ON s."campaignId" = c."id"
+        WHERE c."id" = ? AND m."userId" = ?`,
+    )
+    .bind(campaignId, userId)
+    .all()
+  if (!results.length) throw new NotFoundError()
+  const versions = {}
+  for (const row of results) if (row.section) versions[row.section] = row.version
+  return { name: results[0].name, versions }
+}
+
 /** Current data and version for some sections of a campaign (no access check; callers have done it). */
 async function readSections(db, campaignId, names) {
   if (!names.length) return {}

@@ -6,7 +6,7 @@
  * and section versioning are the same as for the app. Changes use the shared
  * operations in src/lib (campaignOps, combat, loot, the homebrew parsers), so
  * they look exactly like edits made in the app. The open app picks them up
- * when its tab regains focus.
+ * within a few seconds (it polls while visible, and checks on focus).
  *
  * The tools live in worker/mcp/tools, one module per part of the app. Each
  * exports register(ctx); see `ctx` below.
@@ -35,7 +35,7 @@ Start with list_campaigns to get a campaignId; almost every other tool needs one
 Inputs with a fixed set of options list them; use only those values and types. Look things up rather than guessing ids: stat blocks, spells and items have indexes or ids from the search tools; party members, NPCs, encounters, combatants and loot piles have ids from their list tools.
 The DM rolls physical dice at the table, so ask for their rolls (initiative, damage) when it matters; the app's own rolls (initiative for creatures, loot, NPCs, random encounters) are used where the app would roll.
 NPCs are rolled from the app's tables (generate_npc), never invented, unless the DM asks you to write one with create_npc.
-Changes appear in the DM's open app when they return to its tab.`
+Changes appear in the DM's open app within a few seconds.`
 
 /* ---------- result helpers ---------- */
 

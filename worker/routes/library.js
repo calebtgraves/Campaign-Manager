@@ -3,13 +3,16 @@
  * Thin wrapper over worker/domain/library.js.
  *
  *   GET    /    the library: { sections: { monsters|spells|items: { data, version } } }
+ *   GET    /versions   just the section versions (polled by the open app)
  *   PATCH  /    save changed sections  { sections: { [s]: { data, baseVersion } } }
  */
 import { Hono } from 'hono'
 import { DomainError } from '../domain/campaigns'
-import { getLibrary, saveLibrary } from '../domain/library'
+import { getLibrary, getLibraryVersions, saveLibrary } from '../domain/library'
 
 const library = new Hono()
+
+library.get('/versions', async (c) => c.json(await getLibraryVersions(c.env.DB, c.get('user').id)))
 
 library.get('/', async (c) => c.json(await getLibrary(c.env.DB, c.get('user').id)))
 

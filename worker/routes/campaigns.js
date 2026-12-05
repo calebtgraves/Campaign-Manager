@@ -5,11 +5,12 @@
  *   GET    /                list the user's campaigns
  *   POST   /                save a whole campaign  { campaign, replace? } (its homebrew joins the library)
  *   GET    /:id             one campaign with all sections and versions
+ *   GET    /:id/versions    just its name and section versions (polled by the open app)
  *   PATCH  /:id             save changed sections  { name?, sections: { [s]: { data, baseVersion } } }
  *   DELETE /:id             delete (owner only)
  */
 import { Hono } from 'hono'
-import { createCampaign, deleteCampaign, DomainError, getCampaign, listCampaigns, saveSections } from '../domain/campaigns'
+import { createCampaign, deleteCampaign, DomainError, getCampaign, getCampaignVersions, listCampaigns, saveSections } from '../domain/campaigns'
 import { importHomebrew } from '../domain/library'
 
 const campaigns = new Hono()
@@ -23,6 +24,8 @@ campaigns.post('/', async (c) => {
   await importHomebrew(c.env.DB, c.get('user').id, body.campaign)
   return c.json(created, 201)
 })
+
+campaigns.get('/:id/versions', async (c) => c.json(await getCampaignVersions(c.env.DB, c.get('user').id, c.req.param('id'))))
 
 campaigns.get('/:id', async (c) => c.json(await getCampaign(c.env.DB, c.get('user').id, c.req.param('id'))))
 

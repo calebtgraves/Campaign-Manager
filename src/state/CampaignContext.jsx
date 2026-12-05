@@ -11,7 +11,8 @@
  * sections whose object changed (update() is immutable, so a reference check
  * finds them). Each section carries a version; if it changed somewhere else
  * (another tab, device, or the MCP server), the server's copy wins and is
- * loaded in. Coming back to the tab also pulls in changes made elsewhere.
+ * loaded in. Changes made elsewhere are pulled in as soon as the tab is focused,
+ * and every few seconds while it's visible (a cheap versions check first).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { migrate, newCampaign, SECTIONS } from '../lib/campaign'
@@ -96,7 +97,7 @@ export function CampaignProvider({ children }) {
   const synced = useRef(null) // what the server has for the active campaign
   const saving = useRef(null) // the running save loop's promise
   const timer = useRef(null)
-  const lastRefresh = useRef(0)
+  const refreshing = useRef(false)
 
   /** Makes a campaign from the server the active one. */
   const activate = useCallback(
@@ -235,12 +236,20 @@ export function CampaignProvider({ children }) {
     load()
   }, [load])
 
-  /** Pulls in changes made elsewhere (another tab, device, or the MCP server). */
-  const refresh = useCallback(async () => {
+  /**
+   * Pulls in changes made elsewhere (another tab, device, or the MCP server). Checks the
+   * section versions first and only fetches the campaign when something changed.
+   * withList: also refresh the campaign list (on focus; other campaigns may have changed).
+   */
+  const refresh = useCallback(async ({ withList = false } = {}) => {
     const current = campaignRef.current
-    if (!current || saving.current || isDirty(current, synced.current) || Date.now() - lastRefresh.current < 2000) return
-    lastRefresh.current = Date.now()
+    if (!current || refreshing.current || saving.current || isDirty(current, synced.current)) return
+    refreshing.current = true
     try {
+      if (withList) api.listCampaigns().then(setSummaries, () => {})
+      const { name, versions } = await api.fetchCampaignVersions(current.id)
+      if (campaignRef.current?.id !== current.id || !synced.current) return
+      if (name === synced.current.name && SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
       const [list, server] = await Promise.all([api.listCampaigns(), api.fetchCampaign(current.id)])
       setSummaries(list)
       // Skip if anything changed locally while we were fetching.
@@ -265,16 +274,23 @@ export function CampaignProvider({ children }) {
         load()
       }
       // Anything else (offline, etc.): try again next time.
+    } finally {
+      refreshing.current = false
     }
   }, [load, toast])
 
+  // Check straight away when the tab comes back, and every few seconds while it's visible
+  // (so changes show up even with the app side by side with an AI chat).
   useEffect(() => {
-    const onVisible = () => document.visibilityState === 'visible' && refresh()
+    const onVisible = () => document.visibilityState === 'visible' && refresh({ withList: true })
+    const onFocus = () => refresh({ withList: true })
+    const poll = setInterval(() => document.visibilityState === 'visible' && refresh(), api.POLL_DELAY)
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', refresh)
+    window.addEventListener('focus', onFocus)
     return () => {
+      clearInterval(poll)
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', refresh)
+      window.removeEventListener('focus', onFocus)
     }
   }, [refresh])
 

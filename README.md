@@ -95,4 +95,3 @@ Local secrets go in `.dev.vars` (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOG
 ## Roadmap
 
 - **Player app.** The other half of the original Character Creator. Players will be able to link their sheet to the DM's party panel, so HP and conditions sync both ways. The data model already marks each party member as app-tracked or player-tracked to prepare for this.
-- Live updates in the open app when an AI assistant changes something (today it refreshes when you return to the tab).

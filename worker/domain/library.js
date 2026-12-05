@@ -68,6 +68,14 @@ export async function getLibrary(db, userId) {
   return { sections: rows }
 }
 
+/** Just the section versions: what the open app polls to notice changes made elsewhere. */
+export async function getLibraryVersions(db, userId) {
+  const { results } = await db.prepare('SELECT "section", "version" FROM "library_section" WHERE "userId" = ?').bind(userId).all()
+  const versions = {}
+  for (const row of results) versions[row.section] = row.version
+  return { versions }
+}
+
 /**
  * Saves changed sections: { sections: { [section]: { data, baseVersion } } }.
  * Same rules and result as saveSections in campaigns.js, including { atomic }.

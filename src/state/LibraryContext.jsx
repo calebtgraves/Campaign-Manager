@@ -6,8 +6,8 @@
  * { monsters, spells, items } and returns the next one. Saving works like the
  * campaign store (CampaignContext): changed sections go out shortly after an
  * edit, each with the version it was based on; if a section changed elsewhere
- * (another tab, device, or the MCP server), the server's copy wins. Coming back
- * to the tab pulls in changes made elsewhere.
+ * (another tab, device, or the MCP server), the server's copy wins. Changes made
+ * elsewhere are pulled in on focus and every few seconds while the tab is visible.
  *
  * Usually reached through useMonsterList / useHomebrewMonsters, useSpellList /
  * useHomebrewSpells and useHomebrewItems rather than directly.
@@ -46,7 +46,7 @@ export function LibraryProvider({ children }) {
   const synced = useRef(null)
   const saving = useRef(null)
   const timer = useRef(null)
-  const lastRefresh = useRef(0)
+  const refreshing = useRef(false)
 
   const apply = useCallback((server) => {
     const next = fromServer(server)
@@ -149,13 +149,19 @@ export function LibraryProvider({ children }) {
 
   /* ---------- changes made elsewhere ---------- */
 
-  /** Pulls in changes made elsewhere. force: skip the throttle (e.g. right after an import). */
+  /**
+   * Pulls in changes made elsewhere: checks the versions, and fetches only when something changed.
+   * force: skip the versions check (e.g. right after an import).
+   */
   const refresh = useCallback(
     async ({ force = false } = {}) => {
-      if (!synced.current || saving.current || isDirty(libraryRef.current, synced.current)) return
-      if (!force && Date.now() - lastRefresh.current < 2000) return
-      lastRefresh.current = Date.now()
+      if (!synced.current || refreshing.current || saving.current || isDirty(libraryRef.current, synced.current)) return
+      refreshing.current = true
       try {
+        if (!force) {
+          const { versions } = await api.fetchLibraryVersions()
+          if (LIBRARY_SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
+        }
         const server = await api.fetchLibrary()
         if (saving.current || isDirty(libraryRef.current, synced.current)) return
         const changed = LIBRARY_SECTIONS.filter((key) => (server.sections[key]?.version ?? 0) !== synced.current.versions[key])
@@ -174,19 +180,22 @@ export function LibraryProvider({ children }) {
         setLibrary(merged)
       } catch {
         // Offline etc.: try again next time.
+      } finally {
+        refreshing.current = false
       }
     },
     [],
   )
 
   useEffect(() => {
-    const onVisible = () => document.visibilityState === 'visible' && refresh()
-    const onFocus = () => refresh()
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onFocus)
+    const check = () => document.visibilityState === 'visible' && refresh()
+    const poll = setInterval(check, api.POLL_DELAY)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
     return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onFocus)
+      clearInterval(poll)
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
     }
   }, [refresh])
 
