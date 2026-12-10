@@ -47,6 +47,7 @@ export default function register({ tool, read, change, db, userId }) {
         settings: settingsView(c),
         party: c.party.map(partySummary),
         npcs: { total: c.npcs.length, dead: c.npcs.filter((n) => n.dead).length },
+        factions: (c.factions || []).length,
         encounters: c.encounters.map((e) => ({ id: e.id, name: e.name })),
         lootPiles: c.loot.piles.length,
         combat: combat.active ? { name: combat.name, round: combat.round, currentTurn: combat.currentTurn?.name || null, combatants: combat.order.length } : null,

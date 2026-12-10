@@ -1,0 +1,3247 @@
+{
+  "version": 1,
+  "description": "Faction tables for the Factions page and the MCP tools (src/lib/faction.js). Each kind has tags; an entry with \"tags\" only fits kinds with one of them, \"notTags\" never fits kinds with one of them, and \"prefer\" makes it likelier for kinds with one of them. Plain strings fit any kind. Name forms use {adj}, {noun}, {nouns}, {word}, {surname}, {virtue}, {craft}, {crafts} and {place}; nouns written \"Wolf|Wolves\" give their plural.",
+  "kinds": [
+    {
+      "name": "Thieves' guild",
+      "tags": [
+        "criminal",
+        "secret"
+      ],
+      "words": [
+        "Guild",
+        "Brotherhood",
+        "Fellowship",
+        "Syndicate",
+        "Hands"
+      ],
+      "subunits": [
+        "Crew",
+        "Gang",
+        "Cell"
+      ],
+      "forms": [
+        "The {adj} {nouns}",
+        "The {noun} {word}",
+        "The {adj} {word}",
+        "The {word} of the {adj} {noun}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Guildmaster",
+            "female": "Guildmistress"
+          }
+        },
+        {
+          "text": "{name}, a fence nobody can prove anything against"
+        },
+        {
+          "text": "A council of three masters who never meet in the same place twice"
+        }
+      ],
+      "leader": {
+        "occupation": "Guild boss",
+        "group": "Underworld",
+        "statBlock": "bandit-captain"
+      },
+      "subTitles": {
+        "male": "Crew boss",
+        "female": "Crew boss"
+      }
+    },
+    {
+      "name": "Assassins' guild",
+      "tags": [
+        "criminal",
+        "secret",
+        "evil"
+      ],
+      "words": [
+        "Guild",
+        "Brotherhood",
+        "Sisterhood",
+        "Order",
+        "Hands"
+      ],
+      "subunits": [
+        "Cell",
+        "Circle"
+      ],
+      "forms": [
+        "The {adj} {nouns}",
+        "The {word} of the {adj} {noun}",
+        "The {adj} {noun}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Grandfather",
+            "female": "Grandmother"
+          }
+        },
+        {
+          "text": "{name}, known only by their mask"
+        },
+        {
+          "text": "The Nine, whose names are never spoken"
+        }
+      ],
+      "leader": {
+        "occupation": "Master assassin",
+        "group": "Underworld",
+        "statBlock": "assassin"
+      },
+      "subTitles": {
+        "male": "Blade-master",
+        "female": "Blade-mistress"
+      }
+    },
+    {
+      "name": "Smugglers' ring",
+      "tags": [
+        "criminal",
+        "mercantile"
+      ],
+      "words": [
+        "Ring",
+        "Company",
+        "Brotherhood",
+        "Runners"
+      ],
+      "subunits": [
+        "Crew",
+        "Ring"
+      ],
+      "forms": [
+        "The {adj} {nouns}",
+        "The {noun} {word}",
+        "The {adj} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Old Man",
+            "female": "Old Mother"
+          }
+        },
+        {
+          "text": "Captain {name}"
+        },
+        {
+          "text": "Whichever captain brought in the most last season"
+        }
+      ],
+      "leader": {
+        "occupation": "Smuggler boss",
+        "group": "Underworld",
+        "statBlock": "bandit-captain"
+      },
+      "subTitles": {
+        "male": "Captain",
+        "female": "Captain"
+      }
+    },
+    {
+      "name": "Merchant guild",
+      "tags": [
+        "mercantile",
+        "lawful"
+      ],
+      "words": [
+        "Guild",
+        "Consortium",
+        "League",
+        "Company",
+        "Exchange"
+      ],
+      "subunits": [
+        "Chapter",
+        "Branch",
+        "Office"
+      ],
+      "forms": [
+        "The {adj} {noun} {word}",
+        "The {word} of the {adj} {noun}",
+        "The {noun} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Guildmaster",
+            "female": "Guildmistress"
+          }
+        },
+        {
+          "text": "A council of the seven richest members"
+        },
+        {
+          "text": "{name}, the guild’s elected speaker"
+        }
+      ],
+      "leader": {
+        "occupation": "Merchant prince",
+        "group": "Trade",
+        "statBlock": "noble"
+      },
+      "subTitles": {
+        "male": "Factor",
+        "female": "Factor"
+      }
+    },
+    {
+      "name": "Trading company",
+      "tags": [
+        "mercantile",
+        "political"
+      ],
+      "words": [
+        "Company",
+        "Trading Company",
+        "Concern",
+        "Venture"
+      ],
+      "subunits": [
+        "Branch",
+        "Office",
+        "Fleet"
+      ],
+      "forms": [
+        "The {adj} {noun} {word}",
+        "The {place} {word}",
+        "{surname} and Daughters",
+        "{surname} and Sons"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Governor",
+            "female": "Governor"
+          }
+        },
+        {
+          "text": "A board of investors who answer to no crown"
+        }
+      ],
+      "leader": {
+        "occupation": "Company governor",
+        "group": "Trade",
+        "statBlock": "noble"
+      },
+      "subTitles": {
+        "male": "Factor",
+        "female": "Factor"
+      }
+    },
+    {
+      "name": "Craft guild",
+      "tags": [
+        "mercantile",
+        "lawful",
+        "craft"
+      ],
+      "words": [
+        "Guild",
+        "Lodge",
+        "Worshipful Company",
+        "Brotherhood"
+      ],
+      "subunits": [
+        "Lodge",
+        "Chapter"
+      ],
+      "forms": [
+        "The {craft} {word}",
+        "The {word} of {crafts}",
+        "The {adj} {noun} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Master",
+            "female": "Mistress"
+          }
+        },
+        {
+          "text": "A council of master crafters"
+        }
+      ],
+      "leader": {
+        "occupation": "Guild master",
+        "group": "Craft",
+        "statBlock": "commoner"
+      },
+      "subTitles": {
+        "male": "Master",
+        "female": "Mistress"
+      }
+    },
+    {
+      "name": "Temple order",
+      "tags": [
+        "religious",
+        "lawful"
+      ],
+      "words": [
+        "Order",
+        "Church",
+        "Temple",
+        "Faithful",
+        "Congregation"
+      ],
+      "subunits": [
+        "Chapter",
+        "Congregation",
+        "Abbey"
+      ],
+      "forms": [
+        "The {word} of the {adj} {noun}",
+        "The {adj} {word}",
+        "The {nouns} of {virtue}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "High Priest",
+            "female": "High Priestess"
+          }
+        },
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Abbot",
+            "female": "Abbess"
+          }
+        },
+        {
+          "text": "A synod of elder priests"
+        }
+      ],
+      "leader": {
+        "occupation": "High priest",
+        "group": "Faith",
+        "statBlock": "priest"
+      },
+      "subTitles": {
+        "male": "Prior",
+        "female": "Prioress"
+      }
+    },
+    {
+      "name": "Cult",
+      "tags": [
+        "religious",
+        "secret",
+        "evil"
+      ],
+      "words": [
+        "Cult",
+        "Children",
+        "Faithful",
+        "Brood",
+        "Chosen"
+      ],
+      "subunits": [
+        "Cell",
+        "Coven",
+        "Circle"
+      ],
+      "forms": [
+        "The {word} of the {adj} {noun}",
+        "The {adj} {word}",
+        "The {nouns} of the {adj} {noun}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Prophet",
+            "female": "Prophetess"
+          }
+        },
+        {
+          "text": "{name}, who calls themself the Voice"
+        },
+        {
+          "text": "The god itself, speaking through dreams (the cult has no human leader)"
+        }
+      ],
+      "leader": {
+        "occupation": "Cult leader",
+        "group": "Faith",
+        "statBlock": "cult-fanatic"
+      },
+      "subTitles": {
+        "male": "Hierophant",
+        "female": "Hierophant"
+      }
+    },
+    {
+      "name": "Noble house",
+      "tags": [
+        "noble",
+        "political"
+      ],
+      "words": [
+        "House"
+      ],
+      "subunits": [
+        "Branch",
+        "Cadet branch"
+      ],
+      "forms": [
+        "House {surname}",
+        "House {surname}",
+        "The House of the {adj} {noun}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Lord",
+            "female": "Lady"
+          }
+        },
+        {
+          "text": "The Dowager {name}",
+          "female": true
+        },
+        {
+          "text": "A child heir, with a regent ruling in their name"
+        }
+      ],
+      "leader": {
+        "occupation": {
+          "male": "Lord",
+          "female": "Lady"
+        },
+        "group": "Nobility",
+        "statBlock": "noble"
+      },
+      "subTitles": {
+        "male": "Lord",
+        "female": "Lady"
+      }
+    },
+    {
+      "name": "Knightly order",
+      "tags": [
+        "martial",
+        "lawful"
+      ],
+      "words": [
+        "Order",
+        "Knights",
+        "Brotherhood",
+        "Company"
+      ],
+      "subunits": [
+        "Chapter",
+        "Commandery",
+        "Lance"
+      ],
+      "forms": [
+        "The {word} of the {adj} {noun}",
+        "The Knights of the {adj} {noun}",
+        "The {adj} {nouns}",
+        "The Order of {virtue}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Grand Master",
+            "female": "Grand Master"
+          }
+        },
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Lord Commander",
+            "female": "Lady Commander"
+          }
+        }
+      ],
+      "leader": {
+        "occupation": "Knight commander",
+        "group": "Martial",
+        "statBlock": "knight"
+      },
+      "subTitles": {
+        "male": "Knight-captain",
+        "female": "Knight-captain"
+      }
+    },
+    {
+      "name": "Mercenary company",
+      "tags": [
+        "martial",
+        "mercantile"
+      ],
+      "words": [
+        "Company",
+        "Free Company",
+        "Band",
+        "Blades",
+        "Legion"
+      ],
+      "subunits": [
+        "Company",
+        "Lance",
+        "Band"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {adj} {nouns}",
+        "The {noun} {word}",
+        "{surname}'s {nouns}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Captain",
+            "female": "Captain"
+          }
+        },
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Captain-General",
+            "female": "Captain-General"
+          }
+        }
+      ],
+      "leader": {
+        "occupation": "Mercenary captain",
+        "group": "Martial",
+        "statBlock": "veteran"
+      },
+      "subTitles": {
+        "male": "Lieutenant",
+        "female": "Lieutenant"
+      }
+    },
+    {
+      "name": "Mages' guild",
+      "tags": [
+        "arcane",
+        "lawful"
+      ],
+      "words": [
+        "Guild",
+        "College",
+        "Conclave",
+        "Academy",
+        "Circle"
+      ],
+      "subunits": [
+        "School",
+        "Circle",
+        "Tower"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {word} of the {adj} {noun}",
+        "The {adj} {noun} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Archmage",
+            "female": "Archmage"
+          }
+        },
+        {
+          "text": "A conclave of the eldest wizards"
+        }
+      ],
+      "leader": {
+        "occupation": "Archmage",
+        "group": "Arcane",
+        "statBlock": "archmage"
+      },
+      "subTitles": {
+        "male": "Magister",
+        "female": "Magister"
+      }
+    },
+    {
+      "name": "Arcane cabal",
+      "tags": [
+        "arcane",
+        "secret"
+      ],
+      "words": [
+        "Cabal",
+        "Circle",
+        "Conclave",
+        "Covenant"
+      ],
+      "subunits": [
+        "Circle",
+        "Coven"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {word} of the {adj} {noun}",
+        "The {adj} {nouns}"
+      ],
+      "leaders": [
+        {
+          "text": "{name}, a wizard thought long dead"
+        },
+        {
+          "text": "A circle of five, each holding a fifth of the cabal’s secret"
+        }
+      ],
+      "leader": {
+        "occupation": "Wizard",
+        "group": "Arcane",
+        "statBlock": "mage"
+      },
+      "subTitles": {
+        "male": "Adept",
+        "female": "Adept"
+      }
+    },
+    {
+      "name": "Secret society",
+      "tags": [
+        "secret",
+        "political"
+      ],
+      "words": [
+        "Society",
+        "Lodge",
+        "Circle",
+        "Fellowship",
+        "Assembly"
+      ],
+      "subunits": [
+        "Lodge",
+        "Cell"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {word} of the {adj} {noun}",
+        "The {adj} {nouns}"
+      ],
+      "leaders": [
+        {
+          "text": "{name}, whom members know only by voice"
+        },
+        {
+          "text": "An inner circle whose members don’t know each other"
+        },
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Grand Master",
+            "female": "Grand Mistress"
+          }
+        }
+      ],
+      "leader": {
+        "occupation": "Society master",
+        "group": "Nobility",
+        "statBlock": "spy"
+      },
+      "subTitles": {
+        "male": "Lodge master",
+        "female": "Lodge mistress"
+      }
+    },
+    {
+      "name": "Rebel movement",
+      "tags": [
+        "political",
+        "martial",
+        "secret"
+      ],
+      "words": [
+        "Movement",
+        "Front",
+        "Free Folk",
+        "Resistance",
+        "Brotherhood"
+      ],
+      "subunits": [
+        "Cell",
+        "Band"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {nouns} of {virtue}",
+        "The {adj} {nouns}"
+      ],
+      "leaders": [
+        {
+          "text": "{name}, a former soldier with a price on their head"
+        },
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Commander",
+            "female": "Commander"
+          }
+        },
+        {
+          "text": "No single leader: each cell acts alone"
+        }
+      ],
+      "leader": {
+        "occupation": "Rebel leader",
+        "group": "Martial",
+        "statBlock": "veteran"
+      },
+      "subTitles": {
+        "male": "Cell leader",
+        "female": "Cell leader"
+      }
+    },
+    {
+      "name": "Spy network",
+      "tags": [
+        "secret",
+        "political"
+      ],
+      "words": [
+        "Network",
+        "Eyes",
+        "Ears",
+        "Web",
+        "Service"
+      ],
+      "subunits": [
+        "Cell",
+        "Ring"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {adj} {nouns}",
+        "The {noun} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Spymaster",
+            "female": "Spymistress"
+          }
+        },
+        {
+          "text": "Someone at court, whose name even their agents don’t know"
+        }
+      ],
+      "leader": {
+        "occupation": "Spymaster",
+        "group": "Underworld",
+        "statBlock": "spy"
+      },
+      "subTitles": {
+        "male": "Handler",
+        "female": "Handler"
+      }
+    },
+    {
+      "name": "Druidic circle",
+      "tags": [
+        "nature",
+        "religious"
+      ],
+      "words": [
+        "Circle",
+        "Grove",
+        "Wardens",
+        "Keepers"
+      ],
+      "subunits": [
+        "Grove",
+        "Circle"
+      ],
+      "forms": [
+        "The {word} of the {adj} {noun}",
+        "The {adj} {word}",
+        "The {nouns} of the {adj} {noun}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Archdruid",
+            "female": "Archdruid"
+          }
+        },
+        {
+          "text": "A council of elder druids who speak through the oldest tree"
+        }
+      ],
+      "leader": {
+        "occupation": "Archdruid",
+        "group": "Wilderness",
+        "statBlock": "druid"
+      },
+      "subTitles": {
+        "male": "Grove warden",
+        "female": "Grove warden"
+      }
+    },
+    {
+      "name": "Adventurers' guild",
+      "tags": [
+        "martial",
+        "mercantile"
+      ],
+      "words": [
+        "Guild",
+        "Company",
+        "Society",
+        "Lodge"
+      ],
+      "subunits": [
+        "Chapter",
+        "Lodge"
+      ],
+      "forms": [
+        "The {adj} {noun} {word}",
+        "The {word} of the {adj} {noun}",
+        "The {adj} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Guildmaster",
+            "female": "Guildmistress"
+          }
+        },
+        {
+          "text": "{name}, a retired adventurer with one arm and a long memory"
+        }
+      ],
+      "leader": {
+        "occupation": "Guild master",
+        "group": "Martial",
+        "statBlock": "veteran"
+      },
+      "subTitles": {
+        "male": "Lodge master",
+        "female": "Lodge mistress"
+      }
+    },
+    {
+      "name": "Scholars' society",
+      "tags": [
+        "scholarly",
+        "lawful"
+      ],
+      "words": [
+        "Society",
+        "College",
+        "Academy",
+        "Athenaeum"
+      ],
+      "subunits": [
+        "College",
+        "Chapter"
+      ],
+      "forms": [
+        "The {adj} {word}",
+        "The {word} of the {adj} {noun}",
+        "The {place} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Chancellor",
+            "female": "Chancellor"
+          }
+        },
+        {
+          "text": "A board of elderly professors who rarely agree"
+        }
+      ],
+      "leader": {
+        "occupation": "Chancellor",
+        "group": "Scholar",
+        "statBlock": "commoner"
+      },
+      "subTitles": {
+        "male": "Dean",
+        "female": "Dean"
+      }
+    },
+    {
+      "name": "Monster hunters",
+      "tags": [
+        "martial",
+        "nature"
+      ],
+      "words": [
+        "Order",
+        "Lodge",
+        "Hunters",
+        "Wardens"
+      ],
+      "subunits": [
+        "Lodge",
+        "Pack"
+      ],
+      "forms": [
+        "The {adj} {nouns}",
+        "The {word} of the {adj} {noun}",
+        "The {adj} {word}"
+      ],
+      "leaders": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Huntmaster",
+            "female": "Huntmistress"
+          }
+        },
+        {
+          "text": "{name}, the last survivor of the order’s founders"
+        }
+      ],
+      "leader": {
+        "occupation": "Huntmaster",
+        "group": "Wilderness",
+        "statBlock": "veteran"
+      },
+      "subTitles": {
+        "male": "Hunt leader",
+        "female": "Hunt leader"
+      }
+    }
+  ],
+  "names": {
+    "adjectives": [
+      "Black",
+      "Silver",
+      {
+        "text": "Golden",
+        "prefer": [
+          "mercantile",
+          "noble"
+        ]
+      },
+      "Crimson",
+      "Scarlet",
+      "Grey",
+      {
+        "text": "Iron",
+        "prefer": [
+          "martial"
+        ]
+      },
+      {
+        "text": "Gilded",
+        "prefer": [
+          "mercantile",
+          "noble"
+        ]
+      },
+      {
+        "text": "Hidden",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Silent",
+        "prefer": [
+          "secret",
+          "criminal"
+        ]
+      },
+      {
+        "text": "Whispering",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Laughing",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      "Broken",
+      {
+        "text": "Hollow",
+        "prefer": [
+          "evil"
+        ]
+      },
+      {
+        "text": "Pale",
+        "prefer": [
+          "evil"
+        ]
+      },
+      {
+        "text": "Burning",
+        "prefer": [
+          "religious"
+        ]
+      },
+      "Shattered",
+      {
+        "text": "Emerald",
+        "prefer": [
+          "nature"
+        ]
+      },
+      "Azure",
+      "Ivory",
+      "Ashen",
+      {
+        "text": "Rusted",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      "Wandering",
+      {
+        "text": "Watchful",
+        "prefer": [
+          "lawful"
+        ]
+      },
+      {
+        "text": "Unseen",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Veiled",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Eternal",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Radiant",
+        "prefer": [
+          "religious"
+        ]
+      },
+      "Twilight",
+      {
+        "text": "Midnight",
+        "prefer": [
+          "criminal",
+          "secret"
+        ]
+      },
+      {
+        "text": "Copper",
+        "prefer": [
+          "mercantile"
+        ]
+      },
+      {
+        "text": "Velvet",
+        "prefer": [
+          "criminal",
+          "secret"
+        ]
+      },
+      {
+        "text": "Thorned",
+        "prefer": [
+          "nature"
+        ]
+      },
+      "Sable",
+      {
+        "text": "Sunlit",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Starlit",
+        "prefer": [
+          "arcane"
+        ]
+      },
+      {
+        "text": "Howling",
+        "prefer": [
+          "martial",
+          "nature"
+        ]
+      },
+      "Red",
+      {
+        "text": "White",
+        "prefer": [
+          "lawful"
+        ]
+      },
+      {
+        "text": "Free",
+        "prefer": [
+          "political"
+        ]
+      },
+      {
+        "text": "Unbroken",
+        "prefer": [
+          "political",
+          "martial"
+        ]
+      },
+      {
+        "text": "Faithful",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Steadfast",
+        "prefer": [
+          "lawful",
+          "martial"
+        ]
+      },
+      {
+        "text": "Seventh",
+        "prefer": [
+          "arcane",
+          "secret"
+        ]
+      },
+      "Last",
+      {
+        "text": "Green",
+        "prefer": [
+          "nature"
+        ]
+      },
+      {
+        "text": "Crooked",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      {
+        "text": "Gentle",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Weeping",
+        "prefer": [
+          "evil"
+        ]
+      },
+      {
+        "text": "Hungry",
+        "prefer": [
+          "evil"
+        ]
+      },
+      {
+        "text": "Bronze",
+        "prefer": [
+          "martial"
+        ]
+      },
+      {
+        "text": "Cobalt",
+        "prefer": [
+          "arcane"
+        ]
+      },
+      {
+        "text": "Amber",
+        "prefer": [
+          "nature",
+          "mercantile"
+        ]
+      },
+      {
+        "text": "Hallowed",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Sleepless",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Open",
+        "prefer": [
+          "mercantile",
+          "scholarly"
+        ]
+      },
+      {
+        "text": "Learned",
+        "prefer": [
+          "scholarly"
+        ]
+      },
+      {
+        "text": "Wise",
+        "prefer": [
+          "scholarly",
+          "nature"
+        ]
+      }
+    ],
+    "nouns": [
+      "Hand",
+      "Rose",
+      "Fang",
+      {
+        "text": "Coin",
+        "prefer": [
+          "mercantile",
+          "criminal"
+        ]
+      },
+      {
+        "text": "Key",
+        "prefer": [
+          "secret"
+        ]
+      },
+      "Lantern",
+      "Crow",
+      "Raven",
+      {
+        "text": "Serpent",
+        "prefer": [
+          "evil",
+          "secret"
+        ]
+      },
+      {
+        "text": "Wolf|Wolves",
+        "prefer": [
+          "martial",
+          "nature"
+        ]
+      },
+      {
+        "text": "Blade",
+        "prefer": [
+          "martial",
+          "criminal"
+        ]
+      },
+      {
+        "text": "Shield",
+        "prefer": [
+          "martial",
+          "lawful"
+        ]
+      },
+      {
+        "text": "Flame",
+        "prefer": [
+          "religious",
+          "arcane"
+        ]
+      },
+      {
+        "text": "Star",
+        "prefer": [
+          "arcane"
+        ]
+      },
+      {
+        "text": "Eye",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Mask",
+        "prefer": [
+          "secret",
+          "criminal"
+        ]
+      },
+      "Lotus",
+      {
+        "text": "Oak",
+        "prefer": [
+          "nature"
+        ]
+      },
+      {
+        "text": "Thorn",
+        "prefer": [
+          "nature"
+        ]
+      },
+      {
+        "text": "Chalice",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Crown",
+        "prefer": [
+          "noble",
+          "political"
+        ]
+      },
+      {
+        "text": "Tower",
+        "prefer": [
+          "arcane"
+        ]
+      },
+      {
+        "text": "Anchor",
+        "prefer": [
+          "mercantile"
+        ]
+      },
+      {
+        "text": "Scale",
+        "prefer": [
+          "mercantile",
+          "lawful"
+        ]
+      },
+      {
+        "text": "Quill",
+        "prefer": [
+          "scholarly"
+        ]
+      },
+      {
+        "text": "Candle",
+        "prefer": [
+          "religious",
+          "scholarly"
+        ]
+      },
+      {
+        "text": "Bell",
+        "prefer": [
+          "religious"
+        ]
+      },
+      {
+        "text": "Hound",
+        "prefer": [
+          "martial"
+        ]
+      },
+      {
+        "text": "Stag",
+        "prefer": [
+          "noble",
+          "nature"
+        ]
+      },
+      {
+        "text": "Lion",
+        "prefer": [
+          "noble",
+          "martial"
+        ]
+      },
+      {
+        "text": "Falcon",
+        "prefer": [
+          "noble"
+        ]
+      },
+      {
+        "text": "Spider",
+        "prefer": [
+          "secret",
+          "criminal"
+        ]
+      },
+      "Moth",
+      {
+        "text": "Owl",
+        "prefer": [
+          "scholarly",
+          "arcane"
+        ]
+      },
+      {
+        "text": "Sun",
+        "prefer": [
+          "religious"
+        ]
+      },
+      "Moon",
+      {
+        "text": "Veil",
+        "prefer": [
+          "secret"
+        ]
+      },
+      {
+        "text": "Chain",
+        "prefer": [
+          "lawful"
+        ]
+      },
+      {
+        "text": "Spear",
+        "prefer": [
+          "martial"
+        ]
+      },
+      {
+        "text": "Hammer",
+        "prefer": [
+          "craft",
+          "martial"
+        ]
+      },
+      {
+        "text": "Anvil",
+        "prefer": [
+          "craft"
+        ]
+      },
+      {
+        "text": "Ledger",
+        "prefer": [
+          "mercantile"
+        ]
+      },
+      {
+        "text": "Compass",
+        "prefer": [
+          "mercantile",
+          "scholarly"
+        ]
+      },
+      {
+        "text": "Root",
+        "prefer": [
+          "nature"
+        ]
+      },
+      {
+        "text": "Leaf|Leaves",
+        "prefer": [
+          "nature"
+        ]
+      },
+      "Gate",
+      {
+        "text": "Sword",
+        "prefer": [
+          "martial"
+        ]
+      },
+      {
+        "text": "Banner",
+        "prefer": [
+          "martial",
+          "political"
+        ]
+      },
+      {
+        "text": "Dagger",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      {
+        "text": "Knife|Knives",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      {
+        "text": "Rat",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      {
+        "text": "Cat",
+        "prefer": [
+          "criminal"
+        ]
+      },
+      {
+        "text": "Fox|Foxes",
+        "prefer": [
+          "criminal",
+          "secret"
+        ]
+      },
+      {
+        "text": "Skull",
+        "prefer": [
+          "evil"
+        ]
+      },
+      "Heart",
+      "Tide",
+      {
+        "text": "Book",
+        "prefer": [
+          "scholarly"
+        ]
+      },
+      {
+        "text": "Horn",
+        "prefer": [
+          "nature",
+          "martial"
+        ]
+      },
+      {
+        "text": "Bear",
+        "prefer": [
+          "nature"
+        ]
+      },
+      {
+        "text": "Wyrm",
+        "prefer": [
+          "arcane"
+        ]
+      },
+      {
+        "text": "Griffon",
+        "prefer": [
+          "noble",
+          "martial"
+        ]
+      }
+    ],
+    "virtues": [
+      "Mercy",
+      "Dawn",
+      "the Flame",
+      "Justice",
+      "Vigilance",
+      "the Open Hand",
+      "the Long Night",
+      "the Broken Chain",
+      "the Last Light",
+      "Silence",
+      "Truth",
+      "the Morning Star",
+      "the Ninth Gate",
+      "Valour"
+    ],
+    "crafts": [
+      [
+        "Masons",
+        "Masonry"
+      ],
+      [
+        "Smiths",
+        "Smithing"
+      ],
+      [
+        "Weavers",
+        "Weaving"
+      ],
+      [
+        "Shipwrights",
+        "Shipbuilding"
+      ],
+      [
+        "Glassblowers",
+        "Glass"
+      ],
+      [
+        "Brewers",
+        "Brewing"
+      ],
+      [
+        "Goldsmiths",
+        "Gold"
+      ],
+      [
+        "Tanners",
+        "Leather"
+      ],
+      [
+        "Carpenters",
+        "Carpentry"
+      ],
+      [
+        "Dyers",
+        "Dyeing"
+      ],
+      [
+        "Bookbinders",
+        "Bookbinding"
+      ],
+      [
+        "Clockmakers",
+        "Clockwork"
+      ]
+    ],
+    "places": [
+      "Harbour",
+      "River",
+      "Northern",
+      "Southern",
+      "Eastern",
+      "Western",
+      "Old Town",
+      "Highland",
+      "Coastal",
+      "Border",
+      "Royal",
+      "Free City"
+    ],
+    "subAdjectives": [
+      "Dockside",
+      "Northside",
+      "Southside",
+      "Riverside",
+      "Old Town",
+      "Hilltop",
+      "Lantern Street",
+      "Market",
+      "Upper",
+      "Lower",
+      "Eastgate",
+      "Westgate",
+      "Night",
+      "Second",
+      "Third",
+      "Hidden",
+      "Outer",
+      "Inner",
+      "Border",
+      "Mountain"
+    ]
+  },
+  "goals": [
+    {
+      "text": "Control of every smuggling route through the city",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "A monopoly on the trade they already dominate",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "To put one of their own on the throne",
+      "tags": [
+        "political",
+        "noble"
+      ]
+    },
+    {
+      "text": "To bring a dead god back into the world",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "To find and destroy a relic they believe will end the world",
+      "tags": [
+        "religious",
+        "arcane"
+      ]
+    },
+    {
+      "text": "To free the city from the rule of a corrupt council",
+      "tags": [
+        "political"
+      ]
+    },
+    "To wipe out a rival faction, root and branch",
+    "To recover a relic stolen from them a generation ago",
+    "To avenge the murder of their founder",
+    {
+      "text": "To grow rich enough that no law can touch them",
+      "tags": [
+        "criminal",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "To marry their heir into the royal family",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "To restore the family name after a scandal two generations ago",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "Ownership of the land their ancestors were driven from",
+      "tags": [
+        "noble",
+        "political"
+      ]
+    },
+    {
+      "text": "To protect the realm from a threat only they believe in",
+      "tags": [
+        "martial",
+        "lawful"
+      ]
+    },
+    {
+      "text": "To win a war the rest of the world thinks is over",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "To be paid, and paid well, by whoever is winning",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "To learn a spell that was deliberately lost",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "To open a door between this world and another",
+      "tags": [
+        "arcane",
+        "evil"
+      ]
+    },
+    {
+      "text": "To keep a dangerous secret buried at any cost",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "To guide the kingdom from the shadows, unseen",
+      "tags": [
+        "secret",
+        "political"
+      ]
+    },
+    {
+      "text": "To know every secret worth knowing",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "To keep the old forests from the axe and the plough",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "To cleanse a blighted land and heal what was poisoned",
+      "tags": [
+        "nature",
+        "religious"
+      ]
+    },
+    {
+      "text": "To convert the whole region to their faith",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "To build a great temple where a ruined one stands",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "To bring the corrupt to justice, by law or by force",
+      "tags": [
+        "lawful"
+      ]
+    },
+    {
+      "text": "To hunt down a monster that has eluded them for years",
+      "tags": [
+        "martial",
+        "nature"
+      ]
+    },
+    {
+      "text": "To clear the roads of monsters so trade can flow",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "To recover the lost knowledge of a fallen empire",
+      "tags": [
+        "scholarly",
+        "arcane"
+      ]
+    },
+    {
+      "text": "To map the unknown lands beyond the frontier",
+      "tags": [
+        "scholarly",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "To win a royal charter and the privileges that come with it",
+      "tags": [
+        "mercantile",
+        "craft"
+      ]
+    },
+    {
+      "text": "To keep the secrets of their craft out of rivals’ hands",
+      "tags": [
+        "craft"
+      ]
+    },
+    {
+      "text": "To break the guild that holds their trade in chains",
+      "tags": [
+        "criminal",
+        "political",
+        "craft"
+      ]
+    },
+    {
+      "text": "To bring down the crown and share its lands among the people",
+      "tags": [
+        "political",
+        "martial"
+      ]
+    },
+    {
+      "text": "To expose the faction they believe secretly rules the city",
+      "tags": [
+        "political",
+        "secret"
+      ]
+    },
+    {
+      "text": "To take over the city’s watch from the inside",
+      "tags": [
+        "criminal",
+        "secret"
+      ]
+    },
+    "To stay alive, now that their patron is dead",
+    "To pay off a debt that could destroy them",
+    "To find their missing leader, alive or dead",
+    "To survive a schism that has split them in two",
+    {
+      "text": "To fulfil a prophecy only they have read",
+      "tags": [
+        "religious",
+        "arcane"
+      ]
+    },
+    {
+      "text": "To make immortality a reality for their leaders",
+      "tags": [
+        "arcane",
+        "evil"
+      ]
+    },
+    {
+      "text": "To keep a sleeping evil asleep",
+      "tags": [
+        "religious",
+        "arcane",
+        "nature"
+      ]
+    },
+    {
+      "text": "To claim the bounty on a famous outlaw",
+      "tags": [
+        "martial",
+        "criminal"
+      ]
+    },
+    {
+      "text": "To profit from the coming war, whoever wins it",
+      "tags": [
+        "mercantile",
+        "criminal"
+      ]
+    },
+    {
+      "text": "To prevent the coming war at any cost",
+      "tags": [
+        "political",
+        "religious"
+      ]
+    },
+    {
+      "text": "To bind a dragon to their service",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "To win back the trust of the people they once failed",
+      "tags": [
+        "lawful",
+        "religious"
+      ]
+    },
+    {
+      "text": "To unite the scattered clans under a single banner",
+      "tags": [
+        "martial",
+        "political"
+      ]
+    },
+    {
+      "text": "To steal the crown jewels, just to prove they can",
+      "tags": [
+        "criminal"
+      ]
+    }
+  ],
+  "methods": [
+    {
+      "text": "Bribery, blackmail and the occasional disappearance",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "Patient extortion of every shop in their territory",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "Burglary, pickpocketing and selling what they steal",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "Poison, carefully administered and never traced",
+      "tags": [
+        "criminal",
+        "evil"
+      ]
+    },
+    {
+      "text": "Contracts taken through a dead drop and paid in advance",
+      "tags": [
+        "criminal",
+        "secret"
+      ]
+    },
+    {
+      "text": "Smuggling goods past the customs house under false papers",
+      "tags": [
+        "criminal",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Loans with ruinous interest and enforcers to collect it",
+      "tags": [
+        "criminal",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Undercutting rivals until they go under, then buying them out",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Buying up debts and calling them in at the worst moment",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Royal charters, legal monopolies and armies of lawyers",
+      "tags": [
+        "mercantile",
+        "lawful"
+      ]
+    },
+    {
+      "text": "Strict rules on who may practise the craft, and harsh fines for breaking them",
+      "tags": [
+        "craft"
+      ]
+    },
+    {
+      "text": "Arranged marriages, alliances and quiet favours at court",
+      "tags": [
+        "noble",
+        "political"
+      ]
+    },
+    {
+      "text": "Hosting the finest feasts and hearing every whisper at them",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "Hired swords, kept loyal by good pay and better plunder",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Open battle, by preference with the odds in their favour",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "Sworn oaths, strict discipline and a code of honour",
+      "tags": [
+        "martial",
+        "lawful"
+      ]
+    },
+    {
+      "text": "Preaching in the market squares and feeding the poor",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "Charity, healing and the slow work of earning trust",
+      "tags": [
+        "religious",
+        "lawful"
+      ]
+    },
+    {
+      "text": "Dreams sent to the desperate, promising a better world",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "Recruiting the lonely and the grieving, and never letting go",
+      "tags": [
+        "religious",
+        "secret",
+        "evil"
+      ]
+    },
+    {
+      "text": "Rituals at the dark of the moon in places long forgotten",
+      "tags": [
+        "religious",
+        "evil",
+        "arcane"
+      ]
+    },
+    {
+      "text": "Scrying, divination and knowing what rivals plan before they do",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "Enchanted servants and constructs that never sleep",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "Selling spells to whoever can pay",
+      "tags": [
+        "arcane",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Forbidden experiments in a tower nobody visits twice",
+      "tags": [
+        "arcane",
+        "evil"
+      ]
+    },
+    {
+      "text": "Agents in every great household, each knowing only one other",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "Coded letters hidden in public notices",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "Trading secrets for favours, and favours for more secrets",
+      "tags": [
+        "secret",
+        "political"
+      ]
+    },
+    {
+      "text": "Pamphlets, speeches and riots at the right moment",
+      "tags": [
+        "political"
+      ]
+    },
+    {
+      "text": "Sabotage, ambush and vanishing into the crowd",
+      "tags": [
+        "political",
+        "martial",
+        "secret"
+      ]
+    },
+    {
+      "text": "Guarding the sacred groves and turning the wild against intruders",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "Beasts as spies and messengers",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "Contracts posted on a board, paid on proof of the kill",
+      "tags": [
+        "martial",
+        "mercantile",
+        "nature"
+      ]
+    },
+    {
+      "text": "Careful study, then a single decisive strike",
+      "tags": [
+        "martial",
+        "nature",
+        "scholarly"
+      ]
+    },
+    {
+      "text": "Expeditions, libraries and patient research",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "Lectures, letters and publishing their rivals’ mistakes",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "Legal action, petitions and endless paperwork",
+      "tags": [
+        "lawful"
+      ]
+    },
+    "Charm, flattery and a reputation for generosity",
+    "Fear, and making examples of anyone who crosses them",
+    "Patience: they plan in decades, not years"
+  ],
+  "symbols": [
+    "A black hand on a red field",
+    "A silver key",
+    {
+      "text": "A coin with a hole punched through it",
+      "tags": [
+        "criminal",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "A closed eye",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "An open eye inside a triangle",
+      "tags": [
+        "secret",
+        "arcane"
+      ]
+    },
+    {
+      "text": "A crow perched on a skull",
+      "tags": [
+        "evil"
+      ]
+    },
+    {
+      "text": "A burning heart",
+      "tags": [
+        "religious"
+      ]
+    },
+    "A white rose",
+    {
+      "text": "A broken chain",
+      "tags": [
+        "political"
+      ]
+    },
+    {
+      "text": "A golden scale",
+      "tags": [
+        "mercantile",
+        "lawful"
+      ]
+    },
+    {
+      "text": "An anchor wrapped in rope",
+      "tags": [
+        "mercantile",
+        "criminal"
+      ]
+    },
+    "A lantern with a single flame",
+    {
+      "text": "A wolf’s head, snarling",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "A sword through a crown",
+      "tags": [
+        "political",
+        "martial"
+      ]
+    },
+    {
+      "text": "A crowned stag",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "A rampant lion",
+      "tags": [
+        "noble",
+        "martial"
+      ]
+    },
+    {
+      "text": "Three gold coins in a triangle",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "A quill crossed with a key",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "An oak tree with deep roots",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "A crescent moon and three stars",
+      "tags": [
+        "arcane",
+        "religious"
+      ]
+    },
+    {
+      "text": "A serpent eating its own tail",
+      "tags": [
+        "arcane",
+        "evil"
+      ]
+    },
+    {
+      "text": "A hammer on an anvil",
+      "tags": [
+        "craft"
+      ]
+    },
+    {
+      "text": "A spider on its web",
+      "tags": [
+        "secret",
+        "criminal"
+      ]
+    },
+    {
+      "text": "A fox mask",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "A dagger hidden in a rose",
+      "tags": [
+        "criminal",
+        "secret"
+      ]
+    },
+    {
+      "text": "A sun rising over a hill",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "A shield with a single white tower",
+      "tags": [
+        "lawful",
+        "martial"
+      ]
+    },
+    {
+      "text": "A ship under full sail",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "A bleeding star",
+      "tags": [
+        "evil"
+      ]
+    },
+    {
+      "text": "A green leaf with a drop of dew",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "An hourglass running out",
+      "tags": [
+        "evil",
+        "arcane"
+      ]
+    },
+    "A raven with a ring in its beak",
+    {
+      "text": "A hound’s collar",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "A blank mask",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "A torch held high",
+      "tags": [
+        "political",
+        "religious"
+      ]
+    },
+    {
+      "text": "A book bound in chains",
+      "tags": [
+        "scholarly",
+        "arcane"
+      ]
+    },
+    {
+      "text": "A bear’s claw",
+      "tags": [
+        "nature",
+        "martial"
+      ]
+    },
+    {
+      "text": "A mailed fist",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "A griffon holding a scroll",
+      "tags": [
+        "noble",
+        "scholarly"
+      ]
+    },
+    "A knot of three interlocking rings"
+  ],
+  "mottos": [
+    {
+      "text": "“Every lock has a key.”",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "“We see. We wait.”",
+      "tags": [
+        "secret"
+      ]
+    },
+    "“Nothing is forgotten.”",
+    {
+      "text": "“Gold opens every door.”",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "“By hand and hammer.”",
+      "tags": [
+        "craft"
+      ]
+    },
+    {
+      "text": "“Our blood, our name.”",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "“What we hold, we keep.”",
+      "tags": [
+        "noble",
+        "martial"
+      ]
+    },
+    {
+      "text": "“Steel and honour.”",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "“Paid in full.”",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "“The light endures.”",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "“All shall kneel.”",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "“From darkness, rebirth.”",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "“Knowledge is the only crown.”",
+      "tags": [
+        "arcane",
+        "scholarly"
+      ]
+    },
+    {
+      "text": "“The stars do not lie.”",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "“No chains.”",
+      "tags": [
+        "political"
+      ]
+    },
+    {
+      "text": "“The people’s hand.”",
+      "tags": [
+        "political"
+      ]
+    },
+    {
+      "text": "“The roots run deep.”",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "“Nothing taken, nothing wasted.”",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "“No beast too great.”",
+      "tags": [
+        "martial",
+        "nature"
+      ]
+    },
+    {
+      "text": "“Ask, and learn.”",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "“Quiet hands, full pockets.”",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "“The knife is kinder than the rope.”",
+      "tags": [
+        "criminal",
+        "evil"
+      ]
+    },
+    {
+      "text": "“Profit in all things.”",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "“Vigilance.”",
+      "tags": [
+        "lawful"
+      ]
+    },
+    {
+      "text": "“In shadow, we serve.”",
+      "tags": [
+        "secret"
+      ]
+    },
+    "“Never alone.”",
+    "“What is lost will be found.”",
+    "“For those who came before.”",
+    {
+      "text": "“Patience is a blade.”",
+      "tags": [
+        "secret",
+        "martial"
+      ]
+    },
+    {
+      "text": "“Fortune favours the bold.”",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "“The truth will out.”",
+      "tags": [
+        "scholarly",
+        "lawful"
+      ]
+    },
+    {
+      "text": "“Mercy to the worthy.”",
+      "tags": [
+        "religious",
+        "lawful"
+      ]
+    },
+    {
+      "text": "“The crown is a lie.”",
+      "tags": [
+        "political",
+        "secret"
+      ]
+    },
+    "“Ever onward.”",
+    "“We remember.”"
+  ],
+  "resources": [
+    {
+      "text": "A warehouse full of stolen goods",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "A network of fences across three cities",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "Half the city watch on their payroll",
+      "tags": [
+        "criminal",
+        "political"
+      ]
+    },
+    {
+      "text": "A fleet of fast ships",
+      "tags": [
+        "mercantile",
+        "criminal"
+      ]
+    },
+    {
+      "text": "More gold than the crown",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Royal charters and the law on their side",
+      "tags": [
+        "mercantile",
+        "lawful",
+        "craft"
+      ]
+    },
+    {
+      "text": "Secret techniques no rival can copy",
+      "tags": [
+        "craft"
+      ]
+    },
+    {
+      "text": "Ancient lands and a fortified seat",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "Marriage ties to half the noble houses",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "A private army of household guards",
+      "tags": [
+        "noble",
+        "martial"
+      ]
+    },
+    {
+      "text": "Three hundred hardened soldiers",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "A fortress on the frontier",
+      "tags": [
+        "martial",
+        "lawful"
+      ]
+    },
+    {
+      "text": "War horses, siege engines and a treasury for wages",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "A great temple and the tithes of thousands",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "Holy relics that draw pilgrims from far and wide",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "Fanatics who would die for them",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "A demon bound to their service",
+      "tags": [
+        "evil",
+        "arcane"
+      ]
+    },
+    {
+      "text": "A library of forbidden books",
+      "tags": [
+        "arcane",
+        "scholarly"
+      ]
+    },
+    {
+      "text": "A tower full of magical wonders",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "Scrying pools that see across the kingdom",
+      "tags": [
+        "arcane",
+        "secret"
+      ]
+    },
+    {
+      "text": "Agents in every noble household",
+      "tags": [
+        "secret",
+        "political"
+      ]
+    },
+    {
+      "text": "Blackmail on half the council",
+      "tags": [
+        "secret",
+        "criminal"
+      ]
+    },
+    {
+      "text": "A hidden network of safe houses",
+      "tags": [
+        "secret",
+        "political"
+      ]
+    },
+    {
+      "text": "The love of the common people",
+      "tags": [
+        "political",
+        "religious"
+      ]
+    },
+    {
+      "text": "Weapons smuggled in from abroad",
+      "tags": [
+        "political",
+        "martial"
+      ]
+    },
+    {
+      "text": "Sacred groves where they cannot be found",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "Beasts that answer their call",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "Trophies, maps and the lore of a hundred hunts",
+      "tags": [
+        "martial",
+        "nature"
+      ]
+    },
+    {
+      "text": "The best library in the land",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "Maps of places no one else has been",
+      "tags": [
+        "scholarly",
+        "mercantile"
+      ]
+    },
+    "Powerful friends, and very little else",
+    "A great deal of debt, well hidden",
+    "A single priceless artefact",
+    "A reputation that does most of their work for them",
+    "Hidden caches of gold and weapons"
+  ],
+  "reputations": [
+    {
+      "text": "Feared in the streets, invisible at court",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "A necessary evil the city tolerates",
+      "tags": [
+        "criminal"
+      ]
+    },
+    {
+      "text": "Ruthless, but honourable to those who pay",
+      "tags": [
+        "criminal",
+        "martial"
+      ]
+    },
+    {
+      "text": "A myth: most people don’t believe they exist",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "Rumoured to be everywhere, and blamed for everything",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "Respected and trusted by the common folk",
+      "tags": [
+        "lawful",
+        "religious"
+      ]
+    },
+    {
+      "text": "Admired for their charity",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "Fanatics, best avoided",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "Hated by the poor, courted by the rich",
+      "tags": [
+        "mercantile",
+        "noble"
+      ]
+    },
+    {
+      "text": "Honest dealers, which is rare enough to be famous",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Greedy, but they keep their word",
+      "tags": [
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Proud, old and fading",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "The real power behind the throne",
+      "tags": [
+        "noble",
+        "political",
+        "secret"
+      ]
+    },
+    {
+      "text": "Heroes to some, traitors to others",
+      "tags": [
+        "political"
+      ]
+    },
+    {
+      "text": "Bandits and murderers, says the crown",
+      "tags": [
+        "political",
+        "martial"
+      ]
+    },
+    {
+      "text": "Reliable soldiers who never ask questions",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Brave, honourable and a little old-fashioned",
+      "tags": [
+        "martial",
+        "lawful"
+      ]
+    },
+    {
+      "text": "Dangerous madmen meddling with powers best left alone",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "Wise and aloof",
+      "tags": [
+        "arcane",
+        "scholarly",
+        "nature"
+      ]
+    },
+    {
+      "text": "Strange hermits who speak to trees",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "Saviours of more villages than anyone can count",
+      "tags": [
+        "martial",
+        "nature"
+      ]
+    },
+    {
+      "text": "Absent-minded scholars, harmless and a little dull",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "Masters of their craft, jealous of its secrets",
+      "tags": [
+        "craft"
+      ]
+    },
+    "Unknown outside a small circle",
+    "Once great, now a shadow of what they were",
+    "Rising fast, and making enemies as they go",
+    "Splintering, with members leaving every month",
+    "Generous to friends, merciless to enemies"
+  ],
+  "secrets": [
+    "Their leader is an impostor; the real one died years ago",
+    "They are secretly funded by a foreign crown",
+    "They answer to a dragon living under the city",
+    "Their founder made a pact with a devil, and the debt comes due soon",
+    {
+      "text": "Half their members are informants for the city watch",
+      "tags": [
+        "criminal",
+        "secret"
+      ]
+    },
+    {
+      "text": "They are behind the murders everyone blames on a rival",
+      "tags": [
+        "criminal",
+        "political"
+      ]
+    },
+    {
+      "text": "Their vaults are empty; everything is borrowed",
+      "tags": [
+        "mercantile",
+        "noble"
+      ]
+    },
+    {
+      "text": "Their great fortune began with a single act of piracy",
+      "tags": [
+        "mercantile",
+        "noble"
+      ]
+    },
+    {
+      "text": "They forge the guild seals of their rivals",
+      "tags": [
+        "mercantile",
+        "craft",
+        "criminal"
+      ]
+    },
+    {
+      "text": "Their master craftsman’s finest work is made by a captive",
+      "tags": [
+        "craft"
+      ]
+    },
+    {
+      "text": "The heir is not the old lord’s child",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "A branch of the family worships a forbidden god",
+      "tags": [
+        "noble",
+        "religious"
+      ]
+    },
+    {
+      "text": "They plan to assassinate the monarch at the next festival",
+      "tags": [
+        "noble",
+        "political"
+      ]
+    },
+    {
+      "text": "Their commander sold the plans of the border fortress",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "They massacred a village and buried the truth",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "They are paid by both sides of the war",
+      "tags": [
+        "martial",
+        "mercantile"
+      ]
+    },
+    {
+      "text": "Their god has not answered a prayer in a decade",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "Their high priest no longer believes",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "The miracles at their shrine are staged",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "Their holy relic is a fake; the real one is lost",
+      "tags": [
+        "religious"
+      ]
+    },
+    {
+      "text": "The cult’s god is real, and is listening",
+      "tags": [
+        "religious",
+        "evil"
+      ]
+    },
+    {
+      "text": "Their leader is a vampire",
+      "tags": [
+        "evil",
+        "secret"
+      ]
+    },
+    {
+      "text": "They keep a captured celestial in chains",
+      "tags": [
+        "evil",
+        "arcane"
+      ]
+    },
+    {
+      "text": "They caused the plague they claim to be curing",
+      "tags": [
+        "arcane",
+        "evil"
+      ]
+    },
+    {
+      "text": "Their founder is still alive, as a lich",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "They have lost control of something they summoned",
+      "tags": [
+        "arcane"
+      ]
+    },
+    {
+      "text": "Their library holds a book that reads its reader",
+      "tags": [
+        "arcane",
+        "scholarly"
+      ]
+    },
+    {
+      "text": "They know who really rules the kingdom",
+      "tags": [
+        "secret",
+        "political"
+      ]
+    },
+    {
+      "text": "Their leader is the monarch’s own sibling",
+      "tags": [
+        "secret",
+        "political"
+      ]
+    },
+    "They are slowly being taken over from within by a rival",
+    "A trusted member is betraying them",
+    "The leader is dying, and only two members know",
+    "They owe a debt to the thieves’ guild they can never repay",
+    "Their greatest victory was won by treachery",
+    "They have already split in two; only the leaders know",
+    {
+      "text": "The druids are poisoning the river to stop the new mill",
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "text": "The great beast they hunt is one of their founders, cursed",
+      "tags": [
+        "martial",
+        "nature"
+      ]
+    },
+    {
+      "text": "Their famous expedition never reached the place they claim",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "Their most celebrated discovery was stolen from a student",
+      "tags": [
+        "scholarly"
+      ]
+    },
+    {
+      "text": "They staged their own downfall to vanish from sight",
+      "tags": [
+        "secret"
+      ]
+    },
+    {
+      "text": "The rebels’ leader is a noble playing both sides",
+      "tags": [
+        "political",
+        "secret"
+      ]
+    },
+    "They are protecting the very thing they swore to destroy"
+  ],
+  "sizes": [
+    "A handful of trusted members in one city",
+    "A few dozen members in one city",
+    "Around a hundred members across the city",
+    "Several hundred members across the region",
+    "Chapters in most of the country’s cities",
+    {
+      "text": "Thousands of followers across several countries",
+      "tags": [
+        "religious",
+        "mercantile",
+        "political"
+      ]
+    },
+    {
+      "text": "A small family and its household",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "The family, its vassals and a few hundred retainers",
+      "tags": [
+        "noble"
+      ]
+    },
+    {
+      "text": "A single company of about two hundred",
+      "tags": [
+        "martial"
+      ]
+    },
+    {
+      "text": "A few dozen sworn members and their squires",
+      "tags": [
+        "martial",
+        "lawful"
+      ]
+    },
+    {
+      "text": "A handful of masters and their apprentices",
+      "tags": [
+        "arcane",
+        "craft",
+        "scholarly"
+      ]
+    },
+    {
+      "text": "A secret membership nobody can count",
+      "tags": [
+        "secret"
+      ]
+    }
+  ]
+}

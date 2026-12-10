@@ -2401,8 +2401,14 @@ input[type='number'] {
   min-width: 0;
 }
 
+/* The label keeps its room; long meta text shrinks and ends in "…" instead of running over it. */
 .autocomplete__option-meta {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 55%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.78rem;
   color: var(--text-faint);
 }

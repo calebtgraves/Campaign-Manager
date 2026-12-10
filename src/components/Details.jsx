@@ -12,6 +12,7 @@
  *   { type: 'npc', id } · { type: 'pile', id } · { type: 'encounter', id }   (campaign records)
  *   { type: 'combat', entry }                                    (a finished combat from the journal)
  *   { type: 'location', id } · { type: 'weather' }               (a place; today's weather where the party is)
+ *   { type: 'faction', id }                                      (a faction or subfaction)
  */
 import { useNavigate } from 'react-router-dom'
 import { Castle, MapPin, Pencil } from 'lucide-react'
@@ -24,6 +25,7 @@ import { formatCR } from '../lib/rules'
 import { formatGameDate } from '../lib/calendar'
 import { capitalCity, childrenOf, descendantIds, findPlace, LOCATION_FIELDS, placePath, placeTagline } from '../lib/location'
 import { CLIMATES } from '../lib/weather'
+import { childFactions, FACTION_FIELDS, factionTagline, findFaction, leaderOf, standingLabel, standingOf } from '../lib/faction'
 import { WeatherPanel } from './Weather'
 import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
@@ -256,6 +258,12 @@ function NpcDetail({ id }) {
           </div>
         )}
       </dl>
+      <FactionLinks
+        title="Factions"
+        links={(campaign.factions || [])
+          .filter((f) => (f.members || []).includes(npc.id) || leaderOf(f)?.npcId === npc.id)
+          .map((f) => ({ faction: f, role: leaderOf(f)?.npcId === npc.id ? 'Leader' : 'Member' }))}
+      />
       {npc.statBlock && (
         <div className="detail-section">
           <h3 className="eyebrow">Stat block</h3>
@@ -468,6 +476,12 @@ function LocationDetail({ id }) {
           </div>
         )}
       </dl>
+      <FactionLinks
+        title="Factions here"
+        links={(campaign.factions || [])
+          .filter((f) => f.headquarters === place.id || (f.activeIn || []).includes(place.id))
+          .map((f) => ({ faction: f, role: f.headquarters === place.id ? 'Headquarters' : 'Active here' }))}
+      />
       {here.length > 0 && (
         <div className="detail-section">
           <h3 className="eyebrow">Places here</h3>
@@ -500,8 +514,137 @@ function LocationDetail({ id }) {
   )
 }
 
+/** Factions linked to something (an NPC, a place), each opening its own details. */
+function FactionLinks({ title, links }) {
+  const { openDetails } = useUi()
+  if (!links.length) return null
+  return (
+    <div className="detail-section">
+      <h3 className="eyebrow">{title}</h3>
+      <ul className="detail-entries">
+        {links.map(({ faction, role }) => (
+          <li key={faction.id}>
+            <OpenTarget onClick={() => openDetails({ type: 'faction', id: faction.id, name: faction.name })} title={`View ${faction.name}`}>
+              <span className="grow">
+                <span className="open-target__title">{faction.name || 'Unnamed faction'}</span>
+                <span className="open-target__meta">{[faction.kind, role].filter(Boolean).join(' · ')}</span>
+              </span>
+            </OpenTarget>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const signed = (n) => (n > 0 ? `+${n}` : String(n))
+
+/** A faction from the Factions page (read-only here, with a jump to edit it). */
+function FactionDetail({ id }) {
+  const { campaign } = useCampaign()
+  const { openDetails, closeDetails } = useUi()
+  const navigate = useNavigate()
+  const faction = findFaction(campaign, id)
+  if (!faction) return <Gone what="faction" />
+  const parent = faction.parentId ? findFaction(campaign, faction.parentId) : null
+  const subs = childFactions(campaign, faction.id)
+  const leader = leaderOf(faction)
+  const leaderNpc = leader?.npcId && campaign.npcs.find((n) => n.id === leader.npcId)
+  const members = (faction.members || []).map((nid) => campaign.npcs.find((n) => n.id === nid)).filter(Boolean)
+  const places = [faction.headquarters, ...(faction.activeIn || []).filter((p) => p !== faction.headquarters)].map((pid) => findPlace(campaign, pid)).filter(Boolean)
+  const related = (kind) => (faction.relations || []).filter((r) => r.kind === kind).map((r) => findFaction(campaign, r.id)).filter(Boolean)
+  const characters = campaign.party.filter((m) => faction.standing?.characters?.[m.id] !== undefined)
+  const party = standingOf(faction, 'party')
+  return (
+    <div className="item-detail">
+      <p className="muted small">{factionTagline(faction)}</p>
+      <FactGrid
+        facts={[
+          ['Party standing', `${signed(party)} (${standingLabel(party)})`],
+          ...characters.map((m) => [m.name, `${signed(standingOf(faction, m.id))} (${standingLabel(standingOf(faction, m.id))})`]),
+        ]}
+      />
+      {parent && <FactionLinks title="Part of" links={[{ faction: parent }]} />}
+      <dl className="detail-list">
+        {FACTION_FIELDS.filter(([field]) => !['name', 'kind'].includes(field) && String(faction[field] ?? '').trim()).map(([field, label]) => (
+          <div key={field}>
+            <dt>{label}</dt>
+            <dd>
+              {field === 'leader' && leaderNpc ? (
+                <OpenTarget onClick={() => openDetails({ type: 'npc', id: leaderNpc.id, name: leaderNpc.name })} title={`View ${leaderNpc.name}`}>
+                  <span className="grow">
+                    <span className="open-target__title">{faction.leader}</span>
+                  </span>
+                </OpenTarget>
+              ) : (
+                faction[field]
+              )}
+            </dd>
+          </div>
+        ))}
+        {faction.notes && (
+          <div>
+            <dt>Your notes</dt>
+            <dd className="detail-list__notes">{faction.notes}</dd>
+          </div>
+        )}
+      </dl>
+      {places.length > 0 && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Where</h3>
+          <ul className="detail-entries">
+            {places.map((p) => (
+              <li key={p.id}>
+                <OpenTarget onClick={() => openDetails({ type: 'location', id: p.id, name: p.name })} title={`View ${p.name}`}>
+                  <span className="grow">
+                    <span className="open-target__title">{p.name || `Unnamed ${p.type}`}</span>
+                    <span className="open-target__meta">{p.id === faction.headquarters ? 'Headquarters' : 'Active here'} · {placePath(campaign, p)}</span>
+                  </span>
+                </OpenTarget>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {members.length > 0 && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Members</h3>
+          <ul className="detail-entries">
+            {members.map((n) => (
+              <li key={n.id}>
+                <OpenTarget onClick={() => openDetails({ type: 'npc', id: n.id, name: n.name })} title={`View ${n.name}`}>
+                  <span className="grow">
+                    <span className="open-target__title">{n.name}</span>
+                    <span className="open-target__meta">{n.id === leaderNpc?.id ? 'Leader' : n.occupation}</span>
+                  </span>
+                </OpenTarget>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FactionLinks title="Allies" links={related('ally').map((f) => ({ faction: f }))} />
+      <FactionLinks title="Rivals" links={related('rival').map((f) => ({ faction: f }))} />
+      <FactionLinks title="Subfactions" links={subs.map((f) => ({ faction: f }))} />
+      <div className="row">
+        <button
+          className="btn btn--subtle"
+          onClick={() => {
+            closeDetails()
+            navigate('/factions', { state: { openFaction: faction.id } })
+          }}
+        >
+          <Pencil size={15} /> Edit on the Factions page
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function DetailBody({ target }) {
   switch (target.type) {
+    case 'faction':
+      return <FactionDetail id={target.id} />
     case 'location':
       return <LocationDetail id={target.id} />
     case 'weather':

@@ -65,7 +65,8 @@ function Typeahead({ items, loading, placeholder, filter, renderOption, onSelect
   useLayoutEffect(() => {
     if (!open) return undefined
     const place = (e) => {
-      if (e?.target && listRef.current && (e.target === listRef.current || listRef.current.contains(e.target))) return
+      // (A resize event's target is the window, which isn't a node.)
+      if (e?.target instanceof Node && listRef.current && (e.target === listRef.current || listRef.current.contains(e.target))) return
       const r = rootRef.current?.getBoundingClientRect()
       if (!r) return
       if (r.bottom < 0 || r.top > window.innerHeight) return setPos(null)

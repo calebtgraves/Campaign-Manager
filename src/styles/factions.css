@@ -1,0 +1,205 @@
+/* Factions page. Builds on npcs.css (the card and roster) and locations.css (the tree). */
+
+.fac-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fac-options .npc-options__actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+/* ---------- links: places, members, allies and rivals ---------- */
+
+.fac-links,
+.fac-standing {
+  margin: 1rem 1.4rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgb(var(--tint) / calc(0.025 * var(--tint-k)));
+  display: grid;
+  gap: 0.7rem;
+}
+
+.fac-links__grid {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.fac-links__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fac-links__add {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+  max-width: 18rem;
+}
+
+.fac-chip {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.fac-chip--ally {
+  border-color: var(--success);
+}
+
+.fac-chip--rival {
+  border-color: var(--crimson);
+}
+
+.fac-chip__open {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.25rem 0.3rem 0.25rem 0.7rem;
+  font-size: 0.86rem;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fac-chip__open:hover {
+  color: var(--gold);
+}
+
+.fac-chip__meta {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.fac-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem 0 0.25rem;
+  color: var(--text-faint);
+}
+
+.fac-chip__remove:hover {
+  color: var(--crimson);
+}
+
+/* ---------- standing ---------- */
+
+.fac-standing__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.fac-standing__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(8rem, 2fr) 3.2rem 5.5rem;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.fac-standing__row:hover {
+  background: rgb(var(--tint) / calc(0.06 * var(--tint-k)));
+}
+
+.fac-standing__row:hover .fac-standing__who {
+  color: var(--gold);
+}
+
+.fac-standing__list .is-party .fac-standing__who {
+  font-weight: 700;
+}
+
+.fac-standing__list .is-away {
+  opacity: 0.6;
+}
+
+.fac-standing__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A bar from -100 (left) to +100 (right), with 0 in the middle. */
+.fac-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(var(--shade) / calc(0.3 * var(--shade-k)));
+  border: 1px solid var(--border);
+}
+
+.fac-bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.fac-bar__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+}
+
+.fac-bar.is-up .fac-bar__fill {
+  background: var(--success);
+}
+
+.fac-bar.is-down .fac-bar__fill {
+  background: var(--crimson);
+}
+
+.fac-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.fac-score.is-up {
+  color: var(--green-text);
+}
+
+.fac-score.is-down {
+  color: var(--red-text);
+}
+
+.loc-tree__item .fac-score {
+  font-size: 0.8rem;
+  min-width: 2.2rem;
+}
+
+@media (max-width: 700px) {
+  .fac-options {
+    grid-template-columns: 1fr;
+  }
+
+  .fac-standing__row {
+    grid-template-columns: 1fr 3rem;
+  }
+
+  .fac-standing__row .fac-bar,
+  .fac-standing__label {
+    display: none;
+  }
+}

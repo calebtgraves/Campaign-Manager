@@ -94,7 +94,8 @@ export default function Autocomplete({
     if (!open) return undefined
     const place = (e) => {
       // Scrolling the list itself doesn't move the box.
-      if (e?.target && listRef.current && (e.target === listRef.current || listRef.current.contains(e.target))) return
+      // (A resize event's target is the window, which isn't a node.)
+      if (e?.target instanceof Node && listRef.current && (e.target === listRef.current || listRef.current.contains(e.target))) return
       const r = rootRef.current?.getBoundingClientRect()
       if (!r) return
       // The box scrolled out of view: hide the list until it's back.

@@ -22,6 +22,7 @@ import registerCampaigns from './tools/campaigns'
 import registerCombat from './tools/combat'
 import registerCompendium from './tools/compendium'
 import registerEncounters from './tools/encounters'
+import registerFactions from './tools/factions'
 import registerHomebrew from './tools/homebrew'
 import registerJournal from './tools/journal'
 import registerLocations from './tools/locations'
@@ -93,6 +94,7 @@ export function buildMcpServer({ env, origin, userId, scopes }) {
   registerParty(ctx)
   registerNpcs(ctx)
   registerLocations(ctx)
+  registerFactions(ctx)
   registerJournal(ctx)
   registerEncounters(ctx)
   registerCombat(ctx)

@@ -27,3 +27,4 @@ export function loadTable(env, origin, file) {
 export const getNpcTables = (env, origin) => loadTable(env, origin, 'npc-tables.json')
 export const getTreasureTables = (env, origin) => loadTable(env, origin, 'treasure-tables.json')
 export const getLocationTables = (env, origin) => loadTable(env, origin, 'location-tables.json')
+export const getFactionTables = (env, origin) => loadTable(env, origin, 'faction-tables.json')

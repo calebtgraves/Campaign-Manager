@@ -22,6 +22,10 @@ export function journalTarget(entry, campaign) {
         campaign.encounters.find((e) => entry.title === `Encounter: ${e.name}`)
       return encounter ? { type: 'encounter', id: encounter.id, name: encounter.name } : null
     }
+    case 'faction': {
+      const faction = (campaign.factions || []).find((f) => f.id === entry.factionId)
+      return faction ? { type: 'faction', id: faction.id, name: faction.name } : null
+    }
     case 'travel': {
       const place = campaign.locations?.places.find((p) => p.id === entry.locationId)
       return place ? { type: 'location', id: place.id, name: place.name } : null

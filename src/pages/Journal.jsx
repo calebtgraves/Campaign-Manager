@@ -23,6 +23,7 @@ const TYPES = {
   npc: { label: 'NPCs', icon: UserRound },
   rest: { label: 'Rests', icon: BedDouble },
   travel: { label: 'Travel', icon: MapPin },
+  faction: { label: 'Factions', icon: Flag },
 }
 
 function SkyIcon({ hour }) {

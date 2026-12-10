@@ -13,6 +13,7 @@ const Encounters = lazy(() => import('./pages/Encounters'))
 const Party = lazy(() => import('./pages/Party'))
 const Npcs = lazy(() => import('./pages/Npcs'))
 const Locations = lazy(() => import('./pages/Locations'))
+const Factions = lazy(() => import('./pages/Factions'))
 const Journal = lazy(() => import('./pages/Journal'))
 const Loot = lazy(() => import('./pages/Loot'))
 const Monsters = lazy(() => import('./pages/Monsters'))
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="party" element={page(Party)} />
         <Route path="npcs" element={page(Npcs)} />
         <Route path="locations" element={page(Locations)} />
+        <Route path="factions" element={page(Factions)} />
         <Route path="journal" element={page(Journal)} />
         <Route path="loot" element={page(Loot)} />
         <Route path="stat-blocks" element={page(Monsters)} />

@@ -13,7 +13,7 @@ import { defaultLootConfig } from './loot'
 import { uid } from './util'
 
 /** The parts of a campaign saved separately on the server. */
-export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations']
+export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations', 'factions']
 
 export function newCampaign(name = 'My Campaign') {
   return {
@@ -36,6 +36,7 @@ export function newCampaign(name = 'My Campaign') {
     journal: { entries: [], session: 0 },
     calendar: { config: DEFAULT_CALENDAR, now: defaultStartMinutes() },
     locations: { places: [], partyAt: null, weather: {} }, // countries, regions, cities, towns; where the party is; the DM's weather changes (lib/location.js, lib/weather.js)
+    factions: [], // guilds, cults, houses and their subfactions, with the party's standing (lib/faction.js)
     homebrew: { monsters: [], spells: [] }, // stat blocks and spells pasted in or written by the DM (same shapes as the SRD API)
   }
 }
@@ -62,6 +63,7 @@ export function migrate(campaign) {
     npcs: (campaign.npcs || []).map(migrateNpc),
     homebrew: { ...base.homebrew, ...campaign.homebrew },
     locations: migrateLocations({ ...base.locations, ...campaign.locations }),
+    factions: campaign.factions || [],
   }
 }
 

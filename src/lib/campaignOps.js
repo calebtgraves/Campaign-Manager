@@ -8,6 +8,7 @@ import { defeatedXp, emptyCombat } from './combat'
 import { pileToText } from './loot'
 import { npcTagline } from './npc'
 import { descendantIds, findPlace, placePath, placeTagline } from './location'
+import { clampStanding, findFaction, standingOf, subfactionIds } from './faction'
 import { clamp, uid } from './util'
 
 /** Adds a journal entry stamped with real and in-game time (newest first). */
@@ -82,6 +83,12 @@ export function withNpcRemoved(campaign, npcId) {
     ...campaign,
     npcs: campaign.npcs.filter((n) => n.id !== npcId),
     journal: { ...campaign.journal, entries: campaign.journal.entries.filter((e) => !isTheirs(e)) },
+    // They're no longer a member of anything, and a leader made from them is just a name again.
+    factions: (campaign.factions || []).map((f) =>
+      (f.members || []).includes(npcId) || f.people?.leader?.npcId === npcId
+        ? { ...f, members: (f.members || []).filter((id) => id !== npcId), people: f.people?.leader?.npcId === npcId ? { ...f.people, leader: { ...f.people.leader, npcId: undefined } } : f.people }
+        : f,
+    ),
   }
 }
 
@@ -179,7 +186,81 @@ export function withLocationRemoved(campaign, id, { withContents = false } = {})
   const gone = new Set([id, ...(withContents ? descendantIds(campaign, id) : [])])
   const places = campaign.locations.places.filter((p) => !gone.has(p.id)).map((p) => (p.parentId === id ? { ...p, parentId: place.parentId || null } : p))
   const weather = Object.fromEntries(Object.entries(campaign.locations.weather || {}).filter(([key]) => !gone.has(key.split(':')[0])))
-  return withPlaces(campaign, { places, weather, partyAt: gone.has(campaign.locations.partyAt) ? null : campaign.locations.partyAt })
+  const next = withPlaces(campaign, { places, weather, partyAt: gone.has(campaign.locations.partyAt) ? null : campaign.locations.partyAt })
+  // Factions lose any headquarters or territory that went.
+  const factions = (campaign.factions || []).map((f) =>
+    gone.has(f.headquarters) || (f.activeIn || []).some((p) => gone.has(p)) ? { ...f, headquarters: gone.has(f.headquarters) ? null : f.headquarters, activeIn: (f.activeIn || []).filter((p) => !gone.has(p)) } : f,
+  )
+  return { ...next, factions }
+}
+
+/* ---------- factions ---------- */
+
+const withFactions = (campaign, factions) => ({ ...campaign, factions })
+
+/** Adds a faction (or replaces the one with the same id). */
+export function withFactionSaved(campaign, faction) {
+  const list = campaign.factions || []
+  const saved = { ...faction, savedAt: faction.savedAt || Date.now(), notes: faction.notes || '' }
+  return withFactions(campaign, list.some((f) => f.id === faction.id) ? list.map((f) => (f.id === faction.id ? saved : f)) : [...list, saved])
+}
+
+/**
+ * Removes a faction. Its subfactions move up into its parent, unless `withContents`
+ * (then they all go). Other factions' ally and rival links to anything removed go too.
+ */
+export function withFactionRemoved(campaign, id, { withContents = false } = {}) {
+  const faction = findFaction(campaign, id)
+  if (!faction) return campaign
+  const gone = new Set([id, ...(withContents ? subfactionIds(campaign, id) : [])])
+  return withFactions(
+    campaign,
+    campaign.factions
+      .filter((f) => !gone.has(f.id))
+      .map((f) => ({ ...f, parentId: f.parentId === id ? faction.parentId || null : f.parentId, relations: (f.relations || []).filter((r) => !gone.has(r.id)) })),
+  )
+}
+
+/** Sets how two factions stand: 'ally', 'rival' or null (neither). Kept on both sides. */
+export function withFactionRelation(campaign, aId, bId, kind) {
+  if (aId === bId) return campaign
+  const link = (f, otherId) => {
+    const rest = (f.relations || []).filter((r) => r.id !== otherId)
+    return { ...f, relations: kind ? [...rest, { id: otherId, kind }] : rest }
+  }
+  return withFactions(
+    campaign,
+    campaign.factions.map((f) => (f.id === aId ? link(f, bId) : f.id === bId ? link(f, aId) : f)),
+  )
+}
+
+/**
+ * Changes a faction's standing with the party (`who` = 'party') or one character (their
+ * party id): by `delta`, or to `value`. Clamped to -100..100 and logged in the journal
+ * with the reason. Returns the campaign unchanged if nothing moved.
+ */
+export function withStandingChanged(campaign, factionId, who, { delta, value, reason = '' }) {
+  const faction = findFaction(campaign, factionId)
+  if (!faction) return campaign
+  const member = who === 'party' ? null : campaign.party.find((m) => m.id === who)
+  if (who !== 'party' && !member) return campaign
+  const before = standingOf(faction, who)
+  const after = clampStanding(value !== undefined && value !== null ? value : before + (Number(delta) || 0))
+  if (after === before) return campaign
+  const standing = { party: faction.standing?.party ?? 0, characters: { ...(faction.standing?.characters || {}) } }
+  if (who === 'party') standing.party = after
+  else standing.characters[who] = after
+  const next = withFactions(
+    campaign,
+    campaign.factions.map((f) => (f.id === factionId ? { ...f, standing } : f)),
+  )
+  const change = after - before
+  return withLogEntry(next, {
+    type: 'faction',
+    title: `${faction.name}: ${member ? member.name : 'the party'} ${change > 0 ? '+' : ''}${change} (now ${after})`,
+    body: reason.trim(),
+    factionId,
+  })
 }
 
 /** Moves the party to a place (null: nowhere in particular), with a journal entry. */

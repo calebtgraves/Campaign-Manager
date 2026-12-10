@@ -14,6 +14,7 @@ import { getNpcTables } from '../lib/tables'
 import { formatCR } from '../lib/rules'
 import { formatGameDate } from '../lib/calendar'
 import { cx, timeAgo, uid } from '../lib/util'
+import { withNpcRemoved } from '../lib/campaignOps'
 import { useCampaign } from '../state/CampaignContext'
 import { useMonsterList } from '../state/useMonsters'
 import { useUi } from '../state/UiContext'
@@ -298,13 +299,8 @@ export default function Npcs() {
       tone: 'danger',
     })
     if (!ok) return
-    // Older entries have no npcId, so they're matched by their "Met …" title.
-    const isTheirs = (e) => e.type === 'npc' && (e.npcId === id || (!e.npcId && target && e.title === `Met ${target.name}`))
-    update((c) => ({
-      ...c,
-      npcs: c.npcs.filter((n) => n.id !== id),
-      journal: { ...c.journal, entries: c.journal.entries.filter((e) => !isTheirs(e)) },
-    }))
+    // Also drops their journal entries and takes them out of any faction.
+    update((c) => withNpcRemoved(c, id))
     if (npcRef.current?.id === id) closeCard()
   }
 
