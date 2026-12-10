@@ -21,6 +21,8 @@ const calendarView = (c) => ({
   yearLabel: c.calendar.config.yearSuffix || '',
   weekdays: c.calendar.config.weekdays,
   months: c.calendar.config.months,
+  // Where the weather's year turns: the coldest day (month 1-based), or null for about three weeks into the year.
+  coldestDay: c.calendar.config.coldest ? { month: c.calendar.config.coldest.month + 1, day: c.calendar.config.coldest.day } : null,
 })
 
 export default function register({ tool, read, change, db, userId }) {
@@ -125,7 +127,7 @@ export default function register({ tool, read, change, db, userId }) {
       write: true,
       title: 'Change the calendar',
       description:
-        'Changes the in-world calendar: month names and lengths, weekday names, year label. Today’s date stays where it is (days past the end of a shorter month move to its last day). Send whole lists, not just changed entries.',
+        'Changes the in-world calendar: month names and lengths, weekday names, year label, and the coldest day of the year (where the weather’s seasons turn: the warmest day is half a year later, flipped in the southern hemisphere). Today’s date stays where it is (days past the end of a shorter month move to its last day). Send whole lists, not just changed entries.',
       inputSchema: z.object({
         campaignId,
         yearLabel: z.string().max(20).optional().describe('Shown after the year, e.g. "DR"; empty for "Year N"'),
@@ -135,11 +137,22 @@ export default function register({ tool, read, change, db, userId }) {
           .min(1)
           .max(30)
           .optional(),
+        coldestDay: z
+          .object({ month: z.number().int().min(1).describe('Month number, 1 = the first month'), day: z.number().int().min(1) })
+          .nullable()
+          .optional()
+          .describe('The coldest day of the year in this calendar; null for the default (about three weeks into the year)'),
       }),
     },
-    async ({ campaignId: id, yearLabel, weekdays, months }) => {
+    async ({ campaignId: id, yearLabel, weekdays, months, coldestDay }) => {
       const { campaign } = await change(id, (c) => {
         const patch = Object.fromEntries(Object.entries({ yearSuffix: yearLabel, weekdays, months }).filter(([, v]) => v !== undefined))
+        if (coldestDay !== undefined) {
+          const list = months || c.calendar.config.months
+          if (coldestDay && !list[coldestDay.month - 1]) throw new ToolError(`There’s no month ${coldestDay.month}; this calendar has ${list.length}.`)
+          if (coldestDay && coldestDay.day > list[coldestDay.month - 1].days) throw new ToolError(`${list[coldestDay.month - 1].name} has only ${list[coldestDay.month - 1].days} days.`)
+          patch.coldest = coldestDay ? { month: coldestDay.month - 1, day: coldestDay.day } : null
+        }
         const config = { ...c.calendar.config, ...patch }
         return { ...c, calendar: { config, now: convertCalendarTime(c.calendar.now, c.calendar.config, config) } }
       })

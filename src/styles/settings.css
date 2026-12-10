@@ -296,3 +296,123 @@ body.is-grabbing * {
 .tag-list__scroll.fade-left.fade-right {
   mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
+
+
+/* ---------- the seasons strip (components/SeasonStrip.jsx) ---------- */
+
+.season-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  width: 100%;
+  gap: 0.35rem;
+  user-select: none;
+}
+
+.season-strip__months {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.season-strip__months span {
+  flex-basis: 0;
+  min-width: 0;
+  overflow: visible; /* a label may run into the unlabelled month after it */
+  white-space: nowrap;
+  text-align: left;
+  padding-left: 2px;
+}
+
+.season-strip__track {
+  position: relative;
+  height: 2.1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  cursor: grab;
+  touch-action: none;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.15);
+}
+
+.season-strip__track.is-dragging {
+  cursor: grabbing;
+}
+
+.season-strip__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgb(255 255 255 / 0.45);
+  pointer-events: none;
+}
+
+.season-strip__marker {
+  position: absolute;
+  top: 50%;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-left: -0.8rem;
+  margin-top: -0.8rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+
+.season-strip__marker--cold {
+  color: rgb(54 118 190);
+  border-color: rgb(74 143 214);
+}
+
+.season-strip__marker--warm {
+  color: rgb(210 110 35);
+  border-color: rgb(232 135 58);
+}
+
+.season-strip__marker:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.season-strip__readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.2rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.season-strip__readout > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.season-strip__readout strong {
+  color: var(--text);
+}
+
+.season-strip__readout .btn {
+  margin-left: auto;
+}
+
+.season-strip__readout > .faint {
+  margin-left: auto;
+}
+
+.season-strip__cold-text {
+  color: rgb(74 143 214);
+}
+
+.season-strip__warm-text {
+  color: rgb(232 135 58);
+}

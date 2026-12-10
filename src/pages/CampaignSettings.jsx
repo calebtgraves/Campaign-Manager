@@ -12,6 +12,7 @@ import { useUi } from '../state/UiContext'
 import { Field, PageHeader, Segmented, Toggle } from '../components/ui'
 import CoinTypes from '../components/CoinTypes'
 import TagListEditor from '../components/TagListEditor'
+import SeasonStrip from '../components/SeasonStrip'
 import '../styles/settings.css'
 
 export default function CampaignSettings() {
@@ -140,6 +141,13 @@ export default function CampaignSettings() {
             >
               Reset to January–December
             </button>
+          </div>
+          <div className="settings-divider" />
+          {/* A div, not <Field>'s <label>: the strip is dragged, and a label would forward clicks. */}
+          <div className="field">
+            <span className="field__label">Seasons</span>
+            <SeasonStrip config={config} onChange={(coldest) => setCalendar({ coldest })} />
+            <span className="field__hint">Drag the strip to move the seasons. These are the northern hemisphere's seasons; regions in the southern hemisphere automatically get them flipped.</span>
           </div>
         </section>
 

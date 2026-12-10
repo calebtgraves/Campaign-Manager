@@ -65,22 +65,46 @@ const bell = (rand) => (rand() + rand() + rand()) / 1.5 - 1
 
 /* ---------- seasons ---------- */
 
-/**
- * How far into summer a day is: 0 in deep winter, 1 in high summer. The year is taken
- * to start in midwinter (as January does), and the southern hemisphere is flipped.
- */
-export function summerness(day, calendarConfig, hemisphere = 'north') {
-  const fraction = (((day % daysPerYear(calendarConfig)) + daysPerYear(calendarConfig)) % daysPerYear(calendarConfig)) / daysPerYear(calendarConfig)
-  // Coldest about three weeks into the year, warmest half a year later.
-  const s = (1 - Math.cos(2 * Math.PI * (fraction - 0.055))) / 2
-  return hemisphere === 'south' ? 1 - s : s
+/** Day of the year (0-based) a month and day fall on, both clamped to the calendar. */
+function dayOfYear(config, month, day) {
+  const months = config.months
+  const m = Math.min(Math.max(0, Math.round(Number(month) || 0)), months.length - 1)
+  const d = Math.min(Math.max(1, Math.round(Number(day) || 1)), Number(months[m]?.days) || 1)
+  return months.slice(0, m).reduce((sum, x) => sum + Number(x.days || 0), 0) + d - 1
 }
 
-export function seasonName(s, climate) {
+/**
+ * Where the coldest day falls, as a fraction of the year (northern hemisphere): the
+ * calendar's `coldest` { month, day } (month 0-based) if the DM set one, otherwise
+ * about three weeks into the year, as with January.
+ */
+export function coldestFraction(config) {
+  if (!config.coldest) return 0.055
+  return dayOfYear(config, config.coldest.month, config.coldest.day) / daysPerYear(config)
+}
+
+/**
+ * Where a day is in the year's cycle: 0 on the coldest day, 0.5 on the warmest half a year
+ * later, warming in between. The southern hemisphere is half a year off.
+ */
+export function yearPhase(day, calendarConfig, hemisphere = 'north') {
+  const year = daysPerYear(calendarConfig)
+  const fraction = (((day % year) + year) % year) / year
+  const phase = fraction - coldestFraction(calendarConfig) + (hemisphere === 'south' ? 0.5 : 0)
+  return ((phase % 1) + 1) % 1
+}
+
+/** How far into summer a day is: 0 in deep winter, 1 in high summer. */
+export function summerness(day, calendarConfig, hemisphere = 'north') {
+  return (1 - Math.cos(2 * Math.PI * yearPhase(day, calendarConfig, hemisphere))) / 2
+}
+
+/** The season's name; `phase` (yearPhase) tells spring (warming) from autumn (cooling). */
+export function seasonName(s, climate, phase = 0.25) {
   if (climate === 'tropical' || climate === 'savanna') return s > 0.5 ? 'wet season' : 'dry season'
   if (s > 0.8) return 'summer'
   if (s < 0.2) return 'winter'
-  return 'spring or autumn'
+  return phase < 0.5 ? 'spring' : 'autumn'
 }
 
 /* ---------- one day ---------- */
@@ -188,7 +212,7 @@ export function weatherOn(campaign, region, day) {
   const { anomaly, ...weather } = prev
   const change = changes[keyFor(region.id, day)]
   const rand = seeded(hash(`${campaign.id}|${region.id}|${day}|${change?.reroll || 0}|hours`))
-  return { ...weather, day, season: seasonName(s, settings.climate), ...hoursOf(weather, rand) }
+  return { ...weather, day, season: seasonName(s, settings.climate, yearPhase(day, config, settings.hemisphere)), ...hoursOf(weather, rand) }
 }
 
 /* ---------- hour by hour ---------- */
