@@ -2,19 +2,31 @@
  * In-app replacements for window.confirm / window.prompt. The UI context opens
  * a dialog and resolves a promise with the user's answer; this renders it.
  */
-import { useEffect, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { Field, Modal } from './ui'
+import { cx } from '../lib/util'
 
 export default function DialogHost({ dialog, onClose }) {
   const [text, setText] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const splitRef = useRef(null)
 
   useEffect(() => {
     if (dialog?.kind === 'prompt') setText(dialog.defaultValue || '')
+    setMenuOpen(false)
   }, [dialog])
 
+  // The split button's menu closes on a click anywhere else.
+  useEffect(() => {
+    if (!menuOpen) return
+    const away = (event) => !splitRef.current?.contains(event.target) && setMenuOpen(false)
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [menuOpen])
+
   if (!dialog) return null
-  const { kind, title, message, confirmLabel, cancelLabel = 'Cancel', tone, label, placeholder } = dialog
+  const { kind, title, message, confirmLabel, cancelLabel = 'Cancel', altLabel, tone, label, placeholder } = dialog
   const isPrompt = kind === 'prompt'
   const canSubmit = !isPrompt || text.trim().length > 0
 
@@ -35,9 +47,31 @@ export default function DialogHost({ dialog, onClose }) {
           <button className="btn btn--ghost" onClick={() => onClose(isPrompt ? null : false)}>
             {cancelLabel}
           </button>
-          <button className={tone === 'danger' ? 'btn btn--danger' : 'btn btn--primary'} onClick={submit} disabled={!canSubmit}>
-            {confirmLabel || (isPrompt ? 'Save' : 'Confirm')}
-          </button>
+          <span className={altLabel && !isPrompt ? 'split-btn' : 'contents'} ref={splitRef}>
+            <button className={tone === 'danger' ? 'btn btn--danger' : 'btn btn--primary'} onClick={submit} disabled={!canSubmit}>
+              {confirmLabel || (isPrompt ? 'Save' : 'Confirm')}
+            </button>
+            {altLabel && !isPrompt && (
+              <>
+                <button
+                  className={cx(tone === 'danger' ? 'btn btn--danger' : 'btn btn--primary', 'split-btn__toggle')}
+                  aria-label="More choices"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((open) => !open)}
+                >
+                  <ChevronDown size={16} />
+                </button>
+                {menuOpen && (
+                  <div className="split-btn__menu" role="menu">
+                    <button role="menuitem" className="split-btn__item" onClick={() => onClose('alt')}>
+                      {altLabel}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </span>
         </>
       }
     >

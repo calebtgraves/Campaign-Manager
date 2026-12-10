@@ -2669,3 +2669,208 @@ input[type='number'] {
   padding: 0.7rem 0.9rem 0.85rem;
   font-size: 0.9rem;
 }
+
+/* ---------- weather (Weather.jsx): top bar, Locations page, details panel ---------- */
+
+.weather-chip {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 36px;
+  padding: 0 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgb(var(--tint) / calc(0.025 * var(--tint-k)));
+  font-size: 0.88rem;
+  transition: border-color 0.15s;
+}
+
+.weather-chip:hover {
+  border-color: rgba(242, 207, 114, 0.3);
+}
+
+.weather-chip svg {
+  color: var(--gold-deep);
+}
+
+.weather-chip__temp {
+  font-weight: 700;
+}
+
+.weather-chip__sky {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16rem;
+}
+
+.weather-today {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.weather-today__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  color: var(--gold-deep);
+  background: var(--gold-soft);
+}
+
+.weather-today__summary {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.weather-today__temps {
+  color: var(--text-muted);
+}
+
+.weather-forecast {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.weather-forecast li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: rgb(var(--tint) / calc(0.03 * var(--tint-k)));
+}
+
+.weather-forecast li svg {
+  color: var(--gold-deep);
+  flex: none;
+}
+
+.weather-forecast__day {
+  min-width: 7.5rem;
+  font-weight: 600;
+}
+
+.weather-forecast__temp {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.weather-editor {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.weather-editor__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+}
+
+.weather-editor__wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .weather-chip__sky {
+    display: none;
+  }
+}
+
+/* ---------- Split button (a main action plus a menu of others, in dialogs) ---------- */
+.split-btn {
+  position: relative;
+  display: inline-flex;
+}
+.split-btn > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.split-btn__toggle {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-width: 1px;
+  border-left-style: solid;
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+  padding-inline: 0.5rem;
+  margin-left: -1px;
+}
+.split-btn__menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  min-width: 100%;
+  max-width: 18rem;
+  width: max-content;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 10px);
+  box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.18));
+}
+.split-btn__item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.split-btn__item:hover,
+.split-btn__item:focus-visible {
+  background: var(--surface-2, rgba(0, 0, 0, 0.06));
+}
+.contents {
+  display: contents;
+}
+
+/* Weather panel: today hour by hour (every three hours) */
+.weather-hours {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.25rem;
+}
+.weather-hours li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.45rem 0.1rem;
+  border-radius: 10px;
+  background: rgb(var(--tint) / calc(0.03 * var(--tint-k)));
+  font-size: 0.78rem;
+}
+.weather-hours li svg {
+  color: var(--gold-deep);
+}
+.weather-hours li.is-now {
+  background: rgb(var(--tint) / calc(0.09 * var(--tint-k)));
+  box-shadow: inset 0 0 0 1px var(--gold-deep);
+}
+.weather-hours__hour {
+  color: var(--text-faint, var(--text-muted));
+  white-space: nowrap;
+}
+.weather-hours__temp {
+  font-weight: 600;
+}
+.weather-today__now {
+  font-weight: 400;
+  color: var(--text-muted);
+}

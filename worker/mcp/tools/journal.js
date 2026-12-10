@@ -4,7 +4,7 @@ import { formatGameDate } from '../../../src/lib/calendar'
 import { withLogEntry, withSessionStarted, withTimeAdvanced } from '../../../src/lib/campaignOps'
 import { campaignId, entrySummary, ToolError } from '../shared'
 
-const ENTRY_TYPES = ['note', 'session', 'time', 'npc', 'combat', 'loot', 'rest']
+const ENTRY_TYPES = ['note', 'session', 'time', 'npc', 'combat', 'loot', 'rest', 'travel']
 
 export default function register({ tool, read, change }) {
   const findEntry = (c, entryId) => {

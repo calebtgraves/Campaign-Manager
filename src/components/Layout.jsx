@@ -28,6 +28,7 @@ import {
   Check,
   Sun,
   Moon,
+  Map as MapIcon,
 } from 'lucide-react'
 import { useAuth } from '../state/AuthContext'
 import { useCampaign } from '../state/CampaignContext'
@@ -39,6 +40,7 @@ import { cx } from '../lib/util'
 import DiceTray from './DiceTray'
 import RollPopover from './RollPopover'
 import Toasts from './Toasts'
+import { WeatherChip } from './Weather'
 import ErrorBoundary from './ErrorBoundary'
 
 // The details panel (stat blocks, items, spells…) loads the first time it's opened.
@@ -58,6 +60,7 @@ const NAV = [
     items: [
       { to: '/party', label: 'Party', icon: Users },
       { to: '/npcs', label: 'NPCs', icon: UserRound },
+      { to: '/locations', label: 'Locations', icon: MapIcon },
       { to: '/journal', label: 'Journal', icon: Feather },
       { to: '/loot', label: 'Loot', icon: Coins },
     ],
@@ -268,6 +271,8 @@ function Topbar({ onMenu }) {
         </span>
         <span className="clock-chip__time">{formatClock(date)}</span>
       </button>
+
+      <WeatherChip />
 
       {combat.active && (
         <button className="combat-pill" onClick={() => navigate('/combat')}>

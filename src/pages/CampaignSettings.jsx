@@ -176,6 +176,17 @@ export default function CampaignSettings() {
             label="Use XP"
             description="Turn off for milestone levelling. Hides XP totals and awards in combat and the encounter builder; encounter difficulty still works."
           />
+          <Field label="Weather temperatures">
+            <Segmented
+              value={campaign.settings.temperatureUnit || 'F'}
+              onChange={(temperatureUnit) => setSetting({ temperatureUnit })}
+              label="Temperature unit"
+              options={[
+                { value: 'F', label: '°F' },
+                { value: 'C', label: '°C' },
+              ]}
+            />
+          </Field>
         </section>
 
         <section className="card card--pad settings-section">

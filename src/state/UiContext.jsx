@@ -114,7 +114,8 @@ export function UiProvider({ children }) {
 
   /**
    * Asks a yes/no question. Resolves true or false.
-   * Options: { title, message, confirmLabel, cancelLabel, tone: "danger" }
+   * Options: { title, message, confirmLabel, cancelLabel, tone: "danger", altLabel }.
+   * Resolves true (confirm), false (cancel) or 'alt' (the optional third button).
    */
   const confirm = useCallback((options) => new Promise((resolve) => setDialog({ kind: 'confirm', ...options, resolve })), [])
 

@@ -13,7 +13,7 @@ import { defaultLootConfig } from './loot'
 import { uid } from './util'
 
 /** The parts of a campaign saved separately on the server. */
-export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew']
+export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations']
 
 export function newCampaign(name = 'My Campaign') {
   return {
@@ -26,6 +26,7 @@ export function newCampaign(name = 'My Campaign') {
       monsterHp: 'average', // "average" | "roll"
       advanceClockAfterCombat: true,
       useXp: true, // off for milestone levelling: hides XP totals and awards
+      temperatureUnit: 'F', // weather temperatures: "F" | "C"
     },
     party: [],
     encounters: [],
@@ -34,6 +35,7 @@ export function newCampaign(name = 'My Campaign') {
     loot: { piles: [], customItems: [], config: defaultLootConfig(0), draft: null },
     journal: { entries: [], session: 0 },
     calendar: { config: DEFAULT_CALENDAR, now: defaultStartMinutes() },
+    locations: { places: [], partyAt: null, weather: {} }, // countries, regions, cities, towns; where the party is; the DM's weather changes (lib/location.js, lib/weather.js)
     homebrew: { monsters: [], spells: [] }, // stat blocks and spells pasted in or written by the DM (same shapes as the SRD API)
   }
 }
@@ -59,6 +61,7 @@ export function migrate(campaign) {
     calendar: migrateCalendar({ ...base.calendar, ...campaign.calendar }),
     npcs: (campaign.npcs || []).map(migrateNpc),
     homebrew: { ...base.homebrew, ...campaign.homebrew },
+    locations: migrateLocations({ ...base.locations, ...campaign.locations }),
   }
 }
 
@@ -69,6 +72,13 @@ export function migrate(campaign) {
 function migrateCalendar(calendar) {
   if (!isLegacyDefaultCalendar(calendar.config)) return calendar
   return { config: DEFAULT_CALENDAR, now: convertCalendarTime(calendar.now, calendar.config, DEFAULT_CALENDAR) }
+}
+
+/** Towns inside cities used to be allowed; those are now suburbs. */
+function migrateLocations(locations) {
+  const cities = new Set(locations.places.filter((p) => p.type === 'city').map((p) => p.id))
+  if (!locations.places.some((p) => p.type === 'town' && cities.has(p.parentId))) return locations
+  return { ...locations, places: locations.places.map((p) => (p.type === 'town' && cities.has(p.parentId) ? { ...p, type: 'suburb' } : p)) }
 }
 
 /** NPC gender used to be masculine / feminine / neutral; it's now male / female. */

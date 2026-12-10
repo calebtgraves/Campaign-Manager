@@ -7,6 +7,7 @@ import { formatDuration, formatGameDate } from './calendar'
 import { defeatedXp, emptyCombat } from './combat'
 import { pileToText } from './loot'
 import { npcTagline } from './npc'
+import { descendantIds, findPlace, placePath, placeTagline } from './location'
 import { clamp, uid } from './util'
 
 /** Adds a journal entry stamped with real and in-game time (newest first). */
@@ -143,4 +144,38 @@ export function withLootAwarded(campaign, pile) {
   const awarded = { ...pile, awardedAt: Date.now(), savedAt: pile.savedAt || Date.now() }
   const piles = next.loot.piles.some((p) => p.id === pile.id) ? next.loot.piles.map((p) => (p.id === pile.id ? awarded : p)) : [awarded, ...next.loot.piles]
   return { ...next, loot: { ...next.loot, piles } }
+}
+
+/* ---------- locations ---------- */
+
+const withPlaces = (campaign, patch) => ({ ...campaign, locations: { ...campaign.locations, ...patch } })
+
+/** Adds a place (or replaces the one with the same id). */
+export function withLocationSaved(campaign, place) {
+  const places = campaign.locations.places
+  const saved = { ...place, savedAt: place.savedAt || Date.now(), notes: place.notes || '' }
+  return withPlaces(campaign, { places: places.some((p) => p.id === place.id) ? places.map((p) => (p.id === place.id ? saved : p)) : [...places, saved] })
+}
+
+/**
+ * Removes a place. What was inside it moves up into its parent, unless `withContents`
+ * (then everything inside goes too). Its weather changes go with it, and if the party
+ * was there they're no longer anywhere.
+ */
+export function withLocationRemoved(campaign, id, { withContents = false } = {}) {
+  const place = findPlace(campaign, id)
+  if (!place) return campaign
+  const gone = new Set([id, ...(withContents ? descendantIds(campaign, id) : [])])
+  const places = campaign.locations.places.filter((p) => !gone.has(p.id)).map((p) => (p.parentId === id ? { ...p, parentId: place.parentId || null } : p))
+  const weather = Object.fromEntries(Object.entries(campaign.locations.weather || {}).filter(([key]) => !gone.has(key.split(':')[0])))
+  return withPlaces(campaign, { places, weather, partyAt: gone.has(campaign.locations.partyAt) ? null : campaign.locations.partyAt })
+}
+
+/** Moves the party to a place (null: nowhere in particular), with a journal entry. */
+export function withPartyMoved(campaign, id) {
+  if ((campaign.locations.partyAt || null) === (id || null)) return campaign
+  const place = id ? findPlace(campaign, id) : null
+  const next = withPlaces(campaign, { partyAt: place ? place.id : null })
+  if (!place) return next
+  return withLogEntry(next, { type: 'travel', title: `Arrived in ${place.name || 'an unnamed ' + place.type}`, body: [placePath(campaign, place), placeTagline(place)].join(' — '), locationId: place.id })
 }

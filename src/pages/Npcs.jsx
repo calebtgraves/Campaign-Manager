@@ -6,14 +6,14 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation } from 'react-router-dom'
-import { BookmarkPlus, Check, Copy, Dices, Eye, Feather, Lock, LockOpen, HeartPulse, PenLine, RefreshCw, Search, Swords, Tombstone, Trash2, UserRound, Wand2, X } from 'lucide-react'
+import { BookmarkPlus, Check, CopyPlus, Dices, Eye, Feather, Lock, LockOpen, HeartPulse, PenLine, RefreshCw, Search, Swords, Tombstone, Trash2, UserRound, Wand2, X } from 'lucide-react'
 import { getCharacterOptions } from '../lib/api'
 import { useAsync, useHotkeys } from '../lib/hooks'
 import { blankNpc, generateNpc, NPC_FIELDS, npcTagline, rollField } from '../lib/npc'
 import { getNpcTables } from '../lib/tables'
 import { formatCR } from '../lib/rules'
 import { formatGameDate } from '../lib/calendar'
-import { cx, timeAgo } from '../lib/util'
+import { cx, timeAgo, uid } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
 import { useMonsterList } from '../state/useMonsters'
 import { useUi } from '../state/UiContext'
@@ -308,13 +308,11 @@ export default function Npcs() {
     if (npcRef.current?.id === id) closeCard()
   }
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(npcToText(npc))
-      toast('NPC copied to clipboard', { tone: 'success' })
-    } catch {
-      toast('Clipboard unavailable', { tone: 'danger' })
-    }
+  /** Opens an unsaved copy of a saved NPC, to edit and save as someone new. */
+  const duplicate = () => {
+    const copy = { ...npc, id: uid(), createdAt: Date.now(), name: `${npc.name} (copy)`, dead: false, diedAt: null }
+    setNpc(copy)
+    toast(`Copy of ${npc.name} opened. Save it to keep it.`, { tone: 'success' })
   }
 
   const statSummary = npc && monsters?.find((m) => m.index === npc.statBlock)
@@ -336,15 +334,15 @@ export default function Npcs() {
 
   return (
     <div className="npcs">
-      <PageHeader
-        icon={UserRound}
-        eyebrow="Your world"
-        title="NPCs"
-        subtitle="Write up an NPC by hand or roll one from the tables. Edit anything, lock what you like, re-roll the rest, and save them to your roster."
-      />
-
       <div className="npcs__layout">
         <section className="npc-generator">
+          <PageHeader
+            icon={UserRound}
+            eyebrow="Your world"
+            title="NPCs"
+            subtitle="Write up an NPC by hand or roll one from the tables. Edit anything, lock what you like, re-roll the rest, and save them to your roster."
+          />
+
           <div className="npc-options card card--pad">
             <Field label="Race">
               <Autocomplete
@@ -533,9 +531,11 @@ export default function Npcs() {
                   )}
                 </label>
                 <div className="row row--wrap">
-                  <button className="btn btn--ghost" onClick={copy}>
-                    <Copy size={16} /> Copy
-                  </button>
+                  {isSaved && (
+                    <button className="btn btn--ghost" onClick={duplicate} title="Open a copy of this NPC to edit and save as someone new">
+                      <CopyPlus size={16} /> Duplicate
+                    </button>
+                  )}
                   {npc.dead ? (
                     <button className="btn btn--ghost" onClick={() => setDead(false)} title="Undo: they're alive after all">
                       <HeartPulse size={16} /> Mark alive

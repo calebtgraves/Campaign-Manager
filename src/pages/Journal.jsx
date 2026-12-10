@@ -4,7 +4,7 @@
  * from other pages write here automatically.
  */
 import { useMemo, useState } from 'react'
-import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Hourglass, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock } from 'lucide-react'
+import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Hourglass, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock, MapPin } from 'lucide-react'
 import { formatClock, formatDuration, formatGameDate, formatYear, fromGameDate, partOfDay, TIME_PRESETS, toGameDate } from '../lib/calendar'
 import { cx, formatRealTime } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
@@ -22,6 +22,7 @@ const TYPES = {
   npc: { label: 'NPCs', icon: UserRound },
   rest: { label: 'Rests', icon: BedDouble },
   time: { label: 'Time', icon: Hourglass },
+  travel: { label: 'Travel', icon: MapPin },
 }
 
 function SkyIcon({ hour }) {

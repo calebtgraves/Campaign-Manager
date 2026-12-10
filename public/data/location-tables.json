@@ -1,0 +1,3925 @@
+{
+  "version": 2,
+  "description": "Tables for the location generator (countries, regions, cities, towns). Original content. Any entry can be a plain string or an object with \"text\" and conditions, so rolls fit each other: gov (needs one of these government tags), notGov, prefer (more likely with these government tags), terrain / notTerrain (the region's terrain), coastal (true: only by the sea), band / notBand (the country's climate band). Person entries add {title} and {name}, and say what kind of NPC they'd be.",
+  "names": {
+    "prefixes": [
+      "Ash",
+      "Bel",
+      "Cor",
+      "Dun",
+      "El",
+      "Fal",
+      "Gal",
+      "Hal",
+      "Ir",
+      "Kar",
+      "Lor",
+      "Mar",
+      "Nor",
+      "Os",
+      "Pel",
+      "Quel",
+      "Rav",
+      "Sel",
+      "Tor",
+      "Ul",
+      "Val",
+      "Wes",
+      "Yr",
+      "Zan",
+      "Ald",
+      "Bran",
+      "Cael",
+      "Dra",
+      "Esk",
+      "Fen",
+      "Grim",
+      "Hes",
+      "Ith",
+      "Jor",
+      "Kel",
+      "Lun",
+      "Mor",
+      "Nim",
+      "Or",
+      "Rhen",
+      "Sar",
+      "Thal",
+      "Vor",
+      "Wyn"
+    ],
+    "middles": [
+      "a",
+      "e",
+      "i",
+      "o",
+      "u",
+      "an",
+      "en",
+      "ar",
+      "or",
+      "is",
+      "al",
+      "ae",
+      "ir",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "countrySuffixes": [
+      "ia",
+      "or",
+      "mark",
+      "heim",
+      "land",
+      "ara",
+      "eth",
+      "ond",
+      "oria",
+      "esh",
+      "avia",
+      "un",
+      "ost",
+      "eria",
+      "ad"
+    ],
+    "regionStems": [
+      "ar",
+      "en",
+      "os",
+      "ith",
+      "ale",
+      "orn",
+      "ess",
+      "wyn",
+      "mor"
+    ],
+    "regionForms": [
+      "The {adj} {feature}",
+      "The {name} {feature}",
+      "{name} {feature}",
+      "The {feature} of {name}",
+      "{name}",
+      "The {adj} {feature}"
+    ],
+    "regionAdjectives": [
+      "Grey",
+      "Silver",
+      "Black",
+      "Sunken",
+      "Shattered",
+      "Whispering",
+      "Golden",
+      "Hollow",
+      "Thorned",
+      "Mistveiled",
+      "Iron",
+      "Amber",
+      "Weeping",
+      "Howling",
+      "Ashen",
+      "Red",
+      "Endless",
+      {
+        "text": "Frozen",
+        "band": [
+          "cold",
+          "cool"
+        ]
+      },
+      {
+        "text": "Burning",
+        "band": [
+          "warm",
+          "hot"
+        ]
+      },
+      {
+        "text": "Verdant",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ]
+      },
+      {
+        "text": "Sunlit",
+        "notTerrain": [
+          "underground"
+        ]
+      },
+      {
+        "text": "Lightless",
+        "terrain": [
+          "underground",
+          "jungle",
+          "forest"
+        ]
+      }
+    ],
+    "regionFeatures": {
+      "plains": [
+        "Plains",
+        "Fields",
+        "Downs",
+        "Reach",
+        "Steppe",
+        "Vale"
+      ],
+      "forest": [
+        "Wood",
+        "Forest",
+        "Weald",
+        "Thicket",
+        "Greenwood",
+        "Boughs"
+      ],
+      "hills": [
+        "Hills",
+        "Downs",
+        "Highlands",
+        "Uplands",
+        "Barrows",
+        "Tors"
+      ],
+      "mountains": [
+        "Mountains",
+        "Peaks",
+        "Spine",
+        "Crags",
+        "Teeth",
+        "Heights"
+      ],
+      "swamp": [
+        "Marsh",
+        "Fens",
+        "Mire",
+        "Bog",
+        "Morass",
+        "Sloughs"
+      ],
+      "desert": [
+        "Sands",
+        "Wastes",
+        "Dunes",
+        "Expanse",
+        "Barrens",
+        "Flats"
+      ],
+      "coast": [
+        "Coast",
+        "Shore",
+        "Strand",
+        "Isles",
+        "Bay",
+        "Cape"
+      ],
+      "tundra": [
+        "Tundra",
+        "Barrens",
+        "Icefields",
+        "Frostlands",
+        "Waste",
+        "Rime"
+      ],
+      "jungle": [
+        "Jungle",
+        "Tangle",
+        "Canopy",
+        "Wilds",
+        "Greenhell",
+        "Deepgreen"
+      ],
+      "underground": [
+        "Deeps",
+        "Underways",
+        "Caverns",
+        "Halls",
+        "Hollows",
+        "Depths"
+      ]
+    },
+    "settlementFirst": [
+      "Ash",
+      "Black",
+      "Bright",
+      "Bram",
+      "Crow",
+      "Deep",
+      "Fair",
+      "Glen",
+      "Gold",
+      "Grey",
+      "Hawk",
+      "High",
+      "Iron",
+      "Kings",
+      "Lark",
+      "Long",
+      "Mill",
+      "North",
+      "Old",
+      "Raven",
+      "Red",
+      "Silver",
+      "Stone",
+      "Storm",
+      "Thorn",
+      "West",
+      "White",
+      "Wolf",
+      {
+        "text": "Frost",
+        "band": [
+          "cold",
+          "cool"
+        ]
+      },
+      {
+        "text": "Cold",
+        "band": [
+          "cold",
+          "cool",
+          "temperate"
+        ]
+      },
+      {
+        "text": "Elm",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ],
+        "notBand": [
+          "hot"
+        ]
+      },
+      {
+        "text": "Oak",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ],
+        "notBand": [
+          "hot",
+          "cold"
+        ]
+      },
+      {
+        "text": "Pine",
+        "notTerrain": [
+          "desert",
+          "jungle",
+          "underground"
+        ],
+        "notBand": [
+          "hot"
+        ]
+      },
+      {
+        "text": "Holly",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ],
+        "notBand": [
+          "hot",
+          "cold"
+        ]
+      },
+      {
+        "text": "Willow",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground",
+          "mountains"
+        ]
+      },
+      {
+        "text": "Fern",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ]
+      },
+      {
+        "text": "Moss",
+        "notTerrain": [
+          "desert"
+        ]
+      },
+      {
+        "text": "Rose",
+        "notTerrain": [
+          "tundra",
+          "underground"
+        ],
+        "notBand": [
+          "cold"
+        ]
+      },
+      {
+        "text": "Green",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ]
+      },
+      {
+        "text": "Salt",
+        "terrain": [
+          "coast",
+          "desert",
+          "swamp"
+        ]
+      },
+      {
+        "text": "Sun",
+        "band": [
+          "warm",
+          "hot"
+        ],
+        "notTerrain": [
+          "underground"
+        ]
+      },
+      {
+        "text": "Sand",
+        "terrain": [
+          "desert",
+          "coast"
+        ]
+      },
+      {
+        "text": "Palm",
+        "band": [
+          "hot"
+        ],
+        "notTerrain": [
+          "underground"
+        ]
+      }
+    ],
+    "settlementLast": [
+      "bridge",
+      "brook",
+      "burg",
+      "bury",
+      "cliff",
+      "crest",
+      "dale",
+      "fall",
+      "field",
+      "ford",
+      "gate",
+      "hold",
+      "hollow",
+      "keep",
+      "march",
+      "mere",
+      "reach",
+      "ridge",
+      "stead",
+      "ton",
+      "vale",
+      "watch",
+      "well",
+      "wick",
+      {
+        "text": "port",
+        "coastal": true
+      },
+      {
+        "text": "haven",
+        "coastal": true
+      },
+      {
+        "text": "moor",
+        "terrain": [
+          "hills",
+          "plains",
+          "swamp",
+          "tundra"
+        ]
+      },
+      {
+        "text": "combe",
+        "terrain": [
+          "hills",
+          "forest",
+          "plains"
+        ]
+      },
+      {
+        "text": "shire",
+        "terrain": [
+          "plains",
+          "hills",
+          "forest"
+        ]
+      },
+      {
+        "text": "wood",
+        "terrain": [
+          "forest",
+          "jungle"
+        ]
+      },
+      {
+        "text": "deep",
+        "terrain": [
+          "underground",
+          "mountains"
+        ]
+      }
+    ],
+    "settlementEndings": [
+      "a",
+      "ia",
+      "os",
+      "ar",
+      "heim",
+      "grad",
+      "mora",
+      "eth",
+      "ion",
+      "ova",
+      "is",
+      "ane",
+      "ost",
+      "enna",
+      "ur"
+    ],
+    "townSuffixes": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      {
+        "text": " Crossing",
+        "notTerrain": [
+          "underground"
+        ]
+      },
+      {
+        "text": "'s Rest"
+      },
+      {
+        "text": " Hollow"
+      },
+      {
+        "text": " Green",
+        "notTerrain": [
+          "desert",
+          "tundra",
+          "underground"
+        ]
+      },
+      {
+        "text": " Landing",
+        "terrain": [
+          "coast",
+          "swamp",
+          "plains",
+          "forest"
+        ]
+      },
+      {
+        "text": " Mill",
+        "notTerrain": [
+          "desert",
+          "underground",
+          "tundra"
+        ]
+      }
+    ],
+    "suburbFirst": [
+      "North",
+      "South",
+      "East",
+      "West",
+      "Low",
+      "High",
+      "Old",
+      "New",
+      "Upper",
+      "Lower",
+      "Far",
+      "Mid",
+      "Kings",
+      "Market",
+      "Temple",
+      "Mill",
+      "Bridge",
+      "Tanner"
+    ],
+    "suburbLast": [
+      "gate",
+      "market",
+      "side",
+      "field",
+      "hill",
+      "end",
+      "cross",
+      "wark",
+      "row",
+      "green",
+      "ward",
+      "bank",
+      "ditch",
+      "wall",
+      "town"
+    ]
+  },
+  "governments": [
+    {
+      "name": "Hereditary monarchy",
+      "tags": [
+        "monarchy",
+        "court",
+        "heirs"
+      ],
+      "forms": [
+        "The Kingdom of {name}",
+        "{name}",
+        "{name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "King",
+            "female": "Queen"
+          },
+          "occupation": "Monarch",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Elective monarchy",
+      "tags": [
+        "monarchy",
+        "court",
+        "nobles"
+      ],
+      "forms": [
+        "The Kingdom of {name}",
+        "{name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}, elected for life by the great nobles",
+          "titles": {
+            "male": "King",
+            "female": "Queen"
+          },
+          "occupation": "Elected monarch",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Empire",
+      "tags": [
+        "monarchy",
+        "court",
+        "heirs",
+        "imperial"
+      ],
+      "forms": [
+        "The {name} Empire",
+        "The Empire of {name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Emperor",
+            "female": "Empress"
+          },
+          "occupation": "Monarch",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Grand duchy",
+      "tags": [
+        "monarchy",
+        "court",
+        "heirs"
+      ],
+      "forms": [
+        "The Grand Duchy of {name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Grand Duke",
+            "female": "Grand Duchess"
+          },
+          "occupation": "Grand duke",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Principality",
+      "tags": [
+        "monarchy",
+        "court",
+        "heirs"
+      ],
+      "forms": [
+        "The Principality of {name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}",
+          "titles": {
+            "male": "Prince",
+            "female": "Princess"
+          },
+          "occupation": "Prince",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Regency for a child ruler",
+      "tags": [
+        "monarchy",
+        "court",
+        "heirs",
+        "regency"
+      ],
+      "forms": [
+        "The Kingdom of {name}",
+        "{name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}, ruling until the young heir comes of age",
+          "titles": {
+            "male": "Lord Regent",
+            "female": "Lady Regent"
+          },
+          "occupation": "Regent",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Theocracy",
+      "tags": [
+        "theocracy",
+        "court"
+      ],
+      "forms": [
+        "The Theocracy of {name}",
+        "The Holy See of {name}",
+        "Holy {name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}, voice of the gods",
+          "titles": {
+            "male": "High Priest",
+            "female": "High Priestess"
+          },
+          "occupation": "High priest",
+          "group": "Faith",
+          "statBlock": "priest"
+        },
+        {
+          "text": "A synod of high priests, who choose one of their number to speak for them"
+        }
+      ]
+    },
+    {
+      "name": "Magocracy",
+      "tags": [
+        "magocracy",
+        "council",
+        "court"
+      ],
+      "forms": [
+        "The Arcane Dominion of {name}",
+        "{name}",
+        "The {name} Dominion"
+      ],
+      "rulers": [
+        {
+          "text": "The Circle of Seven, a council of archmages who rule from their towers"
+        },
+        {
+          "text": "A conclave of wizards; the most powerful holds the most seats"
+        },
+        {
+          "text": "The Circle of Archmages, first among them Archmage {name}",
+          "occupation": "Archmage",
+          "group": "Arcane",
+          "statBlock": "archmage"
+        }
+      ]
+    },
+    {
+      "name": "Merchant republic",
+      "tags": [
+        "republic",
+        "council",
+        "trade"
+      ],
+      "forms": [
+        "The {name} Republic",
+        "The Serene Republic of {name}"
+      ],
+      "rulers": [
+        {
+          "text": "The Council of Ten, elected from the great merchant houses"
+        },
+        {
+          "text": "{title} {name}, elected for life by the merchant houses",
+          "occupation": "Doge",
+          "group": "Trade",
+          "statBlock": "noble",
+          "titles": {
+            "male": "Doge",
+            "female": "Dogaressa"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Council of guild masters",
+      "tags": [
+        "council",
+        "trade"
+      ],
+      "forms": [
+        "The Free Cities of {name}",
+        "{name}"
+      ],
+      "rulers": [
+        {
+          "text": "The Guild Council, one seat for each great guild"
+        },
+        {
+          "text": "Guildmaster {name}, speaker of the Guild Council",
+          "occupation": "Guildmaster",
+          "group": "Trade",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Military junta",
+      "tags": [
+        "military"
+      ],
+      "forms": [
+        "{name}",
+        "The {name} Protectorate"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name} and the general staff",
+          "titles": {
+            "male": "Lord Marshal",
+            "female": "Lady Marshal"
+          },
+          "occupation": "Marshal",
+          "group": "Martial",
+          "statBlock": "knight"
+        },
+        {
+          "text": "A council of generals who seized power after the last war"
+        }
+      ]
+    },
+    {
+      "name": "Federation of city-states",
+      "tags": [
+        "council",
+        "federation",
+        "trade"
+      ],
+      "forms": [
+        "The Confederacy of {name}",
+        "The Free Cities of {name}"
+      ],
+      "rulers": [
+        {
+          "text": "A federal assembly of delegates from every city"
+        },
+        {
+          "text": "First Speaker {name} of the federal assembly",
+          "occupation": "First speaker",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Oligarchy of noble houses",
+      "tags": [
+        "council",
+        "court",
+        "nobles"
+      ],
+      "forms": [
+        "{name}",
+        "The Principality of {name}"
+      ],
+      "rulers": [
+        {
+          "text": "The five great houses, who rule by agreement and rarely agree"
+        },
+        {
+          "text": "{title} {name}, the great houses' chosen figurehead",
+          "titles": {
+            "male": "Lord Chancellor",
+            "female": "Lady Chancellor"
+          },
+          "occupation": "Chancellor",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Tribal confederation",
+      "tags": [
+        "tribal"
+      ],
+      "forms": [
+        "{name}",
+        "The {name} Clans"
+      ],
+      "rulers": [
+        {
+          "text": "The clan chiefs, who meet in a great moot each year"
+        },
+        {
+          "text": "High Chief {name}, chosen by the clan chiefs",
+          "occupation": "High chief",
+          "group": "Martial",
+          "statBlock": "berserker"
+        }
+      ]
+    },
+    {
+      "name": "Puppet state of a powerful neighbour",
+      "tags": [
+        "monarchy",
+        "court",
+        "puppet"
+      ],
+      "forms": [
+        "The Principality of {name}",
+        "{name}"
+      ],
+      "rulers": [
+        {
+          "text": "{title} {name}, who answers to a foreign governor",
+          "titles": {
+            "male": "Prince",
+            "female": "Princess"
+          },
+          "occupation": "Prince",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    },
+    {
+      "name": "Republic of landholders",
+      "tags": [
+        "republic",
+        "council"
+      ],
+      "forms": [
+        "The {name} Republic",
+        "{name}"
+      ],
+      "rulers": [
+        {
+          "text": "An assembly of landholders, who elect a new chair each year"
+        },
+        {
+          "text": "Speaker {name} of the landholders' assembly",
+          "occupation": "Speaker",
+          "group": "Nobility",
+          "statBlock": "noble"
+        }
+      ]
+    }
+  ],
+  "climateBands": {
+    "cold": {
+      "label": "Cold north",
+      "climates": [
+        "polar",
+        "subarctic"
+      ]
+    },
+    "cool": {
+      "label": "Cool",
+      "climates": [
+        "subarctic",
+        "temperate"
+      ]
+    },
+    "temperate": {
+      "label": "Temperate",
+      "climates": [
+        "temperate",
+        "mediterranean",
+        "steppe"
+      ]
+    },
+    "warm": {
+      "label": "Warm",
+      "climates": [
+        "mediterranean",
+        "steppe",
+        "desert",
+        "savanna"
+      ]
+    },
+    "hot": {
+      "label": "Hot south",
+      "climates": [
+        "desert",
+        "savanna",
+        "tropical"
+      ]
+    }
+  },
+  "terrains": [
+    "plains",
+    "forest",
+    "hills",
+    "mountains",
+    "swamp",
+    "desert",
+    "coast",
+    "tundra",
+    "jungle",
+    "underground"
+  ],
+  "terrainClimates": {
+    "plains": {
+      "temperate": 4,
+      "steppe": 3,
+      "savanna": 2,
+      "subarctic": 1,
+      "mediterranean": 1
+    },
+    "forest": {
+      "temperate": 5,
+      "subarctic": 3,
+      "mediterranean": 1,
+      "tropical": 1
+    },
+    "hills": {
+      "temperate": 4,
+      "mediterranean": 2,
+      "steppe": 1,
+      "subarctic": 1,
+      "savanna": 1
+    },
+    "mountains": {
+      "temperate": 3,
+      "subarctic": 2,
+      "polar": 1,
+      "steppe": 1,
+      "desert": 1
+    },
+    "swamp": {
+      "temperate": 3,
+      "tropical": 3,
+      "savanna": 1,
+      "subarctic": 1
+    },
+    "desert": {
+      "desert": 6,
+      "steppe": 2
+    },
+    "coast": {
+      "temperate": 3,
+      "mediterranean": 3,
+      "tropical": 2,
+      "subarctic": 1,
+      "polar": 1,
+      "desert": 1
+    },
+    "tundra": {
+      "polar": 4,
+      "subarctic": 3
+    },
+    "jungle": {
+      "tropical": 5,
+      "savanna": 1
+    },
+    "underground": {
+      "underground": 1
+    }
+  },
+  "terrainElevations": {
+    "mountains": {
+      "mountain": 3,
+      "highland": 1
+    },
+    "hills": {
+      "highland": 3,
+      "lowland": 1
+    },
+    "underground": {
+      "lowland": 1
+    }
+  },
+  "countryPopulations": [
+    "about 300,000 people",
+    "about 750,000 people",
+    "a little over a million people",
+    "around two million people",
+    "some four million people",
+    "nearly ten million people"
+  ],
+  "cultures": [
+    {
+      "text": "Proud and formal; courtesy and family names matter more than wealth.",
+      "prefer": [
+        "nobles",
+        "monarchy"
+      ]
+    },
+    {
+      "text": "Practical frontier folk who distrust anyone from the capital.",
+      "notGov": [
+        "federation"
+      ]
+    },
+    {
+      "text": "Devout, with shrines on every road and holy days that shut the markets.",
+      "prefer": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "Cosmopolitan and noisy; a dozen languages are spoken in every port.",
+      "coastal": true,
+      "prefer": [
+        "trade"
+      ]
+    },
+    {
+      "text": "Martial: every adult has served, and duels settle disputes of honour.",
+      "prefer": [
+        "military",
+        "tribal"
+      ]
+    },
+    {
+      "text": "Scholarly; libraries are public and literacy is a point of pride.",
+      "prefer": [
+        "magocracy",
+        "republic"
+      ],
+      "notGov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "Insular and suspicious of magic, which is licensed and closely watched.",
+      "notGov": [
+        "magocracy"
+      ],
+      "prefer": [
+        "theocracy",
+        "military"
+      ]
+    },
+    {
+      "text": "Magic is everywhere: lamps that never go out, couriers that fly, and a wizard on every council.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "Festive, with seasonal fairs that draw travellers from far away."
+    },
+    {
+      "text": "Austere and orderly; laws are many, written down and strictly kept.",
+      "prefer": [
+        "theocracy",
+        "military"
+      ],
+      "notGov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "Mercantile; everything has a price, and contracts are sacred.",
+      "prefer": [
+        "trade"
+      ]
+    },
+    {
+      "text": "Clan loyalty comes first; feuds last for generations and hospitality is sacred.",
+      "prefer": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "Free-spirited and argumentative; everyone has a vote and an opinion.",
+      "gov": [
+        "republic",
+        "federation",
+        "council"
+      ],
+      "notGov": [
+        "magocracy"
+      ]
+    }
+  ],
+  "religions": [
+    {
+      "text": "The church of the sun god, which rules the land outright.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "A single faith whose high priests are the law.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "The old pantheon, worshipped at great state temples.",
+      "notGov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "A single sun god, whose church is the real power behind the throne.",
+      "gov": [
+        "monarchy"
+      ]
+    },
+    {
+      "text": "Ancestor worship, with household shrines.",
+      "prefer": [
+        "tribal",
+        "nobles"
+      ],
+      "notGov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "Nature spirits, honoured by druid circles.",
+      "prefer": [
+        "tribal"
+      ],
+      "notTerrain": [
+        "underground"
+      ],
+      "notGov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "A state cult of the ruling dynasty, worshipped as half-divine.",
+      "gov": [
+        "heirs"
+      ],
+      "notGov": [
+        "regency"
+      ]
+    },
+    {
+      "text": "Many faiths are tolerated and none is favoured.",
+      "notGov": [
+        "theocracy"
+      ],
+      "prefer": [
+        "trade",
+        "republic"
+      ]
+    },
+    {
+      "text": "The gods are respected but kept at arm's length; the archmages allow no rival power.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "A reformed church recently split from the old faith, and the two are bitter rivals.",
+      "notGov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "A war god whose priests march with the armies.",
+      "prefer": [
+        "military",
+        "tribal"
+      ],
+      "notGov": [
+        "theocracy"
+      ]
+    }
+  ],
+  "exportsFallback": [
+    "grain and wool",
+    "timber and furs",
+    "iron and steel",
+    "fine wines",
+    "silk and dyes",
+    "horses",
+    "salt and fish",
+    "gemstones",
+    "spices",
+    "marble",
+    "paper and books",
+    "glassware",
+    "copper and tin"
+  ],
+  "countryTensions": [
+    {
+      "text": "The ruler is dying and three heirs are gathering allies.",
+      "gov": [
+        "heirs"
+      ]
+    },
+    {
+      "text": "The young heir is nearly of age, and the regent shows no sign of stepping down.",
+      "gov": [
+        "regency"
+      ]
+    },
+    {
+      "text": "A border war with a neighbour has stalled into a costly stalemate."
+    },
+    {
+      "text": "Peasants in the provinces are in open revolt over a new tax."
+    },
+    {
+      "text": "A popular religious movement is turning people against the government.",
+      "notGov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "A heretic preacher is drawing crowds, and the high priests want him burned.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "Plague has emptied whole villages, and rumours blame outsiders."
+    },
+    {
+      "text": "A powerful guild is threatening to cut off trade unless its demands are met.",
+      "notGov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "Monsters from the wilds are raiding further into settled lands each year."
+    },
+    {
+      "text": "A foreign empire is buying the loyalty of the powerful one by one.",
+      "notGov": [
+        "imperial"
+      ]
+    },
+    {
+      "text": "An ancient treaty is about to expire, and nobody knows what happens then."
+    },
+    {
+      "text": "The treasury is empty, and the crown is selling titles to anyone with gold.",
+      "gov": [
+        "monarchy"
+      ]
+    },
+    {
+      "text": "The council is deadlocked between two factions, and nothing gets decided.",
+      "gov": [
+        "council"
+      ]
+    },
+    {
+      "text": "An archmage has left the Circle in a rage, and their seat sits empty.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "The generals have fallen out, and the army is splitting into factions.",
+      "gov": [
+        "military"
+      ]
+    },
+    {
+      "text": "Two clans have broken the peace of the moot, and others are choosing sides.",
+      "gov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "The foreign governor's demands are growing, and the people blame the prince.",
+      "gov": [
+        "puppet"
+      ]
+    },
+    {
+      "text": "Provinces on the empire's edge are pressing for independence.",
+      "gov": [
+        "imperial"
+      ]
+    },
+    "A neighbouring power is massing troops on the border.",
+    "A long-buried war crime has come to light, and the neighbours want reparations.",
+    "Famine in the north has refugees pouring into the cities.",
+    "A plague is spreading along the trade roads.",
+    "The treasury is empty, and the army has not been paid in months.",
+    "A rival nation is funding rebels in the hill country.",
+    "Assassins have killed two high officials this season.",
+    "The currency is being debased, and prices are soaring.",
+    "A great general returned from war and is more popular than the government.",
+    "Dragons have begun raiding the frontier.",
+    "A trade embargo by the neighbours is strangling the merchants.",
+    "An ancient treaty with the elves is about to expire.",
+    "The roads are overrun by bandits, and the army is too stretched to stop them.",
+    "Monsters are pouring out of a newly opened rift.",
+    "A prophecy foretells the fall of the country within the year.",
+    "A rich province is threatening to break away.",
+    "The country’s greatest fortress has fallen to an unknown enemy.",
+    "Foreign missionaries are winning converts and angering the old temples.",
+    "A secret society is buying up land all over the country.",
+    "Wild magic storms are spreading from a ruined academy.",
+    "The mines that fund the state are running dry.",
+    "A great flood destroyed the harvest in the river provinces.",
+    "Spies have stolen the plans for the border defences.",
+    "A wave of witch-hunts is tearing villages apart.",
+    "The dead have stopped staying buried in the old battlefields.",
+    {
+      "text": "Pirates have blockaded the main harbour.",
+      "coastal": true
+    },
+    {
+      "text": "A sea monster is sinking ships along the trade route.",
+      "coastal": true
+    },
+    {
+      "text": "Two branches of the royal family are each crowning their own heir.",
+      "gov": [
+        "heirs",
+        "monarchy"
+      ]
+    },
+    {
+      "text": "The ruler has married a foreigner, and the court is furious.",
+      "gov": [
+        "monarchy",
+        "court",
+        "imperial"
+      ]
+    },
+    {
+      "text": "The ruler has gone mad and sees traitors everywhere.",
+      "gov": [
+        "monarchy",
+        "imperial",
+        "military"
+      ]
+    },
+    {
+      "text": "A royal bastard has appeared with a strong claim to the throne.",
+      "gov": [
+        "monarchy",
+        "heirs"
+      ]
+    },
+    {
+      "text": "The great nobles are refusing to pay the crown’s taxes.",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court"
+      ]
+    },
+    {
+      "text": "Distant provinces of the empire are rising up one by one.",
+      "gov": [
+        "imperial"
+      ]
+    },
+    {
+      "text": "The emperor has declared themselves a god, and the temples are divided.",
+      "gov": [
+        "imperial"
+      ]
+    },
+    {
+      "text": "The high priest’s visions have started contradicting the holy texts.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "A schism has split the church into two rival hierarchies.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "Heretics are being burned in the capital, and the people are turning against it.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "An archmage’s experiment has gone wrong and poisoned a whole province.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "People without magic are organising to demand a voice.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "The circle of archmages is deadlocked over a forbidden ritual.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "Two great merchant houses are in a price war that is ruining everyone else.",
+      "gov": [
+        "trade"
+      ]
+    },
+    {
+      "text": "A bank collapse has wiped out the savings of half the merchant class.",
+      "gov": [
+        "trade"
+      ]
+    },
+    {
+      "text": "The council has been bribed so often no one trusts its votes.",
+      "gov": [
+        "council",
+        "republic",
+        "trade"
+      ]
+    },
+    {
+      "text": "An election is coming, and the candidates are hiring thugs.",
+      "gov": [
+        "republic",
+        "council",
+        "federation"
+      ]
+    },
+    {
+      "text": "Two member states are on the brink of war with each other.",
+      "gov": [
+        "federation"
+      ]
+    },
+    {
+      "text": "The junta’s officers are plotting against each other.",
+      "gov": [
+        "military"
+      ]
+    },
+    {
+      "text": "A popular uprising demands that the generals return power to the people.",
+      "gov": [
+        "military"
+      ]
+    },
+    {
+      "text": "The clans have split over who should lead the next war.",
+      "gov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "Settlers from a neighbouring kingdom are taking the clans’ grazing lands.",
+      "gov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "The foreign overlord is demanding soldiers for its own wars.",
+      "gov": [
+        "puppet"
+      ]
+    },
+    {
+      "text": "A resistance movement is attacking the overlord’s officials.",
+      "gov": [
+        "puppet"
+      ]
+    },
+    {
+      "text": "The regent is accused of poisoning the old ruler.",
+      "gov": [
+        "regency"
+      ]
+    },
+    {
+      "text": "The landholders’ assembly has stopped meeting, and no one knows who is in charge.",
+      "gov": [
+        "republic",
+        "council"
+      ]
+    }
+  ],
+  "countrySecrets": [
+    {
+      "text": "The ruler died months ago; an impostor or illusion sits on the throne.",
+      "gov": [
+        "monarchy"
+      ]
+    },
+    {
+      "text": "The royal line is descended from a dragon, and some heirs show it.",
+      "gov": [
+        "heirs"
+      ]
+    },
+    {
+      "text": "The state's wealth comes from a pact with a fiend that is coming due."
+    },
+    {
+      "text": "The capital is built over a sealed vault that must never be opened."
+    },
+    {
+      "text": "The spymaster is secretly working for an enemy power.",
+      "notGov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "The founding hero of the nation was a fraud, and the proof still exists."
+    },
+    {
+      "text": "A lost heir with a better claim to the throne is alive and in hiding.",
+      "gov": [
+        "heirs"
+      ]
+    },
+    {
+      "text": "The court wizard has been replacing nobles with doppelgangers.",
+      "gov": [
+        "court"
+      ],
+      "notGov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "One of the archmages is a lich, and the others suspect but dare not act.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "The high priests have not heard from their god in years, and hide it.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "The council's elections are rigged, and have been for a century.",
+      "gov": [
+        "republic",
+        "council"
+      ]
+    },
+    {
+      "text": "The generals' war was started on purpose, to give them an excuse to seize power.",
+      "gov": [
+        "military"
+      ]
+    }
+  ],
+  "regionLandmarks": {
+    "any": [
+      "the ruins of an ancient watchtower",
+      "a standing stone circle that hums at dusk",
+      "a battlefield where nothing grows",
+      "an abandoned monastery",
+      "a crumbling bridge from a forgotten empire",
+      "a barrow mound of some ancient king",
+      "a roadside shrine where travellers leave their names",
+      "a hanging tree that creaks with no wind",
+      "a burned village no one has resettled",
+      "a ruined castle held by squatters",
+      "a crossroads inn older than the roads",
+      "a toppled statue of a forgotten god",
+      "a wizard’s tower with no doors",
+      "a pilgrim road lined with cairns",
+      "a meteor crater still warm to the touch",
+      "a sealed tomb with a warning in six languages",
+      "a hermit’s cell carved into the rock",
+      "a gallows at a lonely crossroads",
+      "an old border fort manned by a handful of veterans",
+      "a holy spring said to heal the sick",
+      "a ring of mushrooms where people vanish",
+      "a giant’s footprint pressed into the stone",
+      "an abandoned mine with fresh tracks at its mouth",
+      "a ruined temple whose bells still ring at midnight",
+      "a crumbling waystation from an old empire’s road"
+    ],
+    "plains": [
+      "a lone hill crowned with a ruined fort",
+      "wide fields of wildflowers that bloom out of season",
+      "an old trade road marked with milestones",
+      "a great old tree said to be sacred",
+      "a horse fair held where three roads meet",
+      "a huge white horse cut into a chalk hillside",
+      "a mile-long earthwork of unknown purpose",
+      "grain fields that stretch to every horizon",
+      "a windmill that turns without wind",
+      "a river ford guarded by an old toll tower",
+      "a burial ground of a vanished horse people",
+      "a field of scattered menhirs",
+      "a dried lake bed full of fossils",
+      "a lonely manor house with shuttered windows",
+      "a great dew pond the cattle drovers swear by",
+      "a crater lake ringed with reeds",
+      "a ruined aqueduct marching across the grass",
+      "a nomad gathering ground marked by painted poles",
+      "a sinkhole that swallowed a whole village",
+      "a tall grass sea where riders get lost"
+    ],
+    "forest": [
+      "a clearing where fey revels are heard at night",
+      "a druid grove hidden by mists",
+      "a woodcutters' camp left in a hurry",
+      "a great old tree said to be sacred",
+      "a woodcutters’ camp left in a hurry",
+      "an oak so vast a village lives in its branches",
+      "a forest shrine to a stag-headed god",
+      "a ring of trees that bend toward the centre",
+      "a charcoal burners’ settlement deep in the woods",
+      "a hunting lodge of a long-dead king",
+      "an elven waystone overgrown with ivy",
+      "a gingerbread-smelling cottage nobody admits to having found",
+      "a stream that runs uphill",
+      "a petrified grove of stone trees",
+      "a moss-covered ruin of an elven city",
+      "a hollow tree that leads somewhere else",
+      "a giant’s abandoned axe stuck in a stump",
+      "a dark tarn where the trees grow silent",
+      "a treehouse village of wood elves",
+      "a bramble wall around a sleeping castle",
+      "a lumber road ending at a sawmill full of bones"
+    ],
+    "hills": [
+      "a hillside carved with a giant figure",
+      "abandoned mine shafts",
+      "a shepherd's shrine at a high pass",
+      "a shepherd’s shrine at a high pass",
+      "a hillfort with three rings of ditches",
+      "a halfling burrow-town tucked into the slopes",
+      "a beacon hill that once warned of invasions",
+      "a barrow ridge of the old kings",
+      "a ruined abbey in a sheltered valley",
+      "a waterfall over a mossy ledge",
+      "a cave where a giant once slept",
+      "terraced vineyards of a famous wine",
+      "a stone bridge over a deep gorge",
+      "a lonely tor with a ruined chapel on top",
+      "a quarry that cut into an ancient tomb",
+      "a dwarven trading post in a hill cleft",
+      "a ring of cairns on the highest hill",
+      "a sheep-cropped valley with one cursed farmhouse",
+      "a chalk spring that turns streams milky white"
+    ],
+    "mountains": [
+      "a dwarven gate sealed for centuries",
+      "a monastery clinging to a cliff",
+      "a pass littered with old bones",
+      "a dragon's abandoned lair",
+      "a dragon’s abandoned lair",
+      "a frozen waterfall that never melts",
+      "a giant’s staircase cut into the mountainside",
+      "a ruined observatory on a peak",
+      "an eagle’s eyrie big enough for a griffon",
+      "a hot spring steaming in the snow",
+      "a mountain lake so clear you can see a drowned town",
+      "a fortress built across a whole valley",
+      "a glacier with something dark frozen inside",
+      "a trail of iron chains bolted to the cliffs",
+      "a crashed flying ship of strange design",
+      "an abandoned dwarven forge-city",
+      "a cave-shrine to the god of storms",
+      "a summit cairn that every climber adds to",
+      "a rope bridge between two peaks",
+      "a pass guarded by a giant stone face",
+      "a mining camp built over a silver seam"
+    ],
+    "swamp": [
+      "a sunken temple whose roof breaks the water",
+      "a hag's hut on stilts",
+      "a causeway of black stones",
+      "a hag’s hut on stilts",
+      "a ghost ship stranded in the reeds",
+      "a lizardfolk village on floating rafts",
+      "an island of dead trees hung with charms",
+      "a bog where ancient bodies surface whole",
+      "a drowned village whose church spire still stands",
+      "a giant toad idol half sunk in mud",
+      "a smugglers’ hideout in a rotting mill",
+      "a lantern-lit ferry that crosses without a ferryman",
+      "a mangrove maze of narrow channels",
+      "pools that bubble with marsh gas",
+      "a ruined keep slowly sinking into the mire",
+      "an old plank road through the reeds",
+      "a heron rookery in a grove of dead cypress",
+      "a cult shrine to a forgotten swamp god",
+      "a peat-cutters’ settlement on a rare patch of dry ground"
+    ],
+    "desert": [
+      "a buried city whose towers poke through the dunes",
+      "an oasis guarded by a nomad clan",
+      "a glass field left by an ancient spell",
+      "a colossal statue half buried in sand",
+      "a canyon carved with the faces of kings",
+      "a caravan route marked by bleached bones",
+      "a dry well that whispers at night",
+      "a ruined pyramid with a sealed door",
+      "a salt flat that mirrors the sky",
+      "a sandstone arch tall as a castle",
+      "a rock-cut temple in a narrow gorge",
+      "a mirage city seen by every traveller",
+      "a field of giant skeletons",
+      "a nomad fair held every new moon",
+      "a sunken stair leading under the dunes",
+      "a wind-carved forest of stone pillars",
+      "an abandoned fort of the old empire",
+      "a dried-up river with boats stranded in the sand",
+      "a lone palm with a well beneath it"
+    ],
+    "coast": [
+      "a lighthouse kept by a strange old keeper",
+      "a wrecked warship on the rocks",
+      "sea caves used by smugglers",
+      "a tidal island with a monastery cut off at high tide",
+      "a whale’s skeleton on the beach",
+      "a cliff-top castle above a cove",
+      "a sea stack with a ruined tower on top",
+      "a drowned town visible at low tide",
+      "a fishing village of upturned boats",
+      "a temple to the sea god on a headland",
+      "a pirate’s grave marked with a cutlass",
+      "a beach of black sand and shark teeth",
+      "a natural stone arch out in the surf",
+      "a salt works along the flats",
+      "a sea-wall built by giants",
+      "a mermaid statue said to weep before storms",
+      "a ship’s graveyard on a treacherous reef",
+      "a tidal pool full of strange glowing life",
+      "a smugglers’ stair cut into the cliffs"
+    ],
+    "tundra": [
+      "a frozen giant locked in a glacier",
+      "a ring of ice-carved totems",
+      "the ribs of an enormous beast",
+      "a reindeer herders’ summer camp",
+      "a frozen lake where the ice sings",
+      "a mammoth graveyard",
+      "a hot spring the herds gather around",
+      "an abandoned whaling station",
+      "a longship frozen in the ice",
+      "a mound of skulls left by frost giants",
+      "a tower of black ice no fire can melt",
+      "a trading post built of driftwood",
+      "a stone circle that keeps the snow away",
+      "endless lichen fields under the northern lights",
+      "a dwarf-built shelter half buried in snow",
+      "a field of strange tall ice spires",
+      "a sealed vault in the permafrost",
+      "a cairn line marking a safe route over the ice"
+    ],
+    "jungle": [
+      "a stepped pyramid swallowed by vines",
+      "a waterfall with a cave behind it",
+      "a lost expedition's camp",
+      "a lost expedition’s camp",
+      "a giant stone head staring out of the trees",
+      "a rope bridge over a roaring river",
+      "a vine-choked palace of a lost empire",
+      "a sinkhole lake ringed by ancient carvings",
+      "a canopy village of tree platforms",
+      "a temple guarded by stone serpents",
+      "a sacred grove of giant flowering trees",
+      "a river of red mud full of old gold",
+      "a crashed sky-ship tangled in the canopy",
+      "a carved causeway leading into a swamp",
+      "a ruined observatory aligned with the stars",
+      "a hot spring that steams the trees",
+      "a trading post at a river fork",
+      "an altar stained dark that the locals avoid",
+      "a cave of glowing worms"
+    ],
+    "underground": [
+      "a fungus forest taller than trees",
+      "a drow outpost's ruins",
+      "a cavern lake of black still water",
+      "a drow outpost’s ruins",
+      "a dwarven highway lit by dead lanterns",
+      "a chasm with no visible bottom",
+      "an underground waterfall into darkness",
+      "a cavern of giant crystals",
+      "a duergar mining town",
+      "a deep gnome hideaway behind a false wall",
+      "a bridge of bone over a lava river",
+      "a cave painted by people long gone",
+      "a sunless sea with a ferryman",
+      "a temple of a spider goddess",
+      "a cavern of stone statues that used to be people",
+      "a field of stalagmites like teeth",
+      "a vent where hot air roars from below",
+      "a lost dwarven tomb-city",
+      "a market cave where the underground peoples trade",
+      "a cave of luminous moss and blind fish"
+    ]
+  },
+  "regionDangers": {
+    "any": [
+      "bandits who prey on travellers",
+      "wandering undead from an old battlefield",
+      "an ogre clan demanding tolls",
+      "a cult gathering in secret",
+      "slavers working the roads",
+      "a wandering troll",
+      "deserters turned brigands",
+      "a plague spreading from village to village",
+      "a band of mercenaries between wars",
+      "a manticore hunting travellers",
+      "an escaped wizard’s experiment",
+      "a vampire who feeds on lonely farms",
+      "goblin raiders",
+      "a gang of highwaymen with a noble patron",
+      "a hag who makes bargains with the desperate",
+      "a chimera nesting in the ruins"
+    ],
+    "plains": [
+      "gnoll war bands",
+      "a pack of worgs",
+      "centaur raiders",
+      "a hungry young dragon",
+      "grass fires that spread for miles",
+      "bulettes bursting from the earth",
+      "hobgoblin legions on the march",
+      "horse thieves",
+      "a herd of stampeding wild cattle",
+      "ankhegs under the fields",
+      "wild boar",
+      "orc raiders on horseback",
+      "storms that come out of nowhere",
+      "lycanthropes among the herders"
+    ],
+    "forest": [
+      "owlbears",
+      "spiteful fey",
+      "giant spiders",
+      "a pack of wolves led by a werewolf",
+      "a green dragon",
+      "blights that walk the woods",
+      "ettercaps",
+      "a dryad who punishes woodcutters",
+      "outlaws who know every path",
+      "a wild hunt that rides on stormy nights",
+      "awakened trees",
+      "a displacer beast",
+      "giant boars",
+      "goblins in the deep woods",
+      "bugbear ambushers"
+    ],
+    "hills": [
+      "hill giants",
+      "goblin warrens",
+      "griffons nesting in the crags",
+      "ogres",
+      "perytons",
+      "gnoll scouts",
+      "landslides after rain",
+      "wargs",
+      "cattle rustlers",
+      "a hidden kobold warren",
+      "wyverns hunting the flocks",
+      "restless barrow wights",
+      "a lone ettin"
+    ],
+    "mountains": [
+      "rockslides and avalanches",
+      "wyverns",
+      "orc tribes",
+      "a stone giant clan",
+      "a red dragon",
+      "thin air and bitter cold",
+      "manticores",
+      "harpies on the cliffs",
+      "rocs",
+      "duergar raiders from below",
+      "chimeras",
+      "yetis on the high slopes",
+      "griffons",
+      "a cloud giant’s castle overhead",
+      "perytons"
+    ],
+    "swamp": [
+      "lizardfolk",
+      "will-o'-wisps",
+      "a black dragon",
+      "disease and leeches",
+      "will-o’-wisps",
+      "bullywugs",
+      "a green hag coven",
+      "giant crocodiles",
+      "quicksand",
+      "trolls",
+      "shambling mounds",
+      "giant frogs",
+      "ghouls in the sunken graves",
+      "stirges in clouds",
+      "an otyugh in the muck",
+      "swarms of insects"
+    ],
+    "desert": [
+      "sandstorms",
+      "giant scorpions",
+      "a blue dragon",
+      "raiders who control the wells",
+      "killing heat and thirst",
+      "mummies from the old tombs",
+      "gnoll packs",
+      "a lamia in the ruins",
+      "giant vultures",
+      "dust devils and fire elementals",
+      "yuan-ti in the ruins",
+      "purple worms beneath the dunes",
+      "flash floods in the canyons",
+      "a sphinx guarding the old road",
+      "slavers working the caravan routes"
+    ],
+    "coast": [
+      "pirates",
+      "sahuagin raids",
+      "sudden storms",
+      "merrow",
+      "a bronze dragon guarding its hoard",
+      "wreckers who lure ships onto the rocks",
+      "harpies on the sea cliffs",
+      "giant crabs",
+      "sea hags",
+      "smugglers who kill witnesses",
+      "a dragon turtle offshore",
+      "kuo-toa from the sea caves",
+      "treacherous tides",
+      "a kraken cult in the fishing villages",
+      "press gangs looking for crew"
+    ],
+    "tundra": [
+      "frost giants",
+      "yetis",
+      "killing cold",
+      "winter wolves",
+      "a white dragon",
+      "remorhazes under the snow",
+      "polar bears",
+      "blizzards that last for days",
+      "thin ice over deep water",
+      "ice mephits",
+      "a cursed wendigo-like spirit that hunts the starving",
+      "mammoth stampedes",
+      "orc clans driven south by hunger",
+      "an ice troll"
+    ],
+    "jungle": [
+      "yuan-ti",
+      "fever and poison",
+      "giant apes",
+      "carnivorous plants",
+      "dinosaurs",
+      "giant snakes",
+      "grung tribes",
+      "piranha-filled rivers",
+      "a green dragon in the canopy",
+      "cannibal cultists",
+      "swarms of biting insects",
+      "a lost temple’s curse",
+      "jaguars",
+      "quicksand along the rivers",
+      "giant wasps"
+    ],
+    "underground": [
+      "mind flayers",
+      "drow slavers",
+      "cave-ins",
+      "purple worms",
+      "beholders",
+      "hook horrors",
+      "grimlocks",
+      "roper ambushes",
+      "gas pockets and bad air",
+      "duergar patrols",
+      "carrion crawlers",
+      "gelatinous cubes",
+      "a derro gang",
+      "darkmantles",
+      "cloakers",
+      "fungus spores that drive people mad"
+    ]
+  },
+  "regionResources": {
+    "any": [
+      "a silver mine",
+      "a healing spring"
+    ],
+    "plains": [
+      "grain",
+      "cattle and horses",
+      "wool"
+    ],
+    "forest": [
+      "timber",
+      "furs",
+      "herbs used by alchemists"
+    ],
+    "hills": [
+      "sheep and wool",
+      "copper and tin",
+      "quarried stone"
+    ],
+    "mountains": [
+      "iron and gems",
+      "marble",
+      "mithral (rumoured)"
+    ],
+    "swamp": [
+      "peat",
+      "rare reagents",
+      "reeds and eels"
+    ],
+    "desert": [
+      "salt",
+      "glass sand",
+      "spices from oasis gardens"
+    ],
+    "coast": [
+      "fish and whale oil",
+      "pearls",
+      "a deep-water harbour"
+    ],
+    "tundra": [
+      "ivory and furs",
+      "whale oil"
+    ],
+    "jungle": [
+      "exotic fruit and spices",
+      "rare woods",
+      "dyes"
+    ],
+    "underground": [
+      "luminous fungi",
+      "adamantine ore",
+      "gems"
+    ]
+  },
+  "regionPeople": [
+    {
+      "text": "scattered farming villages",
+      "terrain": [
+        "plains",
+        "hills",
+        "forest",
+        "coast"
+      ]
+    },
+    {
+      "text": "hardy herders who move with the seasons",
+      "terrain": [
+        "plains",
+        "hills",
+        "mountains",
+        "tundra",
+        "desert"
+      ]
+    },
+    {
+      "text": "elf communities that keep to themselves",
+      "terrain": [
+        "forest",
+        "jungle"
+      ]
+    },
+    {
+      "text": "dwarf clans in deep holds",
+      "terrain": [
+        "mountains",
+        "hills",
+        "underground"
+      ]
+    },
+    {
+      "text": "halfling shires",
+      "terrain": [
+        "plains",
+        "hills"
+      ]
+    },
+    {
+      "text": "nomadic tribes",
+      "terrain": [
+        "plains",
+        "desert",
+        "tundra"
+      ]
+    },
+    {
+      "text": "a mix of settlers and older peoples"
+    },
+    {
+      "text": "few people: most fled long ago"
+    },
+    {
+      "text": "fishing villages along the water",
+      "coastal": true
+    },
+    {
+      "text": "logging and mining camps",
+      "terrain": [
+        "forest",
+        "hills",
+        "mountains"
+      ]
+    },
+    {
+      "text": "stilt villages above the water",
+      "terrain": [
+        "swamp",
+        "jungle",
+        "coast"
+      ]
+    },
+    {
+      "text": "deep gnome enclaves and duergar outposts",
+      "terrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "oasis towns and the caravans between them",
+      "terrain": [
+        "desert"
+      ]
+    }
+  ],
+  "regionTensions": [
+    "Two noble families both claim the land.",
+    "A new road is bringing strangers, and the locals resent it.",
+    {
+      "text": "Livestock are going missing, and the villages blame each other.",
+      "notTerrain": [
+        "underground",
+        "swamp"
+      ]
+    },
+    "A lord has hired mercenaries who now act like an occupying army.",
+    "Ancient wards keeping something buried are weakening.",
+    {
+      "text": "A drought has the villages fighting over water.",
+      "notTerrain": [
+        "swamp",
+        "coast",
+        "jungle",
+        "underground",
+        "tundra"
+      ]
+    },
+    "The local temple and the local lord are at open odds.",
+    {
+      "text": "Floods washed away the bridges and half the harvest.",
+      "notTerrain": [
+        "desert",
+        "underground",
+        "tundra"
+      ]
+    },
+    {
+      "text": "Prospectors have struck something valuable, and claim-jumpers are pouring in.",
+      "terrain": [
+        "hills",
+        "mountains",
+        "underground",
+        "desert"
+      ]
+    },
+    "A monster no one can identify is killing livestock and the occasional shepherd.",
+    "A plague of nightmares is spreading from village to village.",
+    "Bandits have taken over an abandoned castle and are taxing the roads.",
+    "A local lord has gone missing, and their heirs are already fighting.",
+    "Refugees from a war have settled on common land.",
+    "A sickness is spreading among the cattle.",
+    "A cult is luring young people into the wilds.",
+    "Strange lights in the night sky are driving people mad.",
+    "The local temple is selling relics that seem to really work.",
+    "Prospectors have found gold, and a rush has brought chaos.",
+    "A rival lord is moving boundary stones at night.",
+    "A dragon has claimed the region and demands tribute.",
+    "Goblins have united under a clever new chief.",
+    "An old curse is blamed for a string of stillbirths.",
+    "Traders are being robbed by someone with inside knowledge.",
+    "The ghosts of a massacre have begun to walk.",
+    "A druid circle is turning the wilds against settlers.",
+    "A recruiting officer is pressing young people into the army.",
+    "A charlatan healer is spreading a sickness and selling the cure.",
+    "A great beast has woken from a centuries-long sleep.",
+    "A mysterious fog rolls in each night, and people vanish in it.",
+    "A tax collector and their escort vanished on the road.",
+    "Two villages are at war over a stolen idol.",
+    {
+      "text": "The harvest is failing, and no one can say why.",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "A forest fire is spreading toward the villages.",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "swamp",
+        "underground"
+      ]
+    },
+    {
+      "text": "Wolves are coming down from the hills in record numbers.",
+      "notTerrain": [
+        "desert",
+        "jungle",
+        "underground",
+        "swamp"
+      ]
+    },
+    {
+      "text": "Floodwaters are rising and will not recede.",
+      "terrain": [
+        "swamp",
+        "plains",
+        "coast",
+        "jungle"
+      ]
+    },
+    {
+      "text": "A dam built by beavers or something larger has blocked the river.",
+      "terrain": [
+        "forest",
+        "plains",
+        "hills"
+      ]
+    },
+    {
+      "text": "Avalanches have closed the main pass.",
+      "terrain": [
+        "mountains",
+        "tundra"
+      ]
+    },
+    {
+      "text": "Dwarves and humans are fighting over a newly found vein of ore.",
+      "terrain": [
+        "mountains",
+        "hills",
+        "underground"
+      ]
+    },
+    {
+      "text": "The oasis wells are drying up.",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "A sandstorm uncovered a city that was better left buried.",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "The swamp is spreading, swallowing farmland each year.",
+      "terrain": [
+        "swamp"
+      ]
+    },
+    {
+      "text": "Lizardfolk tribes are at war, and outsiders are caught between them.",
+      "terrain": [
+        "swamp",
+        "jungle"
+      ]
+    },
+    {
+      "text": "Logging companies are clearing the old woods, and something is angry.",
+      "terrain": [
+        "forest",
+        "jungle"
+      ]
+    },
+    {
+      "text": "The fey have stolen a child and left a changeling.",
+      "terrain": [
+        "forest",
+        "hills"
+      ]
+    },
+    {
+      "text": "Wreckers are luring ships onto the rocks.",
+      "terrain": [
+        "coast"
+      ]
+    },
+    {
+      "text": "The fishing has failed, and the villages are starving.",
+      "terrain": [
+        "coast"
+      ]
+    },
+    {
+      "text": "The winter is lasting far too long.",
+      "terrain": [
+        "tundra",
+        "mountains"
+      ]
+    },
+    {
+      "text": "Herds are migrating early, and something is driving them.",
+      "terrain": [
+        "tundra",
+        "plains"
+      ]
+    },
+    {
+      "text": "An expedition into the jungle came back with a terrible fever.",
+      "terrain": [
+        "jungle"
+      ]
+    },
+    {
+      "text": "A cave-in has trapped a whole mining crew.",
+      "terrain": [
+        "underground",
+        "mountains",
+        "hills"
+      ]
+    },
+    {
+      "text": "The drow are raiding for slaves.",
+      "terrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "The fungus that feeds the settlements is dying.",
+      "terrain": [
+        "underground"
+      ]
+    }
+  ],
+  "regionSecrets": [
+    {
+      "text": "A portal to the Feywild opens here on certain nights.",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    "The region's protector spirit has been dead for years.",
+    "A lich sleeps beneath the oldest ruin.",
+    "The 'monster attacks' are being staged by a local lord.",
+    "A meteorite of strange metal fell here and someone is hiding it.",
+    "Half the villages secretly worship an old, hungry god.",
+    {
+      "text": "A tunnel to the Underdark opens beneath a village well.",
+      "notTerrain": [
+        "underground"
+      ]
+    }
+  ],
+  "cityPopulation": [
+    5000,
+    25000
+  ],
+  "capitalPopulation": [
+    15000,
+    60000
+  ],
+  "townPopulation": [
+    1000,
+    5500
+  ],
+  "cityKnownFor": [
+    "its great university",
+    {
+      "text": "a cathedral that took two centuries to build",
+      "prefer": [
+        "theocracy"
+      ]
+    },
+    "the finest smiths in the land",
+    "its sprawling market",
+    "gladiatorial games",
+    {
+      "text": "its canals",
+      "terrain": [
+        "coast",
+        "swamp",
+        "plains"
+      ]
+    },
+    {
+      "text": "a famous school of wizardry",
+      "prefer": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "racing hippogriffs",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    "its walls, which have never been breached",
+    "glassblowers and lamp-makers",
+    "a thieves' guild that practically runs the place",
+    {
+      "text": "its hanging gardens",
+      "notTerrain": [
+        "underground",
+        "tundra"
+      ]
+    },
+    {
+      "text": "shipbuilding",
+      "coastal": true
+    },
+    {
+      "text": "a library of forbidden books",
+      "prefer": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "streets lit by glowing fungi",
+      "terrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "its great caravan market",
+      "terrain": [
+        "desert",
+        "plains"
+      ]
+    }
+  ],
+  "townKnownFor": [
+    {
+      "text": "its annual harvest fair",
+      "notTerrain": [
+        "underground",
+        "tundra",
+        "desert"
+      ]
+    },
+    "a famous brewery",
+    "a shrine where pilgrims come to be healed",
+    {
+      "text": "horse breeding",
+      "terrain": [
+        "plains",
+        "hills",
+        "steppe"
+      ]
+    },
+    "a stubborn feud between two families",
+    {
+      "text": "cheese that travellers go out of their way for",
+      "notTerrain": [
+        "desert",
+        "jungle",
+        "underground"
+      ]
+    },
+    {
+      "text": "a haunted mill",
+      "notTerrain": [
+        "underground",
+        "desert"
+      ]
+    },
+    "an eccentric retired adventurer",
+    {
+      "text": "its weekly livestock market",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    "a toll bridge",
+    {
+      "text": "a ferry crossing",
+      "notTerrain": [
+        "desert",
+        "underground"
+      ]
+    },
+    {
+      "text": "wool and weaving",
+      "terrain": [
+        "hills",
+        "plains",
+        "mountains"
+      ]
+    },
+    {
+      "text": "its fishing fleet",
+      "coastal": true
+    },
+    {
+      "text": "its mine, which is running dry",
+      "terrain": [
+        "hills",
+        "mountains",
+        "underground"
+      ]
+    },
+    {
+      "text": "an oasis and its date palms",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "fur trappers and their winter market",
+      "terrain": [
+        "forest",
+        "tundra",
+        "mountains"
+      ]
+    }
+  ],
+  "cityRulers": [
+    {
+      "text": "{title} {name}",
+      "titles": {
+        "male": "Count",
+        "female": "Countess"
+      },
+      "gov": [
+        "monarchy",
+        "nobles"
+      ],
+      "occupation": "Count",
+      "group": "Nobility",
+      "statBlock": "noble"
+    },
+    {
+      "text": "{title} {name} and the city council",
+      "occupation": "Lord mayor",
+      "group": "Nobility",
+      "statBlock": "noble",
+      "notGov": [
+        "tribal",
+        "magocracy"
+      ],
+      "titles": {
+        "male": "Lord Mayor",
+        "female": "Lady Mayor"
+      }
+    },
+    {
+      "text": "{title} {name} of the city's great temple",
+      "titles": {
+        "male": "High Priest",
+        "female": "High Priestess"
+      },
+      "prefer": [
+        "theocracy"
+      ],
+      "occupation": "High priest",
+      "group": "Faith",
+      "statBlock": "priest",
+      "notGov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "Governor {name}, a military appointee",
+      "prefer": [
+        "military",
+        "imperial"
+      ],
+      "occupation": "Governor",
+      "group": "Martial",
+      "statBlock": "knight",
+      "gov": [
+        "military",
+        "imperial",
+        "monarchy",
+        "puppet"
+      ]
+    },
+    {
+      "text": "{title} {name}",
+      "prefer": [
+        "trade"
+      ],
+      "notGov": [
+        "theocracy",
+        "tribal",
+        "magocracy",
+        "military"
+      ],
+      "occupation": {
+        "male": "Merchant prince",
+        "female": "Merchant princess"
+      },
+      "group": "Trade",
+      "statBlock": "noble",
+      "titles": {
+        "male": "Merchant Prince",
+        "female": "Merchant Princess"
+      }
+    },
+    {
+      "text": "An elected senate",
+      "gov": [
+        "republic",
+        "federation",
+        "council"
+      ]
+    },
+    {
+      "text": "Archmage {name}, from a tower above the city",
+      "gov": [
+        "magocracy"
+      ],
+      "occupation": "Archmage",
+      "group": "Arcane",
+      "statBlock": "archmage"
+    },
+    {
+      "text": "Chief {name} and the clan elders",
+      "gov": [
+        "tribal"
+      ],
+      "occupation": "Chief",
+      "group": "Martial",
+      "statBlock": "veteran"
+    }
+  ],
+  "townRulers": [
+    {
+      "text": "Reeve {name}, chosen by the townsfolk",
+      "occupation": "Reeve",
+      "group": "Labor",
+      "statBlock": "commoner",
+      "notGov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "{name}, the local lord's steward",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court"
+      ],
+      "occupation": "Steward",
+      "group": "Nobility",
+      "statBlock": "noble"
+    },
+    {
+      "text": "Mayor {name}, a retired soldier",
+      "occupation": "Mayor",
+      "group": "Martial",
+      "statBlock": "veteran",
+      "notGov": [
+        "tribal"
+      ]
+    },
+    {
+      "text": "{title} {name} of the town shrine",
+      "titles": {
+        "male": "Father",
+        "female": "Mother"
+      },
+      "prefer": [
+        "theocracy"
+      ],
+      "occupation": "Priest",
+      "group": "Faith",
+      "statBlock": "priest"
+    },
+    {
+      "text": "A council of farmers",
+      "notTerrain": [
+        "underground",
+        "desert",
+        "tundra"
+      ]
+    },
+    {
+      "text": "Old {name}, eldest of the founding families",
+      "occupation": "Town elder",
+      "group": "Labor",
+      "statBlock": "commoner"
+    },
+    {
+      "text": "{name}, who also keeps the inn",
+      "occupation": "Innkeeper",
+      "group": "Trade",
+      "statBlock": "commoner"
+    },
+    {
+      "text": "Matriarch {name} and her large family",
+      "female": true,
+      "race": "halfling",
+      "occupation": "Matriarch",
+      "group": "Labor",
+      "statBlock": "commoner"
+    },
+    {
+      "text": "Magister {name}, sent by the Circle",
+      "gov": [
+        "magocracy"
+      ],
+      "occupation": "Magister",
+      "group": "Arcane",
+      "statBlock": "mage"
+    },
+    {
+      "text": "{title} {name} and the clan elders",
+      "gov": [
+        "tribal"
+      ],
+      "occupation": "Headman",
+      "group": "Martial",
+      "statBlock": "veteran",
+      "titles": {
+        "male": "Headman",
+        "female": "Headwoman"
+      }
+    }
+  ],
+  "districts": [
+    "the Old Town, narrow and crooked",
+    {
+      "text": "the Docks, loud and smelly",
+      "coastal": true
+    },
+    {
+      "text": "the Temple Quarter",
+      "prefer": [
+        "theocracy"
+      ]
+    },
+    "the Market Ward",
+    {
+      "text": "the Noble Hill with its walled manors",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court"
+      ]
+    },
+    "the Tanneries, downwind of everything",
+    "the Foreign Quarter",
+    "the University District",
+    "the Slums outside the walls",
+    "the Smiths' Row",
+    "the Garrison and old keep",
+    {
+      "text": "the Gardens and parks",
+      "notTerrain": [
+        "underground",
+        "desert"
+      ]
+    },
+    {
+      "text": "the Tower Ward, where the wizards live",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "the Guild Ward",
+      "prefer": [
+        "trade"
+      ]
+    }
+  ],
+  "cityLandmarks": [
+    {
+      "text": "a grand temple",
+      "prefer": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "the ruler's palace",
+      "gov": [
+        "monarchy",
+        "court",
+        "imperial",
+        "regency"
+      ]
+    },
+    {
+      "text": "the council's great hall",
+      "gov": [
+        "council",
+        "republic",
+        "federation"
+      ]
+    },
+    {
+      "text": "a domed senate house with bronze doors",
+      "gov": [
+        "republic",
+        "federation",
+        "council"
+      ]
+    },
+    {
+      "text": "an imperial triumphal arch",
+      "gov": [
+        "imperial"
+      ]
+    },
+    {
+      "text": "a fortress-palace with a parade ground",
+      "gov": [
+        "military"
+      ]
+    },
+    {
+      "text": "the foreign governor's residence flying another nation's flag",
+      "gov": [
+        "puppet"
+      ]
+    },
+    {
+      "text": "a cathedral whose bishop's court sits in judgement",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "a crooked tower of floating stone where the mages meet",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "a towering wizard’s spire",
+      "prefer": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "the counting-house of the merchant princes",
+      "gov": [
+        "trade"
+      ]
+    },
+    {
+      "text": "a great longhouse where the clans gather",
+      "gov": [
+        "tribal"
+      ]
+    },
+    "the city gaol",
+    "a courthouse with a public gallery",
+    "a gibbet at the crossroads gate",
+    "the old citadel at the heart of the city",
+    "a mint that stamps the realm’s coins",
+    "the guildhall",
+    "a huge covered market",
+    "a spice market under striped awnings",
+    "the cloth hall and its great bell",
+    "a horse fair on the edge of town",
+    "a street of goldsmiths behind iron gates",
+    "a tannery district everyone smells before they see",
+    "a great granary built against famine",
+    "the moneylenders’ arcade",
+    "an old slave market turned into a monument",
+    "the brewers’ quarter and its copper vats",
+    "a dyers’ canal that runs a different colour each day",
+    {
+      "text": "a canal lined with tall merchant houses",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    "a bridge lined with shops",
+    "an inn so large it has its own streets",
+    "a glassworks whose furnaces never go out",
+    "a caravanserai for traders from far away",
+    "a great library with chained books",
+    "a university with a disputed charter",
+    {
+      "text": "an observatory on the highest roof",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    "a theatre famous for its riots",
+    "an opera house half-finished for twenty years",
+    "a museum of curiosities run by an eccentric collector",
+    "a hall of records no one is allowed to read",
+    "a bardic college with a famous echoing hall",
+    "an alchemists’ row with scorch marks on every door",
+    "the cartographers' guild and its great floor map",
+    "a cathedral with a famous rose window",
+    "a temple to a god few remember",
+    "a temple of many gods sharing one roof",
+    "catacombs beneath the old quarter",
+    "a necropolis outside the walls",
+    "a monastery whose monks keep a vow of silence",
+    "a shrine where the faithful leave coins in a fountain",
+    "a cemetery hill with crooked mausoleums",
+    "a pilgrims’ hostel by the city gate",
+    "an ancient arena",
+    "a statue of the city’s founder",
+    "a statue whose face was chiselled away",
+    {
+      "text": "a fountain fed by an old spring that never freezes",
+      "notTerrain": [
+        "desert"
+      ]
+    },
+    "a ruined tower nobody will pull down",
+    "the stump of a fallen colossus",
+    "an aqueduct from an older empire",
+    "a giant-built wall older than the city",
+    "a sealed gate no one has opened in living memory",
+    "a clock tower whose clock is always wrong",
+    "a bell tower with a cracked bell",
+    {
+      "text": "a sunken plaza that floods every spring",
+      "notTerrain": [
+        "desert",
+        "underground"
+      ]
+    },
+    "a hanging garden on the terraces",
+    {
+      "text": "a walled park with a famous old oak",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    "a menagerie of strange beasts",
+    "a dragon’s skull mounted over the gate",
+    "the fenced-off plague pits everyone avoids",
+    "a duelling ground behind the old chapel",
+    "a famous bathhouse",
+    "hot springs under a domed bathhouse",
+    "the great walls and their twelve gates",
+    "a lower city built into the walls",
+    {
+      "text": "a lighthouse on the harbour mole",
+      "coastal": true
+    },
+    {
+      "text": "a harbour crowded with foreign ships",
+      "coastal": true
+    },
+    {
+      "text": "a fish market that starts before dawn",
+      "coastal": true
+    },
+    {
+      "text": "the naval docks and their dry-dock",
+      "coastal": true
+    },
+    {
+      "text": "a sea wall carved with old storm marks",
+      "coastal": true
+    },
+    {
+      "text": "a sailors' chapel hung with model ships",
+      "coastal": true
+    },
+    {
+      "text": "a quay where the smugglers do their trading in plain sight",
+      "coastal": true
+    },
+    {
+      "text": "a river port with a great crane",
+      "notTerrain": [
+        "underground",
+        "desert"
+      ]
+    },
+    {
+      "text": "cliff-face houses linked by rope bridges",
+      "terrain": [
+        "mountains",
+        "hills"
+      ]
+    },
+    {
+      "text": "a fortress gatehouse guarding the pass",
+      "terrain": [
+        "mountains"
+      ]
+    },
+    {
+      "text": "mines that run right under the streets",
+      "terrain": [
+        "mountains",
+        "hills",
+        "underground"
+      ]
+    },
+    {
+      "text": "a great cavern roof lit by glowing fungus",
+      "terrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "a chasm bridged by a single stone span",
+      "terrain": [
+        "underground",
+        "mountains"
+      ]
+    },
+    {
+      "text": "a city built on stilts above the water",
+      "terrain": [
+        "swamp",
+        "coast"
+      ]
+    },
+    {
+      "text": "boardwalks over the bog with a market on rafts",
+      "terrain": [
+        "swamp"
+      ]
+    },
+    {
+      "text": "a great oasis with palms and a royal garden",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "wind towers that cool the houses",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "a sandstone necropolis with painted tombs",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "a temple-pyramid covered in vines",
+      "terrain": [
+        "jungle"
+      ]
+    },
+    {
+      "text": "a tree-city of platforms and ladders",
+      "terrain": [
+        "jungle",
+        "forest"
+      ]
+    },
+    {
+      "text": "a timber palisade around the old town",
+      "terrain": [
+        "forest",
+        "tundra"
+      ]
+    },
+    {
+      "text": "longhouses half-buried against the cold",
+      "terrain": [
+        "tundra"
+      ]
+    },
+    {
+      "text": "a great hall with a whale-bone arch",
+      "terrain": [
+        "tundra",
+        "coast"
+      ]
+    },
+    {
+      "text": "windmills along the ridge",
+      "terrain": [
+        "plains",
+        "hills"
+      ]
+    },
+    {
+      "text": "a vast grain exchange",
+      "terrain": [
+        "plains"
+      ]
+    }
+  ],
+  "townLandmarks": [
+    {
+      "text": "the old mill",
+      "notTerrain": [
+        "underground",
+        "desert"
+      ]
+    },
+    "a shrine at the crossroads",
+    "the village green and its well",
+    "a watchtower",
+    {
+      "text": "a stone bridge",
+      "notTerrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "the lord’s manor on the hill",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court",
+        "regency"
+      ]
+    },
+    "a market cross",
+    {
+      "text": "an ancient yew in the churchyard",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground",
+        "jungle"
+      ]
+    },
+    {
+      "text": "the harbour wall",
+      "coastal": true
+    },
+    "a standing stone in the middle of the square",
+    "a circle of old stones just outside town",
+    "a tithe barn bigger than the church",
+    "a coaching inn with a famous sign",
+    "the town stocks (still in use)",
+    {
+      "text": "a pond with a ducking stool",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    "a covered well with a wishing rhyme carved on it",
+    "a burned-out house no one will rebuild",
+    "a haunted chapel at the end of the lane",
+    "an old battlefield marked by a cairn",
+    "a gallows hill",
+    {
+      "text": "a hedge maze gone wild",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    "a smithy that never seems to close",
+    "a toll gate on the main road",
+    {
+      "text": "a ferry crossing with a cranky ferryman",
+      "notTerrain": [
+        "desert",
+        "underground"
+      ]
+    },
+    "a shrine to a local saint",
+    {
+      "text": "a dovecote shaped like a tower",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "a festival maypole that stays up all year",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    {
+      "text": "an apple orchard everyone shares",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    "a ruined keep that children dare each other to enter",
+    {
+      "text": "a memorial to a flood",
+      "notTerrain": [
+        "desert",
+        "underground"
+      ]
+    },
+    "a fenced-off sinkhole",
+    "a trading post at the edge of town",
+    "the town hall with a crooked clock",
+    "a bell tower used to warn of raiders",
+    "a barrow mound everyone walks around",
+    "a lone wizard’s cottage on the hill",
+    "a temple built from the stones of an older one",
+    {
+      "text": "an inn built around a tree",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    "a weekly market square",
+    "a hermit’s cave above the town",
+    "an abandoned signal beacon on the ridge",
+    {
+      "text": "a shrine full of offerings to a river spirit",
+      "notTerrain": [
+        "desert",
+        "underground"
+      ]
+    },
+    "the remains of an old wall",
+    "a bathhouse fed by a warm spring",
+    "a big stone trough where every traveller waters their horse",
+    "a fortified church with arrow slits",
+    {
+      "text": "a duck pond with a statue in the middle",
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    "a crumbling statue of a forgotten hero",
+    "a lych-gate with a skull carved over it",
+    "a tannery downwind of everything",
+    {
+      "text": "the reeve’s house with the only glass windows in town",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court",
+        "republic"
+      ]
+    },
+    {
+      "text": "a garrison fort full of bored soldiers",
+      "gov": [
+        "military",
+        "imperial",
+        "puppet"
+      ]
+    },
+    {
+      "text": "a temple-house where the priests hold court",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "a mage-tower outpost watching the town",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "a clan totem carved from a single trunk",
+      "gov": [
+        "tribal"
+      ],
+      "notTerrain": [
+        "desert",
+        "tundra",
+        "underground"
+      ]
+    },
+    {
+      "text": "a trading company’s warehouse",
+      "gov": [
+        "trade"
+      ]
+    },
+    {
+      "text": "a fish-drying yard on the shore",
+      "coastal": true
+    },
+    {
+      "text": "a lighthouse kept by a widow",
+      "coastal": true
+    },
+    {
+      "text": "a wreck on the beach picked half clean",
+      "coastal": true
+    },
+    {
+      "text": "boathouses along the shingle",
+      "coastal": true
+    },
+    {
+      "text": "a mine entrance above the rooftops",
+      "terrain": [
+        "mountains",
+        "hills"
+      ]
+    },
+    {
+      "text": "a switchback road up the cliff",
+      "terrain": [
+        "mountains"
+      ]
+    },
+    {
+      "text": "a shepherds’ hut on every hill",
+      "terrain": [
+        "hills"
+      ]
+    },
+    {
+      "text": "a druid grove at the edge of the woods",
+      "terrain": [
+        "forest"
+      ]
+    },
+    {
+      "text": "a woodcutters’ lodge with antlers over the door",
+      "terrain": [
+        "forest"
+      ]
+    },
+    {
+      "text": "a sawmill on the stream",
+      "terrain": [
+        "forest"
+      ]
+    },
+    {
+      "text": "houses on stilts above the marsh",
+      "terrain": [
+        "swamp"
+      ]
+    },
+    {
+      "text": "a causeway across the bog",
+      "terrain": [
+        "swamp"
+      ]
+    },
+    {
+      "text": "a well guarded day and night",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "a walled oasis garden",
+      "terrain": [
+        "desert"
+      ]
+    },
+    {
+      "text": "a salt flat that shines in the sun",
+      "terrain": [
+        "desert",
+        "plains"
+      ]
+    },
+    {
+      "text": "a carved stone face half-swallowed by roots",
+      "terrain": [
+        "jungle"
+      ]
+    },
+    {
+      "text": "a rope bridge over the gorge",
+      "terrain": [
+        "jungle",
+        "mountains"
+      ]
+    },
+    {
+      "text": "a longhouse with smoke-blackened rafters",
+      "terrain": [
+        "tundra"
+      ]
+    },
+    {
+      "text": "an ice-fishing camp on the lake",
+      "terrain": [
+        "tundra"
+      ]
+    },
+    {
+      "text": "a glowing mushroom garden",
+      "terrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "a deep shaft with a creaking lift",
+      "terrain": [
+        "underground"
+      ]
+    },
+    {
+      "text": "a great windmill",
+      "terrain": [
+        "plains"
+      ]
+    },
+    {
+      "text": "fields of standing stones in rows",
+      "terrain": [
+        "plains"
+      ]
+    }
+  ],
+  "defenses": [
+    "high stone walls and a strong garrison",
+    "an old wall in poor repair and a small city watch",
+    "a citadel on a hill, and little else",
+    {
+      "text": "harbour chains and towers",
+      "coastal": true
+    },
+    "a militia that drills every week",
+    {
+      "text": "no walls, but the archmages' wards",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "mercenary companies paid by the council",
+      "gov": [
+        "council",
+        "trade",
+        "republic",
+        "federation"
+      ]
+    },
+    {
+      "text": "the templars of the faith",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "a legion barracked inside the walls",
+      "gov": [
+        "military",
+        "imperial"
+      ]
+    }
+  ],
+  "tavernFirst": [
+    "Gilded",
+    "Prancing",
+    "Drunken",
+    "Laughing",
+    "Sleeping",
+    "Rusty",
+    "Silver",
+    "Wandering",
+    "Crooked",
+    "Golden",
+    "Jolly",
+    "Broken",
+    "Howling",
+    "Velvet",
+    "Lucky",
+    "Weary",
+    "Painted",
+    {
+      "text": "Salty",
+      "coastal": true
+    }
+  ],
+  "tavernSecond": [
+    "Griffon",
+    "Pony",
+    "Dragon",
+    "Goose",
+    "Lantern",
+    "Stag",
+    "Barrel",
+    "Tankard",
+    "Boar",
+    "Sword",
+    "Owl",
+    "Wyvern",
+    "Kettle",
+    "Hound",
+    "Crown",
+    "Fiddler",
+    {
+      "text": "Anchor",
+      "coastal": true
+    },
+    {
+      "text": "Mermaid",
+      "coastal": true
+    },
+    {
+      "text": "Camel",
+      "terrain": [
+        "desert"
+      ]
+    }
+  ],
+  "settlementTensions": [
+    "Someone is poisoning the wells, a little at a time.",
+    "Workers are on strike and the guild has hired thugs.",
+    "A string of disappearances among the poor goes uninvestigated.",
+    {
+      "text": "Two gangs are fighting over the docks.",
+      "coastal": true
+    },
+    "A charismatic preacher is stirring up a mob against outsiders.",
+    "The ruler is raising taxes to pay for a mysterious construction.",
+    "A beast stalks the outskirts at night.",
+    {
+      "text": "The harvest failed and food prices are climbing.",
+      "notTerrain": [
+        "underground"
+      ]
+    },
+    "Refugees from a nearby war fill the streets.",
+    "A noble's son was murdered and the wrong person is about to hang.",
+    "A serial killer stalks the streets at night.",
+    "A fire destroyed a whole district, and arson is suspected.",
+    "A new tax on beer has sparked riots.",
+    "The town’s only healer has gone missing.",
+    "A rich newcomer is buying up every building on the main street.",
+    "The watch captain is taking bribes from a crime boss.",
+    "A wedding between two rival families has gone badly wrong.",
+    "Children are being lured away by a mysterious piper.",
+    "The temple’s holy relic has been stolen.",
+    "A plague of rats is spreading disease.",
+    "A cult is recruiting among the desperate.",
+    "Someone is murdering members of the town council one by one.",
+    "Food prices are soaring, and the granaries are mysteriously empty.",
+    "An escaped prisoner is hiding somewhere in the town.",
+    "The graveyard has been robbed, and bodies are missing.",
+    "A rival town is sabotaging the market.",
+    "Strangers in grey robes are watching certain houses.",
+    "A noble’s spoiled heir is terrorising the townsfolk.",
+    "The guilds are fighting over a lucrative new contract.",
+    "Counterfeit coins are flooding the market.",
+    "A fortune teller’s predictions keep coming true, and people are frightened.",
+    "A wizard’s tower nearby has started making strange noises.",
+    "The bridge into town has collapsed, cutting off trade.",
+    "A recruiter for a dubious adventuring company is signing up the young.",
+    "People are falling into a sleep they cannot wake from.",
+    "The water has started tasting of iron.",
+    "An old feud between two families has turned deadly.",
+    "A bard’s satirical song has made the leader a laughing stock, and the bard is in hiding.",
+    "Dead animals are turning up arranged in strange patterns.",
+    "A gambling den has the whole town in debt.",
+    "Refugees are camped outside the gates.",
+    "A doppelganger is suspected, and neighbours are turning on each other.",
+    "The local lord’s tax collectors have vanished with the year’s taxes.",
+    "Fights between soldiers and townsfolk are getting worse.",
+    "A preacher claims the end of the world is coming next month.",
+    "An inheritance dispute is tearing apart the richest family in town.",
+    "Graffiti in an unknown script appears on walls each morning.",
+    "Mysterious fires start in the same street every week.",
+    {
+      "text": "A ship arrived with plague aboard and was allowed to dock.",
+      "coastal": true
+    },
+    {
+      "text": "Smugglers and customs officers are in open warfare on the docks.",
+      "coastal": true
+    },
+    {
+      "text": "Fishermen are pulling up strange idols in their nets.",
+      "coastal": true
+    },
+    {
+      "text": "The temple has declared a local family heretics.",
+      "gov": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "The mages are conscripting anyone with a spark of talent.",
+      "gov": [
+        "magocracy"
+      ]
+    },
+    {
+      "text": "A merchant house has bought the watch outright.",
+      "gov": [
+        "trade"
+      ]
+    },
+    {
+      "text": "Soldiers are quartered in people’s homes.",
+      "gov": [
+        "military",
+        "imperial",
+        "puppet"
+      ]
+    },
+    {
+      "text": "An election for mayor has turned violent.",
+      "gov": [
+        "republic",
+        "council",
+        "federation"
+      ]
+    },
+    {
+      "text": "The lord’s steward is ruling cruelly in the lord’s absence.",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court",
+        "regency"
+      ]
+    },
+    {
+      "text": "Clan elders are divided over taking in outsiders.",
+      "gov": [
+        "tribal"
+      ]
+    }
+  ],
+  "settlementSecrets": [
+    "The founder's tomb holds a powerful magic item.",
+    "The leader is being blackmailed.",
+    "Tunnels under the streets connect to something far older.",
+    "A vampire has quietly ruled from the shadows for decades.",
+    "The temple's relic is a fake; the real one was sold.",
+    "The respected healer is a hag in disguise.",
+    "Smugglers use the place as a waystation, with the watch's blessing.",
+    "Everyone knows what happened twenty years ago, and nobody will say."
+  ],
+  "suburbPopulation": [
+    400,
+    4000
+  ],
+  "suburbKnownFor": [
+    "its night market",
+    "the tanneries, which everyone can smell",
+    "cheap lodgings for travellers",
+    "a famous bakery",
+    "its gardens and orchards",
+    "the city's best fighting pit",
+    "craftsmen who can't afford rents inside the walls",
+    "its rowdy taverns",
+    "refugees and newcomers from far away",
+    "the old city cemetery",
+    "brickworks and kilns",
+    {
+      "text": "its fish market",
+      "coastal": true
+    },
+    {
+      "text": "shipwrights' yards",
+      "coastal": true
+    },
+    {
+      "text": "the caravanserai where traders rest their camels",
+      "terrain": [
+        "desert",
+        "plains"
+      ]
+    },
+    {
+      "text": "a temple of a minor god",
+      "prefer": [
+        "theocracy"
+      ]
+    },
+    {
+      "text": "apprentice wizards' lodgings",
+      "gov": [
+        "magocracy"
+      ]
+    }
+  ],
+  "suburbRulers": [
+    {
+      "text": "{title} {name}",
+      "titles": {
+        "male": "Alderman",
+        "female": "Alderwoman"
+      },
+      "occupation": "Alderman",
+      "group": "Trade",
+      "statBlock": "commoner"
+    },
+    {
+      "text": "A ward council of householders"
+    },
+    {
+      "text": "{name}, the ward's guild boss",
+      "notGov": [
+        "tribal"
+      ],
+      "occupation": "Guild boss",
+      "group": "Trade",
+      "statBlock": "noble"
+    },
+    {
+      "text": "Watch Captain {name}, who keeps order here",
+      "notGov": [
+        "tribal"
+      ],
+      "occupation": "Watch captain",
+      "group": "Martial",
+      "statBlock": "veteran"
+    },
+    {
+      "text": "Nobody official: {name}'s gang runs things",
+      "occupation": "Gang boss",
+      "group": "Underworld",
+      "statBlock": "bandit-captain"
+    },
+    {
+      "text": "{title} {name} of the ward temple",
+      "titles": {
+        "male": "Father",
+        "female": "Mother"
+      },
+      "prefer": [
+        "theocracy"
+      ],
+      "occupation": "Priest",
+      "group": "Faith",
+      "statBlock": "priest"
+    }
+  ],
+  "suburbLandmarks": [
+    "a ward shrine everyone keeps clean",
+    "a crowded tenement that leans over the street",
+    "a little square with a fountain",
+    "the local tavern that is the real heart of the ward",
+    "a bathhouse that is also a gambling den",
+    "a market street that shuts at dusk",
+    "the watch house",
+    "a church built into the old city wall",
+    "a bridge with houses on it",
+    "a ruined mansion of a fallen family",
+    "a public well with a long queue every morning",
+    "a laundry yard strung with lines of washing",
+    "a cobbler’s row",
+    "an alley of fortune tellers",
+    "a fighting pit behind a butcher’s shop",
+    "a famous bakery with a queue round the corner",
+    "a walled garden owned by a rich recluse",
+    "a theatre in a converted warehouse",
+    "the old city gate stranded in the middle of the streets",
+    "a guild school for apprentices",
+    "a small temple squeezed between two houses",
+    "a dead-end street everyone avoids at night",
+    "a statue the locals dress up for festivals",
+    "a stable yard for the coaches",
+    "a soup kitchen run by a religious order",
+    "a pawnbroker who knows everyone’s secrets",
+    "a foreigners’ quarter with its own temple",
+    "a printing shop that turns out pamphlets",
+    "a burnt-out street from last year’s fire",
+    "a crumbling bell tower used by the local gang",
+    {
+      "text": "the fish docks",
+      "coastal": true
+    },
+    {
+      "text": "a rope walk along the waterfront",
+      "coastal": true
+    },
+    {
+      "text": "a canal with a little humpback bridge",
+      "notTerrain": [
+        "desert",
+        "underground"
+      ]
+    },
+    {
+      "text": "a noble’s townhouse with guards at the door",
+      "gov": [
+        "monarchy",
+        "nobles",
+        "court",
+        "regency",
+        "imperial"
+      ]
+    },
+    {
+      "text": "a trading house with its own private guards",
+      "gov": [
+        "trade"
+      ]
+    },
+    {
+      "text": "a barracks for the city garrison",
+      "gov": [
+        "military",
+        "imperial",
+        "puppet"
+      ]
+    }
+  ]
+}

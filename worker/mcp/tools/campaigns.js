@@ -12,6 +12,7 @@ const settingsView = (c) => ({
   advanceClockAfterCombat: c.settings.advanceClockAfterCombat,
   useXp: c.settings.useXp !== false,
   coins: c.settings.coins,
+  temperatureUnit: c.settings.temperatureUnit || 'F',
 })
 
 const calendarView = (c) => ({
@@ -105,6 +106,7 @@ export default function register({ tool, read, change, db, userId }) {
         advanceClockAfterCombat: z.boolean().optional().describe('Ending combat moves the in-game clock by default'),
         useXp: z.boolean().optional().describe('Off for milestone levelling: hides XP totals and awards'),
         coins: z.array(z.enum(COINS)).min(1).optional().describe('Coin types this campaign uses; loot converts others into these'),
+        temperatureUnit: z.enum(['F', 'C']).optional().describe('Weather temperatures in °F or °C'),
       }),
     },
     async ({ campaignId: id, name, creatureHp, ...patch }) => {

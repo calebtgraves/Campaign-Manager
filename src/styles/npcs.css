@@ -289,7 +289,7 @@
 }
 
 .npc-card__notes {
-  padding: 0 1.25rem 1rem;
+  padding: 1rem 1.25rem 1rem;
 }
 
 .npc-card__footer {
@@ -540,4 +540,9 @@
 .npc-roster__item.is-dead .npc-roster__meta,
 .npc-roster__item.is-dead .npc-roster__time {
   opacity: 0.7;
+}
+
+/* The page header sits in the main column, so the roster (or atlas) runs from the top. */
+.npc-generator > .page-header {
+  margin-bottom: 0.6rem;
 }

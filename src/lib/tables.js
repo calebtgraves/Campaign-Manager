@@ -22,3 +22,4 @@ function loadJson(file) {
 
 export const getNpcTables = () => loadJson('npc-tables.json')
 export const getTreasureTables = () => loadJson('treasure-tables.json')
+export const getLocationTables = () => loadJson('location-tables.json')

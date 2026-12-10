@@ -990,6 +990,291 @@
       "name": "Information broker",
       "statBlock": "spy",
       "group": "Underworld"
+    },
+    {
+      "name": "Carpenter",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Tailor",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Cobbler",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Potter",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Brewer",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Tanner",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Mason",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Shipwright",
+      "statBlock": "commoner",
+      "group": "Craft"
+    },
+    {
+      "name": "Butcher",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Spice trader",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Pawnbroker",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Moneylender",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Peddler",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Shipping agent",
+      "statBlock": "commoner",
+      "group": "Trade"
+    },
+    {
+      "name": "Shepherd",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Dockworker",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Gravedigger",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Woodcutter",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Servant",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Rat catcher",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Sailor",
+      "statBlock": "commoner",
+      "group": "Labor"
+    },
+    {
+      "name": "Librarian",
+      "statBlock": "commoner",
+      "group": "Scholar"
+    },
+    {
+      "name": "Physician",
+      "statBlock": "commoner",
+      "group": "Scholar"
+    },
+    {
+      "name": "Astronomer",
+      "statBlock": "commoner",
+      "group": "Scholar"
+    },
+    {
+      "name": "Tutor",
+      "statBlock": "commoner",
+      "group": "Scholar"
+    },
+    {
+      "name": "Lawyer",
+      "statBlock": "noble",
+      "group": "Scholar"
+    },
+    {
+      "name": "Actor",
+      "statBlock": "commoner",
+      "group": "Entertainer"
+    },
+    {
+      "name": "Juggler",
+      "statBlock": "commoner",
+      "group": "Entertainer"
+    },
+    {
+      "name": "Fortune teller",
+      "statBlock": "commoner",
+      "group": "Entertainer"
+    },
+    {
+      "name": "Storyteller",
+      "statBlock": "commoner",
+      "group": "Entertainer"
+    },
+    {
+      "name": "Courtesan",
+      "statBlock": "spy",
+      "group": "Entertainer"
+    },
+    {
+      "name": "Bounty hunter",
+      "statBlock": "veteran",
+      "group": "Martial"
+    },
+    {
+      "name": "Sergeant at arms",
+      "statBlock": "veteran",
+      "group": "Martial"
+    },
+    {
+      "name": "Bodyguard",
+      "statBlock": "thug",
+      "group": "Martial"
+    },
+    {
+      "name": "Arena champion",
+      "statBlock": "gladiator",
+      "group": "Martial"
+    },
+    {
+      "name": "Tribal warrior",
+      "statBlock": "tribal-warrior",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Trapper",
+      "statBlock": "scout",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Beast tamer",
+      "statBlock": "scout",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Ranger of the border",
+      "statBlock": "scout",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Berserker exile",
+      "statBlock": "berserker",
+      "group": "Wilderness"
+    },
+    {
+      "name": "Monk",
+      "statBlock": "acolyte",
+      "group": "Faith"
+    },
+    {
+      "name": "Temple guardian",
+      "statBlock": "priest",
+      "group": "Faith"
+    },
+    {
+      "name": "Gravekeeper priest",
+      "statBlock": "acolyte",
+      "group": "Faith"
+    },
+    {
+      "name": "Cult leader",
+      "statBlock": "cult-fanatic",
+      "group": "Faith"
+    },
+    {
+      "name": "Arcane scholar",
+      "statBlock": "mage",
+      "group": "Arcane"
+    },
+    {
+      "name": "Enchanter for hire",
+      "statBlock": "mage",
+      "group": "Arcane"
+    },
+    {
+      "name": "Archmage",
+      "statBlock": "archmage",
+      "group": "Arcane"
+    },
+    {
+      "name": "Minor lord",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Lady-in-waiting",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Courtier",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Disgraced noble",
+      "statBlock": "noble",
+      "group": "Nobility"
+    },
+    {
+      "name": "Assassin",
+      "statBlock": "assassin",
+      "group": "Underworld"
+    },
+    {
+      "name": "Bandit leader",
+      "statBlock": "bandit-captain",
+      "group": "Underworld"
+    },
+    {
+      "name": "Forger",
+      "statBlock": "spy",
+      "group": "Underworld"
+    },
+    {
+      "name": "Burglar",
+      "statBlock": "spy",
+      "group": "Underworld"
+    },
+    {
+      "name": "Con artist",
+      "statBlock": "spy",
+      "group": "Underworld"
+    },
+    {
+      "name": "Loan shark",
+      "statBlock": "thug",
+      "group": "Underworld"
     }
   ],
   "ageCategories": [
@@ -1023,7 +1308,63 @@
     "a ragged eyepatch embroidered with a rose",
     "hair dyed an improbable shade of blue",
     "a ceremonial dagger worn openly at the hip",
-    "a laugh that fills the whole room"
+    "a laugh that fills the whole room",
+    "a burn scar across one cheek",
+    "hair braided with tiny bells",
+    "a missing front tooth",
+    "a gold tooth that flashes when they smile",
+    "an eyepatch they swap between eyes",
+    "weathered hands covered in calluses",
+    "an elegant cane they don’t seem to need",
+    "a shaved head with a painted symbol on it",
+    "freckles from head to toe",
+    "a nose that has clearly been broken more than once",
+    "clothes far too fine for their job",
+    "patched and mended clothes kept spotlessly clean",
+    "a long scar running through one eyebrow",
+    "eyes so pale they look almost white",
+    "a heavy limp from an old wound",
+    "a missing finger on one hand",
+    "very long fingernails painted black",
+    "an enormous bushy beard or bushy eyebrows",
+    "tattoos of birds running up both arms",
+    "a hood they never lower",
+    "a perfumed scent you notice from across the room",
+    "a smell of woodsmoke that clings to them",
+    "unusually tall and stooped",
+    "short and broad as a barrel",
+    "wiry and restless",
+    "a round friendly face and rosy cheeks",
+    "grey streaks in their hair well before their time",
+    "hair dyed a startling colour",
+    "a necklace of animal teeth",
+    "rings on every finger",
+    "a jagged birthmark on the neck",
+    "hands that shake slightly",
+    "a pipe always clenched in their teeth",
+    "spectacles perched on the end of the nose",
+    "a deep tan and sun-bleached hair",
+    "pale skin that never seems to see the sun",
+    "ears pierced many times over",
+    "a military bearing and boots polished to a shine",
+    "a fresh black eye",
+    "a ragged cloak covered in road dust",
+    "a wide-brimmed hat with a long feather",
+    "a holy symbol worn smooth from handling",
+    "a tooth necklace from some great beast",
+    "a burned hand kept in a glove",
+    "a lazy eye that wanders while they talk",
+    "very white and very even teeth",
+    "a crooked smile that never reaches the eyes",
+    "one ear notched like a tomcat",
+    "knuckles scarred from fighting",
+    "a dusting of flour on everything they wear",
+    "paint stains on their sleeves",
+    "a mud-spattered hem",
+    "a ring of keys on the belt",
+    "a bandaged arm they won’t explain",
+    "a strikingly beautiful face",
+    "a face nobody remembers five minutes later"
   ],
   "voices": [
     "speaks in a slow, gravelly drawl",
@@ -1037,7 +1378,35 @@
     "clipped and military — never wastes a word",
     "warm and grandmotherly, calls everyone 'dear'",
     "nasal, with a habit of sniffing between thoughts",
-    "dry and sarcastic, never quite smiling"
+    "dry and sarcastic, never quite smiling",
+    "booms so loud the room goes quiet",
+    "speaks barely above a mumble",
+    "has a thick foreign accent",
+    "clears their throat before every sentence",
+    "stammers when nervous",
+    "speaks in short clipped sentences",
+    "uses long words and gets half of them wrong",
+    "laughs at the end of everything they say",
+    "has a hoarse smoker’s rasp",
+    "drawls every word as if bored",
+    "speaks with exaggerated politeness",
+    "swears creatively and constantly",
+    "has a high reedy voice",
+    "sounds like they are always about to cry",
+    "speaks in a flat monotone",
+    "sings half their words",
+    "talks to everyone like a small child",
+    "talks in questions",
+    "repeats the last word other people say",
+    "lisps slightly",
+    "speaks like a herald making an announcement",
+    "drops into a whisper for anything important",
+    "has a warm and soothing voice",
+    "speaks with a nasal twang",
+    "uses old-fashioned words nobody uses any more",
+    "has a sharp bark like a drill sergeant",
+    "never raises their voice no matter what",
+    "pauses for a long time before answering"
   ],
   "mannerisms": [
     "taps their fingers in a steady rhythm",
@@ -1054,7 +1423,41 @@
     "cracks their knuckles before answering anything",
     "doodles on whatever surface is nearby",
     "insists on shaking everyone's hand",
-    "pockets small objects absent-mindedly"
+    "pockets small objects absent-mindedly",
+    "cracks their knuckles before speaking",
+    "stares without blinking",
+    "chews on a stalk of straw",
+    "hums tunelessly",
+    "keeps glancing over their shoulder",
+    "paces while talking",
+    "sniffs every drink before tasting it",
+    "whittles constantly",
+    "counts things under their breath",
+    "pats their pockets as if missing something",
+    "twirls a dagger idly",
+    "laughs at their own jokes",
+    "spits before closing a deal",
+    "touches a holy symbol whenever danger is mentioned",
+    "insists on shaking everyone’s hand",
+    "stands far too close",
+    "keeps their back to the wall",
+    "fiddles with a ring",
+    "scribbles notes during every conversation",
+    "eats noisily through every conversation",
+    "never sits down",
+    "speaks to animals as if they were people",
+    "adjusts their hat constantly",
+    "winks far too often",
+    "sighs dramatically",
+    "gestures wildly when excited",
+    "bites their nails",
+    "apologises for everything",
+    "calls everyone friend",
+    "gives everyone a nickname",
+    "answers questions with stories",
+    "tells everyone their age whether they ask or not",
+    "looks for exits in every room",
+    "shuffles a deck of cards"
   ],
   "interactionTraits": [
     "argumentative",
@@ -1072,7 +1475,27 @@
     "cheerful",
     "flirtatious",
     "nervous",
-    "generous"
+    "generous",
+    "charming",
+    "cold",
+    "distracted",
+    "eager",
+    "gruff",
+    "haughty",
+    "helpful",
+    "jovial",
+    "melancholy",
+    "nosy",
+    "obsequious",
+    "paranoid",
+    "patient",
+    "pompous",
+    "reserved",
+    "sarcastic",
+    "shy",
+    "sly",
+    "stoic",
+    "warm"
   ],
   "talents": [
     "plays a fiddle beautifully",
@@ -1088,7 +1511,42 @@
     "never forgets a face",
     "a gifted storyteller who draws a crowd",
     "can pick most locks with a hairpin",
-    "an accomplished rider and animal handler"
+    "an accomplished rider and animal handler",
+    "can drink anyone under the table",
+    "juggles anything to hand",
+    "is a superb cook",
+    "paints portraits with uncanny likeness",
+    "speaks five languages",
+    "can pick any common lock",
+    "tracks animals by smell alone",
+    "is a deadly shot with a sling",
+    "carves beautiful wooden figures",
+    "can forge handwriting perfectly",
+    "knows the medicinal use of every local plant",
+    "remembers every word ever said to them",
+    "can calm any horse",
+    "sings so well that taverns fall silent",
+    "is unbeatable at dice",
+    "can tell where someone is from by their accent",
+    "is an excellent swimmer",
+    "climbs walls like a cat",
+    "can do sums in their head faster than an abacus",
+    "is an accomplished dancer",
+    "reads the weather better than any almanac",
+    "tells stories that hold a crowd for hours",
+    "can sleep anywhere at any time",
+    "knows every rumour before it reaches the tavern",
+    "is a gifted mimic",
+    "brews a famous ale",
+    "can bargain anyone down to half price",
+    "mends anything with a bit of wire",
+    "reads lips",
+    "is a skilled sailor",
+    "knows the old roads that are on no map",
+    "plays chess like a grandmaster",
+    "heals faster than most people",
+    "can hold their breath for minutes",
+    "trains dogs to do anything"
   ],
   "ideals": [
     "Community — we survive only if we look out for one another.",
@@ -1102,7 +1560,25 @@
     "Redemption — everyone deserves a second chance, especially me.",
     "Family — blood (or chosen kin) comes before everything.",
     "Beauty — the world needs more art and less war.",
-    "Independence — I answer to no one."
+    "Independence — I answer to no one.",
+    "Beauty — what is beautiful points us toward what is true.",
+    "Charity — always help those in need, whatever the cost.",
+    "Faith — the gods have a plan, and I trust it.",
+    "Family — blood is everything.",
+    "Independence — I make my own way and answer to no one.",
+    "Knowledge — the path to power and self-improvement is through learning.",
+    "Might — the strong rule, and that is how it should be.",
+    "Change — the old ways must give way to the new.",
+    "Tradition — the old ways must be preserved and upheld.",
+    "Fairness — no one should get special treatment before the law.",
+    "Glory — I will be remembered when the rest are forgotten.",
+    "Aspiration — I will rise above where I was born.",
+    "Respect — people deserve to be treated with dignity.",
+    "Redemption — there is a spark of good in everyone.",
+    "Responsibility — I do what I must and obey just authority.",
+    "Self-preservation — I look out for myself first.",
+    "Nature — the wild must be protected from those who would ruin it.",
+    "Mercy — punishment helps no one; second chances do."
   ],
   "bonds": [
     "owes a life debt to a stranger they're still searching for",
@@ -1114,7 +1590,37 @@
     "keeps a promise to an old adventuring companion",
     "feels responsible for a fire that destroyed a neighborhood",
     "is sworn to a noble house that no longer exists",
-    "carries a letter they've never had the courage to deliver"
+    "carries a letter they've never had the courage to deliver",
+    "would do anything for an older sibling who raised them",
+    "carries the ashes of a parent they mean to bury at home",
+    "is in love with someone far above their station",
+    "owes a dangerous person a great deal of money",
+    "swore an oath to a dying friend",
+    "keeps a promise to a god they no longer believe in",
+    "protects the reputation of their guild at all costs",
+    "is loyal to an employer who doesn’t deserve it",
+    "treasures a letter from someone they never met",
+    "is searching for a sibling sold into service",
+    "looks after the orphans of a dead comrade",
+    "has a pet they would die for",
+    "still serves the memory of a fallen lord",
+    "cares for an ailing parent",
+    "is bound to the town by a wizard’s geas",
+    "will never betray the crew they grew up with",
+    "means to return a stolen relic to its temple",
+    "wants to make an estranged child proud",
+    "keeps a dead mentor’s shop running",
+    "guards the grave of someone they failed",
+    "feels responsible for a fire that killed their neighbours",
+    "swore to protect a stranger who once saved them",
+    "is betrothed to someone they barely know",
+    "keeps a lock of hair from a lost love",
+    "serves a temple that once took them in",
+    "promised to finish a map their father started",
+    "is the only one who remembers the real story of a local hero",
+    "carries a sword that belonged to a legendary ancestor",
+    "is fiercely loyal to their hometown",
+    "has a rival they secretly admire"
   ],
   "flaws": [
     "can't resist a wager, no matter the odds",
@@ -1128,7 +1634,40 @@
     "secretly envies everyone who seems happy",
     "will abandon anyone to save their own skin",
     "is convinced they are destined for greatness",
-    "spends money the moment they have it"
+    "spends money the moment they have it",
+    "is a coward when it really matters",
+    "trusts no one",
+    "can’t keep a secret",
+    "drinks too much",
+    "is vain about their looks",
+    "is greedy",
+    "is quick to anger",
+    "never admits being wrong",
+    "is jealous of anyone more successful",
+    "judges people by their clothes",
+    "is easily flattered",
+    "steals small things without thinking",
+    "boasts about deeds they never did",
+    "is too proud to ask for help",
+    "is ruthless with anyone in their way",
+    "can’t say no to a pretty face",
+    "is obsessed with an old rival",
+    "spends money as fast as it arrives",
+    "is superstitious to the point of paralysis",
+    "will betray anyone for the right price",
+    "lies to avoid any conflict",
+    "falls in love far too easily",
+    "is lazy",
+    "is a snob",
+    "is prejudiced against elves or dwarves or anyone different",
+    "gossips cruelly",
+    "cannot resist a dare",
+    "is reckless with other people’s lives",
+    "wallows in self-pity",
+    "needs to be the centre of attention",
+    "secretly enjoys other people’s misfortune",
+    "is addicted to a strange drug",
+    "is terrified of magic"
   ],
   "secrets": [
     "is an informant for the thieves' guild",
@@ -1142,7 +1681,45 @@
     "buried a chest of stolen gold outside of town",
     "has a twin nobody in town knows about",
     "made a bargain with a fey lord and the bill is coming due",
-    "has no secrets — and finds that people never believe it"
+    "has no secrets — and finds that people never believe it",
+    "is secretly a skilled spellcaster",
+    "murdered someone and buried the body nearby",
+    "is not who they claim to be",
+    "is a spy for a rival kingdom",
+    "stole the savings of everyone in their village",
+    "is a lycanthrope who chains themselves up each full moon",
+    "worships a forbidden god",
+    "is having an affair with someone powerful",
+    "knows where a dragon’s hoard is hidden",
+    "faked their own death once already",
+    "is deeply in debt to a devil",
+    "is the true heir of the local lord",
+    "poisoned their old master",
+    "can see ghosts",
+    "deserted from an army",
+    "sold out their friends to the authorities",
+    "was once a famous adventurer",
+    "has a twin nobody knows about",
+    "is secretly illiterate",
+    "is planning to flee town tomorrow",
+    "buried a chest of stolen gold in the churchyard",
+    "is under a curse that ages them a year each night",
+    "is a member of a secret cult",
+    "is the masked vigilante everyone talks about",
+    "started the fire that burned the old temple",
+    "is in contact with the bandits on the road",
+    "smuggles refugees across the border",
+    "has a hidden child in another town",
+    "was once a pirate",
+    "is slowly being replaced by a doppelganger",
+    "stole their name from a dead traveller",
+    "is in love with their sworn enemy",
+    "carries a sentient magic item that talks to them",
+    "knows the way into the town’s sealed vault",
+    "is the only witness to a crime the town hushed up",
+    "is a lich’s unwitting servant",
+    "took a bribe that let a killer go free",
+    "owns a deed to land the local lord claims"
   ],
   "motivations": [
     "wants to leave this town and see the world",
@@ -1154,7 +1731,37 @@
     "hopes to be accepted into a wizard's academy",
     "wants to quietly retire without trouble",
     "is building a collection of rare monster trophies",
-    "wants to expose corruption in the city watch"
+    "wants to expose corruption in the city watch",
+    "wants to be accepted into a prestigious guild",
+    "hopes to find their missing brother",
+    "wants to get rich quickly",
+    "wants to win the heart of a local noble",
+    "wants to prove their family is innocent",
+    "needs to pay off a debt before the end of the month",
+    "wants to be famous",
+    "seeks a cure for a curse",
+    "wants to protect the town from a threat only they believe in",
+    "is trying to retire somewhere quiet",
+    "wants to see a corrupt official brought down",
+    "seeks a lost family heirloom",
+    "is looking for an apprentice worthy of their secrets",
+    "wants to find out who their real parents are",
+    "is gathering evidence of a conspiracy",
+    "wants to start a new life under a new name",
+    "is hunting the beast that killed their family",
+    "needs a rare ingredient for a masterwork",
+    "wants to start a business of their own",
+    "longs to become an adventurer",
+    "wants revenge on a former friend",
+    "is trying to atone for a past crime",
+    "wants their town to win a rivalry with the next one over",
+    "wants to convert people to their faith",
+    "seeks forbidden knowledge",
+    "wants to marry for money",
+    "is building a fortune to buy their freedom",
+    "wants to break an old family curse",
+    "wants to see the sea before they die",
+    "is protecting a fugitive"
   ],
   "hooks": [
     "A merchant caravan arrived a day early — with no drivers aboard.",
@@ -1171,7 +1778,42 @@
     "A dragon's shadow passed over the town at noon — but no one saw the dragon.",
     "A beloved priest has gone missing, and the temple bells keep ringing on their own.",
     "Two rival guilds have hired the party for the same job without realizing it.",
-    "A stranger arrives in town claiming to be the party's long-lost relative."
+    "A stranger arrives in town claiming to be the party's long-lost relative.",
+    "A traveller arrived with a map tattooed on their back and no memory.",
+    "The local temple’s statue has begun to bleed from its eyes.",
+    "Someone has been leaving fresh flowers on a grave that has no name.",
+    "A noble’s prize hound came home carrying a human hand.",
+    "The miller swears the river ran backwards for an hour.",
+    "Three children went into the woods and came back speaking an unknown language.",
+    "A sealed letter addressed to the party arrived a hundred years late.",
+    "Every mirror in the inn cracked on the same night.",
+    "Coins minted next year have started turning up in the market.",
+    "A ship sailed into harbour crewed only by skeletons who wish to trade.",
+    "The town bell rang thirteen times at midnight.",
+    "A stranger is paying good silver for old teeth.",
+    "The new priest doesn’t cast a shadow.",
+    "Wolves have been seen walking on their hind legs at the edge of town.",
+    "A farmer dug up a stone door in the middle of a field.",
+    "The local lord has not been seen for a month and the steward is nervous.",
+    "A merchant is selling maps to a city no one has heard of.",
+    "Bards are being found unconscious with their tongues painted blue.",
+    "The crops in one field grew overnight and are rotting already.",
+    "A fortune teller predicted the death of someone in the party.",
+    "A wedding was interrupted when the bride turned to stone.",
+    "Rats have abandoned the town in a single night.",
+    "Someone is stealing the town’s bells one by one.",
+    "A clockwork bird keeps landing on the same windowsill with a message.",
+    "Snow fell in high summer only on one house.",
+    "The town drunk woke up speaking perfect Draconic.",
+    "Travellers on the north road keep arriving a day younger.",
+    "A guard was found asleep at his post with his armour on backwards and no memory of the night.",
+    "Graves in the old cemetery have been dug up and filled in again.",
+    "A carnival arrived that no one remembers inviting.",
+    "An old woman offers to buy anyone’s worst memory.",
+    "The well has started returning things people lost years ago.",
+    "A dragon’s shadow passed over town but no one saw a dragon.",
+    "A painting in the inn shows a scene from tomorrow.",
+    "The blacksmith is forging a sword in the night for a customer who never comes."
   ],
   "alignments": [
     "lawful good",
@@ -1396,6 +2038,105 @@
         3,
         2,
         3,
+        1
+      ],
+      "Cult leader": [
+        0,
+        0,
+        0,
+        0.5,
+        0.5,
+        1,
+        4,
+        4,
+        4
+      ],
+      "Assassin": [
+        0,
+        0,
+        0,
+        0.5,
+        1.5,
+        1,
+        3,
+        4,
+        2
+      ],
+      "Bandit leader": [
+        0,
+        0,
+        1,
+        0.5,
+        1,
+        4,
+        2,
+        3,
+        3
+      ],
+      "Loan shark": [
+        0,
+        0,
+        0,
+        1,
+        2,
+        1,
+        4,
+        3,
+        1
+      ],
+      "Con artist": [
+        0,
+        0.5,
+        1.5,
+        0,
+        2,
+        4,
+        0.5,
+        2,
+        2
+      ],
+      "Bounty hunter": [
+        0.5,
+        0.5,
+        1,
+        3,
+        4,
+        2,
+        2,
+        2,
+        0.5
+      ],
+      "Berserker exile": [
+        0,
+        0.5,
+        2,
+        0,
+        1,
+        4,
+        0,
+        1,
+        3
+      ],
+      "Monk": [
+        4,
+        3,
+        0.5,
+        4,
+        2,
+        0.5,
+        0.5,
+        0,
+        0
+      ],
+      "Disgraced noble": [
+        0.5,
+        1,
+        2,
+        1,
+        2,
+        3,
+        2,
+        2,
         1
       ]
     }

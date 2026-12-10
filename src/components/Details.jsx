@@ -11,9 +11,10 @@
  *   { type: 'loot', entry }                                      (a loot-pile entry)
  *   { type: 'npc', id } · { type: 'pile', id } · { type: 'encounter', id }   (campaign records)
  *   { type: 'combat', entry }                                    (a finished combat from the journal)
+ *   { type: 'location', id } · { type: 'weather' }               (a place; today's weather where the party is)
  */
 import { useNavigate } from 'react-router-dom'
-import { Castle, Pencil } from 'lucide-react'
+import { Castle, MapPin, Pencil } from 'lucide-react'
 import { getConditions, getItemDetail, getItemList, getSpell } from '../lib/api'
 import { useAsync } from '../lib/hooks'
 import { COINS, pileValue } from '../lib/loot'
@@ -21,6 +22,9 @@ import { NPC_FIELDS } from '../lib/npc'
 import { itemSubtitle } from '../lib/itemParser'
 import { formatCR } from '../lib/rules'
 import { formatGameDate } from '../lib/calendar'
+import { capitalCity, childrenOf, descendantIds, findPlace, LOCATION_FIELDS, placePath, placeTagline } from '../lib/location'
+import { CLIMATES } from '../lib/weather'
+import { WeatherPanel } from './Weather'
 import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
@@ -399,8 +403,109 @@ function CombatDetail({ entry }) {
   )
 }
 
+/** A place from the Locations page (read-only here, with a jump to edit it). */
+function LocationDetail({ id }) {
+  const { campaign } = useCampaign()
+  const { openDetails, closeDetails } = useUi()
+  const navigate = useNavigate()
+  const place = findPlace(campaign, id)
+  if (!place) return <Gone what="place" />
+  const parent = place.parentId ? findPlace(campaign, place.parentId) : null
+  const here = childrenOf(campaign, place.id)
+  const capital = place.type === 'country' ? capitalCity(place, descendantIds(campaign, place.id).map((pid) => findPlace(campaign, pid))) : null
+  return (
+    <div className="item-detail">
+      <p className="muted small">
+        {placeTagline(place)}
+        {campaign.locations.partyAt === place.id && (
+          <>
+            {' · '}
+            <MapPin size={13} className="gold" /> the party is here
+          </>
+        )}
+      </p>
+      {parent && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Inside</h3>
+          <OpenTarget onClick={() => openDetails({ type: 'location', id: parent.id, name: parent.name })} title={`View ${parent.name}`}>
+            <span className="grow">
+              <span className="open-target__title">{placePath(campaign, parent)}</span>
+            </span>
+          </OpenTarget>
+        </div>
+      )}
+      <dl className="detail-list">
+        {LOCATION_FIELDS[place.type]
+          .filter(([field]) => field !== 'name' && String(place[field] ?? '').trim())
+          .map(([field, label]) => (
+            <div key={field}>
+              <dt>{label}</dt>
+              <dd>
+                {field === 'capital' && capital ? (
+                  <OpenTarget onClick={() => openDetails({ type: 'location', id: capital.id, name: capital.name })} title={`View ${capital.name}`}>
+                    <span className="grow">
+                      <span className="open-target__title">{capital.name}</span>
+                    </span>
+                  </OpenTarget>
+                ) : typeof place[field] === 'number' ? (
+                  place[field].toLocaleString()
+                ) : (
+                  place[field]
+                )}
+              </dd>
+            </div>
+          ))}
+        {place.type === 'region' && place.weather && (
+          <div>
+            <dt>Climate</dt>
+            <dd>{CLIMATES[place.weather.climate]?.label || place.weather.climate}</dd>
+          </div>
+        )}
+        {place.notes && (
+          <div>
+            <dt>Your notes</dt>
+            <dd className="detail-list__notes">{place.notes}</dd>
+          </div>
+        )}
+      </dl>
+      {here.length > 0 && (
+        <div className="detail-section">
+          <h3 className="eyebrow">Places here</h3>
+          <ul className="detail-entries">
+            {here.map((p) => (
+              <li key={p.id}>
+                <OpenTarget onClick={() => openDetails({ type: 'location', id: p.id, name: p.name })} title={`View ${p.name}`}>
+                  <span className="grow">
+                    <span className="open-target__title">{p.name || `Unnamed ${p.type}`}</span>
+                    <span className="open-target__meta">{placeTagline(p)}</span>
+                  </span>
+                </OpenTarget>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="row">
+        <button
+          className="btn btn--subtle"
+          onClick={() => {
+            closeDetails()
+            navigate('/locations', { state: { openLocation: place.id } })
+          }}
+        >
+          <Pencil size={15} /> Edit on the Locations page
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function DetailBody({ target }) {
   switch (target.type) {
+    case 'location':
+      return <LocationDetail id={target.id} />
+    case 'weather':
+      return <WeatherPanel />
     case 'npc':
       return <NpcDetail id={target.id} />
     case 'pile':

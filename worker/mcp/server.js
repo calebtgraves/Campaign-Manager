@@ -24,13 +24,14 @@ import registerCompendium from './tools/compendium'
 import registerEncounters from './tools/encounters'
 import registerHomebrew from './tools/homebrew'
 import registerJournal from './tools/journal'
+import registerLocations from './tools/locations'
 import registerLoot from './tools/loot'
 import registerNpcs from './tools/npcs'
 import registerParty from './tools/party'
 
 export const SCOPES = { read: 'campaigns:read', write: 'campaigns:write' }
 
-const INSTRUCTIONS = `Campaign Codex is a Dungeon Master's toolkit for D&D 5e (2014 rules, SRD). These tools read and change the signed-in DM's campaigns: party, NPCs, journal and in-game calendar, encounters, combat tracker and loot. Homebrew stat blocks, spells and items live in the DM's library and work in every campaign. Compendium tools look up SRD and homebrew stat blocks, spells and items, plus conditions and rules.
+const INSTRUCTIONS = `Campaign Codex is a Dungeon Master's toolkit for D&D 5e (2014 rules, SRD). These tools read and change the signed-in DM's campaigns: party, NPCs, locations (countries, regions, cities, towns) and where the party is, weather, journal and in-game calendar, encounters, combat tracker and loot. Homebrew stat blocks, spells and items live in the DM's library and work in every campaign. Compendium tools look up SRD and homebrew stat blocks, spells and items, plus conditions and rules.
 Start with list_campaigns to get a campaignId; almost every other tool needs one. get_campaign_overview gives a quick summary.
 Inputs with a fixed set of options list them; use only those values and types. Look things up rather than guessing ids: stat blocks, spells and items have indexes or ids from the search tools; party members, NPCs, encounters, combatants and loot piles have ids from their list tools.
 The DM rolls physical dice at the table, so ask for their rolls (initiative, damage) when it matters; the app's own rolls (initiative for creatures, loot, NPCs, random encounters) are used where the app would roll.
@@ -91,6 +92,7 @@ export function buildMcpServer({ env, origin, userId, scopes }) {
   registerCampaigns(ctx)
   registerParty(ctx)
   registerNpcs(ctx)
+  registerLocations(ctx)
   registerJournal(ctx)
   registerEncounters(ctx)
   registerCombat(ctx)
