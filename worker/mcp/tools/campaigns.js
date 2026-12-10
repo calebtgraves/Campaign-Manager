@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { convertCalendarTime, formatGameDate, fromGameDate, toGameDate } from '../../../src/lib/calendar'
 import { newCampaign } from '../../../src/lib/campaign'
+import { shownEntries } from '../../../src/lib/campaignOps'
 import { COINS } from '../../../src/lib/loot'
 import { createCampaign, deleteCampaign, listCampaigns } from '../../domain/campaigns'
 import { campaignId, combatState, entrySummary, partySummary, ToolError } from '../shared'
@@ -49,7 +50,7 @@ export default function register({ tool, read, change, db, userId }) {
         encounters: c.encounters.map((e) => ({ id: e.id, name: e.name })),
         lootPiles: c.loot.piles.length,
         combat: combat.active ? { name: combat.name, round: combat.round, currentTurn: combat.currentTurn?.name || null, combatants: combat.order.length } : null,
-        latestJournal: c.journal.entries.slice(0, 5).map((e) => entrySummary(e, c.calendar)),
+        latestJournal: shownEntries(c.journal).slice(0, 5).map((e) => entrySummary(e, c.calendar)),
       }
     },
   )

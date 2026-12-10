@@ -3,7 +3,7 @@
  * edit made by an AI assistant looks exactly like the same edit made in the app.
  * Each takes a campaign and returns the next one (never mutating).
  */
-import { formatDuration, formatGameDate } from './calendar'
+import { formatGameDate } from './calendar'
 import { defeatedXp, emptyCombat } from './combat'
 import { pileToText } from './loot'
 import { npcTagline } from './npc'
@@ -22,13 +22,13 @@ export function withLogEntry(campaign, entry) {
   }
 }
 
-/** Moves the in-game clock (negative goes back). An hour or more also gets a journal entry, as in the Journal page. */
-export function withTimeAdvanced(campaign, minutes, label) {
-  const delta = Math.round(minutes)
-  const now = Math.max(0, campaign.calendar.now + delta)
-  let next = { ...campaign, calendar: { ...campaign.calendar, now } }
-  if (delta >= 60) next = withLogEntry(next, { type: 'time', title: label || `${formatDuration(delta)} passed`, gameTime: now })
-  return next
+/** Journal entries to show. Old campaigns logged plain time jumps ("4 hours passed"); those are kept but hidden. */
+export const shownEntries = (journal) => journal.entries.filter((e) => e.type !== 'time')
+
+/** Moves the in-game clock (negative goes back). Not logged: every journal entry already carries its in-game time. */
+export function withTimeAdvanced(campaign, minutes) {
+  const now = Math.max(0, campaign.calendar.now + Math.round(minutes))
+  return { ...campaign, calendar: { ...campaign.calendar, now } }
 }
 
 /** Starts the next session and logs it. */
@@ -150,11 +150,22 @@ export function withLootAwarded(campaign, pile) {
 
 const withPlaces = (campaign, patch) => ({ ...campaign, locations: { ...campaign.locations, ...patch } })
 
-/** Adds a place (or replaces the one with the same id). */
+/**
+ * Adds a place (or replaces the one with the same id). Renaming a city that is its
+ * country's capital renames the capital too, since the country links to it by name.
+ */
 export function withLocationSaved(campaign, place) {
   const places = campaign.locations.places
+  const before = places.find((p) => p.id === place.id)
   const saved = { ...place, savedAt: place.savedAt || Date.now(), notes: place.notes || '' }
-  return withPlaces(campaign, { places: places.some((p) => p.id === place.id) ? places.map((p) => (p.id === place.id ? saved : p)) : [...places, saved] })
+  let next = before ? places.map((p) => (p.id === place.id ? saved : p)) : [...places, saved]
+  const key = (name) => String(name || '').trim().toLowerCase()
+  if (before && place.type === 'city' && key(before.name) !== key(place.name)) {
+    const countries = new Set()
+    for (let up = next.find((p) => p.id === place.parentId); up; up = up.parentId && next.find((p) => p.id === up.parentId)) if (up.type === 'country') countries.add(up.id)
+    next = next.map((p) => (countries.has(p.id) && key(p.capital) === key(before.name) ? { ...p, capital: place.name } : p))
+  }
+  return withPlaces(campaign, { places: next })
 }
 
 /**

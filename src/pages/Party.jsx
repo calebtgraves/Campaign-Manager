@@ -39,7 +39,7 @@ function blankMember() {
     race: '',
     className: '',
     level: 1,
-    tracking: 'app',
+    tracking: 'player',
     ac: 12,
     maxHp: 10,
     hp: 10,
@@ -129,6 +129,9 @@ function MemberModal({ open, member, onClose, onSave }) {
           <Field label="Level">
             <input className="input" type="number" min="1" max="20" value={form.level} onChange={(e) => set({ level: e.target.value })} />
           </Field>
+          <Field label="Armor class">
+            <input className="input" type="number" value={form.ac} onChange={(e) => set({ ac: e.target.value })} />
+          </Field>
         </div>
 
         <Field label="How is this character tracked?">
@@ -137,23 +140,20 @@ function MemberModal({ open, member, onClose, onSave }) {
             onChange={(tracking) => set({ tracking })}
             label="Tracking"
             options={[
-              { value: 'app', label: 'Track in the Codex', icon: NotebookPen },
               { value: 'player', label: 'Player tracks it', icon: Users },
+              { value: 'app', label: 'Track in the Codex', icon: NotebookPen },
             ]}
           />
           <span className="field__hint">
             {tracked
-              ? 'You’ll see and edit their AC, HP and passives here and in combat.'
-              : 'Great for physical sheets or other apps — the Codex only keeps what you need for initiative and encounter balance.'}
+              ? 'For characters you run yourself, like a DM-run party member, a sidekick, or an absent player’s character. You keep their HP and passives here and in combat.'
+              : 'Great for physical sheets or other apps — the Codex only keeps what you need for initiative, AC and encounter balance.'}
           </span>
         </Field>
 
         {tracked && (
           <>
             <div className="form-grid">
-              <Field label="Armor class">
-                <input className="input" type="number" value={form.ac} onChange={(e) => set({ ac: e.target.value })} />
-              </Field>
               <Field label="Max HP">
                 <input className="input" type="number" value={form.maxHp} onChange={(e) => set({ maxHp: e.target.value, hp: e.target.value })} />
               </Field>
@@ -390,33 +390,35 @@ export default function Party() {
                     </button>
                   </header>
 
-                  {isTracked ? (
-                    <div className="member-card__stats">
-                      <div className="member-stat member-stat--ac" title="Armor Class">
-                        <Shield size={15} />
-                        <strong>{m.ac}</strong>
-                        <span>AC</span>
-                      </div>
-                      <HpControl member={m} onChange={(hp) => patch(m.id, { hp })} />
-                      <div className="member-card__minis">
-                        <span title="Speed">
-                          <Footprints size={13} /> {m.speed} ft
-                        </span>
-                        <span title="Passive Perception">
-                          <Eye size={13} /> {m.passivePerception}
-                        </span>
-                        {m.spellDc && <span title="Spell save DC">DC {m.spellDc}</span>}
-                      </div>
+                  <div className="member-card__stats">
+                    <div className="member-stat member-stat--ac" title="Armor Class">
+                      <Shield size={15} />
+                      <strong>{m.ac || '—'}</strong>
+                      <span>AC</span>
                     </div>
-                  ) : (
-                    <div className="member-card__external">
-                      <Users size={16} />
-                      <span>
-                        Player-tracked
-                        <small>Uses their own sheet or app</small>
-                      </span>
-                    </div>
-                  )}
+                    {isTracked ? (
+                      <>
+                        <HpControl member={m} onChange={(hp) => patch(m.id, { hp })} />
+                        <div className="member-card__minis">
+                          <span title="Speed">
+                            <Footprints size={13} /> {m.speed} ft
+                          </span>
+                          <span title="Passive Perception">
+                            <Eye size={13} /> {m.passivePerception}
+                          </span>
+                          {m.spellDc && <span title="Spell save DC">DC {m.spellDc}</span>}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="member-card__external">
+                        <Users size={16} />
+                        <span>
+                          Player-tracked
+                          <small>Uses their own sheet or app</small>
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
                   {m.notes && <p className="member-card__notes">{m.notes}</p>}
 

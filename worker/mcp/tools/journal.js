@@ -1,10 +1,10 @@
 /** The journal and the in-game clock (the Journal page). Setting the date is in tools/campaigns.js. */
 import { z } from 'zod'
 import { formatGameDate } from '../../../src/lib/calendar'
-import { withLogEntry, withSessionStarted, withTimeAdvanced } from '../../../src/lib/campaignOps'
+import { shownEntries, withLogEntry, withSessionStarted, withTimeAdvanced } from '../../../src/lib/campaignOps'
 import { campaignId, entrySummary, ToolError } from '../shared'
 
-const ENTRY_TYPES = ['note', 'session', 'time', 'npc', 'combat', 'loot', 'rest', 'travel']
+const ENTRY_TYPES = ['note', 'session', 'npc', 'combat', 'loot', 'rest', 'travel']
 
 export default function register({ tool, read, change }) {
   const findEntry = (c, entryId) => {
@@ -17,7 +17,7 @@ export default function register({ tool, read, change }) {
     'list_journal',
     {
       title: 'Read the journal',
-      description: 'Journal entries, newest first: notes, session starts, time passing, NPCs met, combats, loot, rests.',
+      description: 'Journal entries, newest first: notes, session starts, NPCs met, combats, loot, rests.',
       inputSchema: z.object({
         campaignId,
         limit: z.number().int().min(1).max(200).optional().describe('How many entries (default 20)'),
@@ -29,7 +29,7 @@ export default function register({ tool, read, change }) {
     async ({ campaignId: id, limit = 20, session, types, search }) => {
       const c = await read(id)
       const q = search?.trim().toLowerCase()
-      return c.journal.entries
+      return shownEntries(c.journal)
         .filter((e) => session === undefined || e.session === session)
         .filter((e) => !types?.length || types.includes(e.type))
         .filter((e) => !q || `${e.title || ''}\n${e.body || ''}`.toLowerCase().includes(q))
@@ -95,15 +95,15 @@ export default function register({ tool, read, change }) {
     {
       write: true,
       title: 'Advance the in-game clock',
-      description: 'Moves the in-game clock forward (or back, with a negative number). An hour or more also adds a journal entry. For rests, use take_rest.',
+      description:
+        'Moves the in-game clock forward (or back, with a negative number). It adds no journal entry; to record what happened in that time, add one with add_journal_note. For rests, use take_rest.',
       inputSchema: z.object({
         campaignId,
         minutes: z.number().int().describe('e.g. 10 minutes, 60 for an hour, 480 for 8 hours, 1440 for a day'),
-        label: z.string().optional().describe('Journal title for the time passing, e.g. "Travelled to Phandalin"'),
       }),
     },
-    async ({ campaignId: id, minutes, label }) => {
-      const { campaign } = await change(id, (c) => withTimeAdvanced(c, minutes, label?.trim()))
+    async ({ campaignId: id, minutes }) => {
+      const { campaign } = await change(id, (c) => withTimeAdvanced(c, minutes))
       return { inGameNow: formatGameDate(campaign.calendar.now, campaign.calendar.config) }
     },
   )

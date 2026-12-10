@@ -82,7 +82,7 @@ export function WeatherPanel() {
       <div className="item-detail">
         <p className="muted">
           {place
-            ? `${place.name} isn’t inside a region, so there’s no weather for it. Put it inside a region with a climate.`
+            ? `${place.name} isn’t inside a region, so there’s no weather for it. The weather comes from a region’s climate: put it inside one to get weather.`
             : 'Set where the party is from a location’s card, and the weather follows that region’s climate.'}
         </p>
         <div className="row">

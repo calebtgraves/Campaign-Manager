@@ -461,6 +461,12 @@ input[type='number'] {
   border: 1px solid var(--border);
 }
 
+/* A field is a flex column, which would stretch the control to full width. */
+.field > .segmented {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
 .segmented__option {
   display: inline-flex;
   align-items: center;

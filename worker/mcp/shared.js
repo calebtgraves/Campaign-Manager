@@ -49,7 +49,8 @@ export const partySummary = (m) => ({
   class: m.className || null,
   level: m.level,
   tracking: m.tracking === 'app' ? 'in the app' : 'on the player’s own sheet',
-  ...(m.tracking === 'app' ? { hp: m.hp, maxHp: m.maxHp, ac: m.ac } : {}),
+  ac: m.ac,
+  ...(m.tracking === 'app' ? { hp: m.hp, maxHp: m.maxHp } : {}),
   atTheTable: m.active !== false,
 })
 
@@ -61,7 +62,8 @@ export const partyDetail = (m) => ({
   className: m.className || '',
   level: m.level,
   trackedInApp: m.tracking === 'app',
-  ...(m.tracking === 'app' ? { hp: m.hp, maxHp: m.maxHp, ac: m.ac, speed: m.speed } : {}),
+  ac: m.ac,
+  ...(m.tracking === 'app' ? { hp: m.hp, maxHp: m.maxHp, speed: m.speed } : {}),
   passivePerception: m.passivePerception,
   passiveInsight: m.passiveInsight,
   passiveInvestigation: m.passiveInvestigation,

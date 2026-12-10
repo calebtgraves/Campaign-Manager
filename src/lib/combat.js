@@ -59,7 +59,7 @@ export function numberDuplicates(list) {
   return list.map((c) => (c.baseName && counts[c.baseName] > 1 && c.name === c.baseName ? { ...c, name: `${c.baseName} 1` } : c))
 }
 
-/** Creates a combatant for a party member. Players who track their own sheets have no HP here. */
+/** Creates a combatant for a party member. Players who track their own sheets have no HP here (AC is always known). */
 export function partyCombatant(member) {
   const tracked = member.tracking === 'app'
   return {
@@ -70,7 +70,7 @@ export function partyCombatant(member) {
     playerName: member.playerName,
     initiative: null,
     initBonus: 0, // players roll their own initiative and call it out
-    ac: tracked ? Number(member.ac) || null : null,
+    ac: Number(member.ac) || null,
     hp: tracked ? Number(member.hp ?? member.maxHp) || 0 : null,
     maxHp: tracked ? Number(member.maxHp) || 0 : null,
     tempHp: 0,

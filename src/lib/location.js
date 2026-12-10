@@ -1,7 +1,7 @@
 /**
  * Locations: countries, regions, cities and towns, and suburbs (a city's outlying
- * neighbourhoods). Regions sit in countries; cities and towns in regions; suburbs in
- * cities. Any of them can also stand alone, at the top level.
+ * neighbourhoods). Regions sit in countries; cities in regions or straight in a country;
+ * towns in regions; suburbs in cities. Any of them can also stand alone, at the top level.
  * Table-driven generator like the NPC one (location-tables.json): every field can be
  * edited, locked or re-rolled. Shared by the Locations page and the MCP tools.
  *
@@ -26,9 +26,9 @@ export const LOCATION_TYPES = ['country', 'region', 'city', 'town', 'suburb']
 export const TYPE_LABELS = { country: 'Country', region: 'Region', city: 'City', town: 'Town', suburb: 'Suburb' }
 
 /** What each type can sit inside. */
-export const PARENT_TYPES = { country: [], region: ['country'], city: ['region'], town: ['region'], suburb: ['city'] }
+export const PARENT_TYPES = { country: [], region: ['country'], city: ['region', 'country'], town: ['region'], suburb: ['city'] }
 /** What each type can hold. */
-export const CHILD_TYPES = { country: ['region'], region: ['city', 'town'], city: ['suburb'], town: [], suburb: [] }
+export const CHILD_TYPES = { country: ['region', 'city'], region: ['city', 'town'], city: ['suburb'], town: [], suburb: [] }
 
 /**
  * Fields on each type's card: [field, label, kind]. kind: text (one line), long

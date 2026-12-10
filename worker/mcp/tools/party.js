@@ -14,7 +14,7 @@ function blankMember() {
     race: '',
     className: '',
     level: 1,
-    tracking: 'app',
+    tracking: 'player',
     ac: 12,
     maxHp: 10,
     hp: 10,
@@ -39,7 +39,7 @@ const characterFields = {
   trackedInApp: z
     .boolean()
     .optional()
-    .describe('True: HP and AC are kept in the app. False: the player keeps their own sheet, and the app only knows who they are'),
+    .describe('True: HP and passives are kept in the app. False (the default for a new character): the player keeps their own sheet, and the app only knows who they are and their AC'),
   ac: z.number().int().min(0).max(40).optional(),
   maxHp: z.number().int().min(1).optional(),
   hp: z.number().int().min(0).optional().describe('Current HP (defaults to max HP for a new character)'),

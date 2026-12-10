@@ -4,9 +4,10 @@
  * from other pages write here automatically.
  */
 import { useMemo, useState } from 'react'
-import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Hourglass, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock, MapPin } from 'lucide-react'
-import { formatClock, formatDuration, formatGameDate, formatYear, fromGameDate, partOfDay, TIME_PRESETS, toGameDate } from '../lib/calendar'
+import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock, MapPin } from 'lucide-react'
+import { formatClock, formatGameDate, formatYear, fromGameDate, partOfDay, TIME_PRESETS, toGameDate } from '../lib/calendar'
 import { cx, formatRealTime } from '../lib/util'
+import { shownEntries, withRest } from '../lib/campaignOps'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
 import { ChipGroup, EmptyState, Field, Modal, OpenTarget, PageHeader, SearchInput } from '../components/ui'
@@ -21,7 +22,6 @@ const TYPES = {
   loot: { label: 'Loot', icon: Coins },
   npc: { label: 'NPCs', icon: UserRound },
   rest: { label: 'Rests', icon: BedDouble },
-  time: { label: 'Time', icon: Hourglass },
   travel: { label: 'Travel', icon: MapPin },
 }
 
@@ -157,9 +157,11 @@ export default function Journal() {
   const { calendar, journal } = campaign
   const date = toGameDate(calendar.now, calendar.config)
 
-  const advance = (minutes, label) => {
-    advanceTime(minutes)
-    if (minutes >= 60) addLog({ type: 'time', title: label || `${formatDuration(minutes)} passed`, gameTime: calendar.now + minutes })
+  // Plain time jumps aren't logged (every entry carries its in-game time); rests are, as on the Party page.
+  const advance = (minutes, rest) => {
+    if (!rest) return advanceTime(minutes)
+    update((c) => withRest(c, rest))
+    toast(rest === 'long' ? 'Long rest taken — HP restored and 8 hours passed' : 'Short rest — 1 hour passed', { tone: 'success' })
   }
 
   const startSession = () => {
@@ -186,7 +188,8 @@ export default function Journal() {
 
   const remove = (id) => update((c) => ({ ...c, journal: { ...c.journal, entries: c.journal.entries.filter((e) => e.id !== id) } }))
 
-  const entries = journal.entries.filter((entry) => {
+  const shown = shownEntries(journal)
+  const entries = shown.filter((entry) => {
     if (types.length && !types.includes(entry.type)) return false
     if (dayFilter !== null && Math.floor(entry.gameTime / 1440) !== dayFilter) return false
     if (query && !`${entry.title} ${entry.body || ''}`.toLowerCase().includes(query.toLowerCase())) return false
@@ -201,7 +204,7 @@ export default function Journal() {
     else grouped.push({ session: entry.session, entries: [entry] })
   }
 
-  const typeCounts = journal.entries.reduce((acc, e) => ({ ...acc, [e.type]: (acc[e.type] || 0) + 1 }), {})
+  const typeCounts = shown.reduce((acc, e) => ({ ...acc, [e.type]: (acc[e.type] || 0) + 1 }), {})
 
   return (
     <div className="journal">
@@ -233,7 +236,7 @@ export default function Journal() {
             </div>
             <div className="clock__presets">
               {TIME_PRESETS.map((p) => (
-                <button key={p.label} className="btn btn--subtle btn--sm" onClick={() => advance(p.minutes, p.rest ? `The party took a ${p.rest} rest` : null)}>
+                <button key={p.label} className="btn btn--subtle btn--sm" onClick={() => advance(p.minutes, p.rest)}>
                   {p.rest ? <BedDouble size={14} /> : <Clock size={14} />} {p.label}
                 </button>
               ))}
@@ -260,7 +263,7 @@ export default function Journal() {
           </div>
 
           <div className="card card--pad">
-            <MonthView calendar={calendar} now={calendar.now} entries={journal.entries} selectedDay={dayFilter} onSelectDay={setDayFilter} />
+            <MonthView calendar={calendar} now={calendar.now} entries={shown} selectedDay={dayFilter} onSelectDay={setDayFilter} />
           </div>
         </aside>
 
@@ -320,7 +323,7 @@ export default function Journal() {
             </div>
           </div>
 
-          {journal.entries.length === 0 ? (
+          {shown.length === 0 ? (
             <EmptyState icon={Feather} title="A blank page">
               Start a session, write a note, or just play — combat, loot, rests and new NPCs are recorded here automatically.
             </EmptyState>

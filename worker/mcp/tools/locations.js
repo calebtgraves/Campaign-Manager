@@ -5,6 +5,8 @@ import { withLocationRemoved, withLocationSaved, withPartyMoved } from '../../..
 import {
   blankLocation,
   canNest,
+  capitalCity,
+  descendantIds,
   childrenOf,
   cleanWeatherSettings,
   contextFor,
@@ -96,6 +98,17 @@ function applyFields(place, fields = {}, weatherSettings) {
   return next
 }
 
+/** For a country whose capital isn't one of its cities: how to fix that. The app links the capital by name. */
+function capitalNote(campaign, place) {
+  const country = place.type === 'country' ? place : null
+  if (!country?.capital?.trim()) return {}
+  const inside = descendantIds(campaign, country.id).map((id) => findPlace(campaign, id))
+  if (capitalCity(country, inside)) return {}
+  return {
+    capitalNote: `The capital “${country.capital}” isn’t one of ${country.name}’s cities yet, so the app can’t link to it. Create a city named “${country.capital}” inside ${country.name} (or inside one of its regions), or move it there with update_location.`,
+  }
+}
+
 const hourView = (h, unit) => ({ time: formatHour(h.hour), temp: formatTemp(h.temp, unit), summary: weatherSummary(h), sky: h.sky, precipitation: h.precipitation, wind: h.wind })
 
 /**
@@ -170,7 +183,7 @@ export default function register({ tool, read, change, env, origin }) {
       write: true,
       title: 'Roll a location',
       description:
-        'Rolls a new country, region, city, town or suburb from the app’s tables (as the Locations page does) and saves it. Rolls fit each other: a government brings its own kind of ruler, regions get climates fitting their terrain and the country, and so on. A country comes with its regions, cities and towns (its capital is one of them), and a region with its cities and towns, unless withContents is false. Nesting: regions go in countries, cities in regions, towns in regions, suburbs (districts and wards) in cities; parentId is optional.',
+        'Rolls a new country, region, city, town or suburb from the app’s tables (as the Locations page does) and saves it. Rolls fit each other: a government brings its own kind of ruler, regions get climates fitting their terrain and the country, and so on. A country comes with its regions, cities and towns (its capital is one of them), and a region with its cities and towns, unless withContents is false. Nesting: regions go in countries, cities in regions or straight in a country, towns in regions, suburbs (districts and wards) in cities; parentId is optional. Weather comes from the region a place is in, so a city straight in a country has none. name renames only the place rolled; to name a country’s capital, rename that city with update_location afterwards (the country’s capital field follows).',
       inputSchema: z.object({
         campaignId,
         type: z.enum(LOCATION_TYPES),
@@ -202,15 +215,49 @@ export default function register({ tool, read, change, env, origin }) {
     {
       write: true,
       title: 'Write a location',
-      description: 'Saves a place the DM describes. Only type and name are required; leave out anything not given. Each type has its own fields (see the field descriptions).',
-      inputSchema: z.object({ campaignId, type: z.enum(LOCATION_TYPES), name: z.string().min(1), parentId: z.string().optional(), fields: fieldsSchema.optional(), weatherSettings: weatherSettingsSchema.optional(), notes: z.string().optional() }),
+      description:
+        'Saves a place the DM describes, and optionally what’s inside it, in one call. Only type and name are required; leave out anything not given. Each type has its own fields (see the field descriptions). Nesting: regions go in countries, cities in regions or straight in a country, towns in regions, suburbs in cities. A country’s capital field links to the city of that name inside the country, so to describe a country with its capital, send the country with the city in contents (inside one of its regions if the DM named one: weather comes from the region a place is in).',
+      inputSchema: z.object({
+        campaignId,
+        type: z.enum(LOCATION_TYPES),
+        name: z.string().min(1),
+        parentId: z.string().optional(),
+        fields: fieldsSchema.optional(),
+        weatherSettings: weatherSettingsSchema.optional(),
+        notes: z.string().optional(),
+        contents: z
+          .array(
+            z.object({
+              ref: z.string().optional().describe('A short label for this entry, so later entries can go inside it'),
+              inside: z.string().optional().describe('The ref of an earlier entry it goes inside (default: the main place)'),
+              type: z.enum(LOCATION_TYPES),
+              name: z.string().min(1),
+              fields: fieldsSchema.optional(),
+              weatherSettings: weatherSettingsSchema.optional(),
+              notes: z.string().optional(),
+            }),
+          )
+          .optional()
+          .describe('Places inside this one, created with it, e.g. a country’s region and the capital city in that region'),
+      }),
     },
-    async ({ campaignId: id, type, name, parentId, fields, weatherSettings, notes }) => {
+    async ({ campaignId: id, type, name, parentId, fields, weatherSettings, notes, contents = [] }) => {
       const { result } = await change(id, (c) => {
         checkParent(c, type, parentId)
         const place = applyFields({ ...blankLocation(type, parentId || null), name: name.trim(), notes: notes || '' }, fields, weatherSettings)
-        const next = withLocationSaved(c, place)
-        return { campaign: next, result: detail(next, place) }
+        let next = withLocationSaved(c, place)
+        const refs = {}
+        const created = contents.map((entry, i) => {
+          const parentRef = entry.inside?.trim()
+          if (parentRef && !refs[parentRef]) throw new ToolError(`contents[${i}] (${entry.name}) is inside “${parentRef}”, which isn’t the ref of an earlier entry.`)
+          const parent = parentRef ? refs[parentRef] : place
+          checkParent(next, entry.type, parent.id)
+          const child = applyFields({ ...blankLocation(entry.type, parent.id), name: entry.name.trim(), notes: entry.notes || '' }, entry.fields, entry.weatherSettings)
+          if (entry.ref?.trim()) refs[entry.ref.trim()] = child
+          next = withLocationSaved(next, child)
+          return child
+        })
+        return { campaign: next, result: { ...detail(next, place), ...(created.length ? { alsoCreated: created.map((p) => summary(next, p)) } : {}), ...capitalNote(next, place) } }
       })
       return result
     },
@@ -221,7 +268,7 @@ export default function register({ tool, read, change, env, origin }) {
     {
       write: true,
       title: 'Edit a location',
-      description: 'Changes the given fields of a place; anything left out stays. parentId moves it (null: top level). To add to notes, read them first with get_location and send the full text.',
+      description: 'Changes the given fields of a place; anything left out stays. Renaming a capital city renames the country’s capital too. parentId moves it (null: top level). To add to notes, read them first with get_location and send the full text.',
       inputSchema: z.object({
         campaignId,
         locationId: z.string(),
@@ -247,7 +294,7 @@ export default function register({ tool, read, change, env, origin }) {
           place = { ...place, parentId: parentId || null }
         }
         const next = withLocationSaved(c, place)
-        return { campaign: next, result: detail(next, place) }
+        return { campaign: next, result: { ...detail(next, place), ...capitalNote(next, place) } }
       })
       return result
     },

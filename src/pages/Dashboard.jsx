@@ -10,6 +10,7 @@ import { healthState } from '../lib/combat'
 import { useAsync } from '../lib/hooks'
 import { getNpcTables, getTreasureTables } from '../lib/tables'
 import { journalTarget } from '../lib/journalLinks'
+import { shownEntries } from '../lib/campaignOps'
 import { cx, pick, timeAgo } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
@@ -219,13 +220,13 @@ export default function Dashboard() {
             </button>
           </header>
           <div className="card__body">
-            {journal.entries.length === 0 ? (
+            {shownEntries(journal).length === 0 ? (
               <EmptyState icon={Flag} title="The story begins">
                 Start a session in the journal — combat, loot and NPCs will be logged automatically.
               </EmptyState>
             ) : (
               <ul className="dash-events">
-                {journal.entries.slice(0, 6).map((e) => {
+                {shownEntries(journal).slice(0, 6).map((e) => {
                   const target = journalTarget(e, campaign)
                   const text = (
                     <span className="grow">
