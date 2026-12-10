@@ -448,3 +448,47 @@ body.is-grabbing * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- World settings: moons ---------- */
+
+.moon-editor {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.moon-editor__moon {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.moon-editor__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.moon-editor__head > .moon-glyph {
+  margin-bottom: 0.35rem;
+}
+
+.moon-editor__remove {
+  margin-bottom: 0.3rem;
+}
+
+.moon-editor__today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.moon-editor__today .input--number {
+  width: 4.5rem;
+}
+
+.moon-editor__phase {
+  width: 11rem;
+}

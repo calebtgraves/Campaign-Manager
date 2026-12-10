@@ -2886,3 +2886,24 @@ input[type='number'] {
   font-weight: 400;
   color: var(--text-muted);
 }
+
+/* ---------- moon phases (components/MoonGlyph.jsx; World settings and the Journal) ---------- */
+
+.moon-glyph {
+  flex: none;
+  display: block;
+}
+
+.moon-glyph__dark {
+  fill: color-mix(in srgb, var(--text) 22%, var(--surface));
+}
+
+.moon-glyph__lit {
+  fill: #f3ead2;
+}
+
+.moon-glyph__rim {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 35%, transparent);
+  stroke-width: 0.8;
+}

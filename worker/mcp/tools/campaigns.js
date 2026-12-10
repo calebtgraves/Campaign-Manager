@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { formatGameDate, fromGameDate, toGameDate } from '../../../src/lib/calendar'
 import { newCampaign } from '../../../src/lib/campaign'
 import { shownEntries } from '../../../src/lib/campaignOps'
+import { moonOn, offsetFor } from '../../../src/lib/moon'
+import { uid } from '../../../src/lib/util'
 import { COINS } from '../../../src/lib/loot'
 import { createCampaign, deleteCampaign, listCampaigns } from '../../domain/campaigns'
 import { createWorld, deleteWorld, listWorlds, moveCampaignToWorld, saveWorld, worldOfCampaign } from '../../domain/worlds'
@@ -20,6 +22,11 @@ const settingsView = (c) => ({
   coins: c.settings.coins,
   temperatureUnit: c.settings.temperatureUnit || 'F',
 })
+
+const moonView = (moon, day) => {
+  const p = moonOn(moon, day)
+  return { name: moon.name, phase: p.phase, dayOfCycle: p.dayOfCycle, cycleDays: moon.cycle }
+}
 
 const worldView = (w) => ({ id: w.id, name: w.name, campaigns: w.campaigns?.map((c) => ({ id: c.id, name: c.name })), monthsInYear: w.calendar.months.length })
 
@@ -167,13 +174,14 @@ export default function register({ tool, read, change, db, userId }) {
     'get_campaign_settings',
     {
       title: 'Campaign settings and calendar',
-      description: 'The campaign’s options (initiative, creature HP, XP, coins), its world, and its calendar (months, weekdays, year label and seasons from the world; today’s date from the campaign).',
+      description: 'The campaign’s options (initiative, creature HP, XP, coins), its world, its calendar (months, weekdays, year label and seasons from the world; today’s date from the campaign) and the phases of its world’s moons today.',
       inputSchema: z.object({ campaignId }),
     },
     async ({ campaignId: id }) => {
       const c = await read(id)
       const world = await worldOfCampaign(db, id)
-      return { name: c.name, settings: settingsView(c), world: { id: world.id, name: world.name }, calendar: calendarView(c) }
+      const today = Math.floor(c.calendar.now / 1440)
+      return { name: c.name, settings: settingsView(c), world: { id: world.id, name: world.name }, calendar: calendarView(c), moonsToday: world.moons.map((m) => moonView(m, today)) }
     },
   )
 
@@ -242,6 +250,80 @@ export default function register({ tool, read, change, db, userId }) {
       const { world: saved } = await saveWorld(db, userId, world.id, { calendar: { ...world.calendar, ...patch } })
       const fresh = await read(id) // its date moved onto the new calendar
       return { world: saved.name, otherCampaignsInWorld: (await listWorlds(db, userId)).find((w) => w.id === saved.id)?.campaigns.filter((x) => x.id !== c.id).map((x) => x.name), ...calendarView(fresh) }
+    },
+  )
+
+  tool(
+    'get_moon_phases',
+    {
+      title: 'Moon phases',
+      description:
+        'The phases of the moons of the world this campaign is set in, today or on a given day, optionally for several days in a row (e.g. to find the next full moon). Leave out the date for today in this campaign.',
+      inputSchema: z.object({
+        campaignId,
+        year: z.number().int().min(0).optional(),
+        month: z.number().int().min(1).optional().describe('Month number, 1 = the first month'),
+        day: z.number().int().min(1).optional(),
+        days: z.number().int().min(1).max(60).optional().describe('How many days to list from that date (default 1)'),
+      }),
+    },
+    async ({ campaignId: id, year, month, day, days = 1 }) => {
+      const c = await read(id)
+      const world = await worldOfCampaign(db, id)
+      const { config } = c.calendar
+      const d = toGameDate(c.calendar.now, config)
+      const monthIndex = month === undefined ? d.monthIndex : month - 1
+      if (!config.months[monthIndex]) throw new ToolError(`This calendar has ${config.months.length} months.`)
+      const dayOf = day ?? (month === undefined && year === undefined ? d.day : 1)
+      if (dayOf > config.months[monthIndex].days) throw new ToolError(`${config.months[monthIndex].name} has ${config.months[monthIndex].days} days.`)
+      const start = Math.floor(fromGameDate({ year: year ?? d.year, monthIndex, day: dayOf }, config) / 1440)
+      if (!world.moons.length) return { world: world.name, moons: [], note: 'This world has no moons.' }
+      return {
+        world: world.name,
+        days: Array.from({ length: days }, (_, i) => ({
+          date: formatGameDate((start + i) * 1440, config, { withTime: false }),
+          moons: world.moons.map((m) => moonView(m, start + i)),
+        })),
+      }
+    },
+  )
+
+  tool(
+    'set_moons',
+    {
+      write: true,
+      title: 'Set the moons',
+      description:
+        'Sets the moons of the world this campaign is set in (shared by every campaign in that world): send the whole list; a moon left out is removed. Each has a name, a cycle in days (new moon to new moon, decimals allowed, e.g. 29.53) and its phase names in order, starting with the new moon (they split the cycle evenly; the real Moon’s are New Moon, Waxing Crescent, First Quarter, Waxing Gibbous, Full Moon, Waning Gibbous, Last Quarter, Waning Crescent). todayDayOfCycle says where it is today in this campaign (1 = new moon); left out, a moon already there keeps its place.',
+      inputSchema: z.object({
+        campaignId,
+        moons: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(60),
+              cycleDays: z.number().min(1).max(10000),
+              phases: z.array(z.string().min(1).max(40)).min(1).max(32),
+              todayDayOfCycle: z.number().int().min(1).optional(),
+            }),
+          )
+          .max(20),
+      }),
+    },
+    async ({ campaignId: id, moons }) => {
+      const c = await read(id)
+      const world = await worldOfCampaign(db, id)
+      const today = Math.floor(c.calendar.now / 1440)
+      const next = moons.map((m) => {
+        const old = world.moons.find((o) => o.name.toLowerCase() === m.name.toLowerCase())
+        const moon = { id: old?.id || uid(), name: m.name, cycle: m.cycleDays, phases: m.phases, offset: old?.offset ?? 0 }
+        if (m.todayDayOfCycle !== undefined) {
+          if (m.todayDayOfCycle > Math.ceil(m.cycleDays)) throw new ToolError(`${m.name}’s cycle is ${m.cycleDays} days.`)
+          moon.offset = offsetFor(moon, today, m.todayDayOfCycle)
+        }
+        return moon
+      })
+      const { world: saved } = await saveWorld(db, userId, world.id, { moons: next })
+      return { world: saved.name, today: saved.moons.map((m) => moonView(m, today)) }
     },
   )
 

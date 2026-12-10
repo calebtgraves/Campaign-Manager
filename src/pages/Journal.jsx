@@ -1,7 +1,8 @@
 /**
  * Journal: an in-world clock & calendar plus a session log. Entries are stamped
  * with both the real date and the in-game date. Combat, loot, rests and NPCs
- * from other pages write here automatically.
+ * from other pages write here automatically. Under the month, the world's moons show their
+ * phases for the day picked (or today).
  */
 import { useMemo, useState } from 'react'
 import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock, MapPin } from 'lucide-react'
@@ -14,6 +15,8 @@ import { ChipGroup, EmptyState, Field, Modal, OpenTarget, PageHeader, SearchInpu
 import { journalTarget } from '../lib/journalLinks'
 import '../styles/journal.css'
 import Autocomplete from '../components/Autocomplete'
+import MoonGlyph from '../components/MoonGlyph'
+import { moonOn } from '../lib/moon'
 
 const TYPES = {
   note: { label: 'Notes', icon: Feather },
@@ -77,7 +80,34 @@ function SetDateModal({ open, onClose, calendar, now, onSave }) {
   )
 }
 
-function MonthView({ calendar, now, entries, selectedDay, onSelectDay }) {
+/** The world's moons on one day. */
+function MoonPhases({ moons, day, isToday, config }) {
+  if (!moons?.length) return null
+  return (
+    <div className="month-view__moons">
+      <span className="eyebrow">{isToday ? 'Moons today' : `Moons on ${formatGameDate(day * 1440, config, { withTime: false })}`}</span>
+      <ul>
+        {moons.map((moon) => {
+          const p = moonOn(moon, day)
+          return (
+            <li key={moon.id} className="month-view__moon">
+              <MoonGlyph fraction={p.fraction} size={24} title={p.phase} />
+              <span className="grow">
+                <strong>{moon.name || 'Unnamed moon'}</strong>
+                <span className="month-view__moon-phase">{p.phase}</span>
+              </span>
+              <span className="faint small" title={`Its cycle is ${moon.cycle} days`}>
+                day {p.dayOfCycle}/{moon.cycle}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+function MonthView({ calendar, now, entries, selectedDay, onSelectDay, moons }) {
   const today = toGameDate(now, calendar.config)
   const [offset, setOffset] = useState(0)
 
@@ -133,19 +163,20 @@ function MonthView({ calendar, now, entries, selectedDay, onSelectDay }) {
               key={day}
               className={cx('month-view__day', isToday && 'is-today', hasEntries && 'has-entries', selectedDay === total && 'is-selected')}
               onClick={() => onSelectDay(selectedDay === total ? null : total)}
-              title={hasEntries ? 'Show entries from this day' : undefined}
+              title={hasEntries ? 'Show entries and moons for this day' : moons?.length ? 'Show the moons on this day' : undefined}
             >
               {day}
             </button>
           )
         })}
       </div>
+      <MoonPhases moons={moons} day={selectedDay ?? today.totalDays} isToday={(selectedDay ?? today.totalDays) === today.totalDays} config={calendar.config} />
     </div>
   )
 }
 
 export default function Journal() {
-  const { campaign, update, addLog, advanceTime } = useCampaign()
+  const { campaign, world, update, addLog, advanceTime } = useCampaign()
   const { toast, openDetails } = useUi()
   const [draft, setDraft] = useState({ title: '', body: '' })
   const [types, setTypes] = useState([])
@@ -264,7 +295,7 @@ export default function Journal() {
           </div>
 
           <div className="card card--pad">
-            <MonthView calendar={calendar} now={calendar.now} entries={shown} selectedDay={dayFilter} onSelectDay={setDayFilter} />
+            <MonthView calendar={calendar} now={calendar.now} entries={shown} selectedDay={dayFilter} onSelectDay={setDayFilter} moons={world?.moons} />
           </div>
         </aside>
 

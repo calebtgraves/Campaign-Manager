@@ -1,17 +1,20 @@
 /**
- * World settings: what every campaign set in the active campaign's world shares, which
- * for now is the calendar's layout and its seasons (lib/world.js). Each campaign keeps
+ * World settings: what every campaign set in the active campaign's world shares: the
+ * calendar's layout, its seasons, and its moons (lib/world.js, lib/moon.js). Each campaign keeps
  * its own date; when the months change, the server moves every campaign's date onto the
  * new calendar (worker/domain/worlds.js saveWorld). Also lists the user's other worlds.
  */
 import { Link } from 'react-router-dom'
-import { CalendarDays, Globe, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { CalendarDays, Globe, Moon, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { DEFAULT_CALENDAR, formatGameDate } from '../lib/calendar'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
 import { Field, PageHeader } from '../components/ui'
 import TagListEditor from '../components/TagListEditor'
 import SeasonStrip from '../components/SeasonStrip'
+import MoonGlyph from '../components/MoonGlyph'
+import Autocomplete from '../components/Autocomplete'
+import { middleOfPhase, moonOn, newMoon, offsetFor } from '../lib/moon'
 import '../styles/settings.css'
 
 export default function WorldSettings() {
@@ -190,7 +193,100 @@ export default function WorldSettings() {
             <span className="field__hint">Drag the strip to move the seasons. These are the northern hemisphere's seasons; regions in the southern hemisphere automatically get them flipped.</span>
           </div>
         </section>
+
+        <MoonsCard world={world} campaign={campaign} updateWorld={updateWorld} confirm={confirm} />
       </div>
     </div>
+  )
+}
+
+/** The world's moons: name, cycle length, phase names, and where each is in its cycle today. */
+function MoonsCard({ world, campaign, updateWorld, confirm }) {
+  const today = Math.floor(campaign.calendar.now / 1440)
+  const moons = world.moons
+  const setMoon = (id, patch) => updateWorld((w) => ({ moons: w.moons.map((m) => (m.id === id ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m)) }))
+  const remove = async (moon) => {
+    const ok = await confirm({ title: `Remove ${moon.name || 'this moon'}?`, message: 'It disappears from every campaign set in this world.', confirmLabel: 'Remove moon', tone: 'danger' })
+    if (ok) updateWorld((w) => ({ moons: w.moons.filter((m) => m.id !== moon.id) }))
+  }
+
+  return (
+    <section className="card card--pad settings-section">
+      <h2 className="card__title">
+        <Moon size={18} /> Moons
+      </h2>
+      <p className="muted small">
+        Starts with the real Moon. Give your world as many moons as it has, each with its own cycle and phases. The Journal shows their phases for any day you pick.
+      </p>
+      {moons.length === 0 && <p className="faint small">This world has no moons.</p>}
+      <div className="moon-editor">
+        {moons.map((moon) => {
+          const now = moonOn(moon, today)
+          // Changing the cycle keeps the moon on the same day of its cycle today.
+          const setCycle = (value) => {
+            const cycle = Math.max(1, Math.min(10000, Number(value) || 1))
+            setMoon(moon.id, (m) => ({ cycle, offset: offsetFor({ ...m, cycle }, today, Math.min(now.dayOfCycle, Math.ceil(cycle))) }))
+          }
+          return (
+            <div key={moon.id} className="moon-editor__moon">
+              <div className="moon-editor__head">
+                <MoonGlyph fraction={now.fraction} size={30} title={`${moon.name}: ${now.phase}`} />
+                <Field label="Name" className="grow">
+                  <input className="input" value={moon.name} onChange={(e) => setMoon(moon.id, { name: e.target.value })} placeholder="e.g. Selûne" />
+                </Field>
+                <Field label="Cycle (days)">
+                  <input className="input input--narrow input--number" type="number" min="1" step="0.01" defaultValue={moon.cycle} key={moon.cycle} onBlur={(e) => setCycle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} title="Days from one new moon to the next" />
+                </Field>
+                <button className="btn btn--ghost btn--icon btn--sm moon-editor__remove" onClick={() => remove(moon)} title="Remove moon" aria-label={`Remove ${moon.name}`}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+              <div className="field">
+                <span className="field__label">Phases ({moon.phases.length})</span>
+                <TagListEditor
+                  label="phase"
+                  values={moon.phases}
+                  onChange={(phases) => setMoon(moon.id, { phases })}
+                />
+                <span className="field__hint">In order, starting with the new moon; they split the cycle evenly. Click one to rename it, drag to reorder.</span>
+              </div>
+              <div className="moon-editor__today">
+                <span className="muted small">Today in {campaign.name}:</span>
+                <span className="moon-editor__phase">
+                  <Autocomplete
+                    key={`${moon.id}-${now.phaseIndex}-${moon.phases.join('|')}`}
+                    label={`${moon.name} today`}
+                    value={now.phaseIndex}
+                    onChange={(i) => setMoon(moon.id, (m) => ({ offset: offsetFor(m, today, middleOfPhase(m, i)) }))}
+                    options={moon.phases.map((p, i) => ({ value: i, label: p || `Phase ${i + 1}` }))}
+                  />
+                </span>
+                <span className="muted small">day</span>
+                <input
+                  className="input input--narrow input--number"
+                  type="number"
+                  min="1"
+                  max={Math.ceil(moon.cycle)}
+                  key={`${moon.id}-${now.dayOfCycle}`}
+                  defaultValue={now.dayOfCycle}
+                  onBlur={(e) => {
+                    const day = Math.max(1, Math.min(Math.ceil(moon.cycle), Math.round(Number(e.target.value) || 1)))
+                    if (day !== now.dayOfCycle) setMoon(moon.id, (m) => ({ offset: offsetFor(m, today, day) }))
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                  aria-label={`Day of ${moon.name}’s cycle today`}
+                />
+                <span className="muted small">of {moon.cycle}</span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="row">
+        <button className="btn btn--subtle btn--sm" onClick={() => updateWorld((w) => ({ moons: [...w.moons, newMoon(w.moons.length + 1)] }))}>
+          <Plus size={14} /> Add moon
+        </button>
+      </div>
+    </section>
   )
 }

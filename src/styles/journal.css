@@ -382,3 +382,37 @@
   width: 130px;
   flex: none;
 }
+
+/* The world's moons under the month (lib/moon.js) */
+.month-view__moons {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border);
+}
+
+.month-view__moons ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.month-view__moon {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.month-view__moon .grow {
+  display: grid;
+  min-width: 0;
+}
+
+.month-view__moon-phase {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}

@@ -61,7 +61,8 @@ function fromServer(server) {
   return { campaign, synced }
 }
 
-const worldDirty = (world, synced) => !!world && !!synced && world.id === synced.id && (world.name !== synced.name || world.calendar !== synced.calendar)
+const worldDirty = (world, synced) =>
+  !!world && !!synced && world.id === synced.id && (world.name !== synced.name || world.calendar !== synced.calendar || world.moons !== synced.moons)
 
 const isDirty = (campaign, synced) =>
   !!campaign && !!synced && campaign.id === synced.id && (campaign.name !== synced.name || SECTIONS.some((key) => campaign[key] !== synced.sections[key]))
@@ -117,7 +118,7 @@ export function CampaignProvider({ children }) {
   const refreshRef = useRef(null)
 
   const takeWorld = useCallback((next) => {
-    worldSynced.current = next && { id: next.id, name: next.name, calendar: next.calendar, version: next.version }
+    worldSynced.current = next && { id: next.id, name: next.name, calendar: next.calendar, moons: next.moons, version: next.version }
     worldRef.current = next
     setWorld(next)
     setWorldSaveState('saved')
@@ -241,6 +242,7 @@ export function CampaignProvider({ children }) {
           result = await api.saveWorld(current.id, {
             ...(current.name !== base.name && { name: current.name }),
             ...(current.calendar !== base.calendar && { calendar: current.calendar }),
+            ...(current.moons !== base.moons && { moons: current.moons }),
             baseVersion: base.version,
           })
         } catch (error) {
@@ -256,10 +258,10 @@ export function CampaignProvider({ children }) {
           return false
         }
         const stillEditing = worldRef.current !== current
-        worldSynced.current = { id: current.id, name: current.name, calendar: current.calendar, version: result.world.version }
+        worldSynced.current = { id: current.id, name: current.name, calendar: current.calendar, moons: current.moons, version: result.world.version }
         if (!stillEditing) {
           // The server's copy (cleaned up) becomes ours.
-          worldSynced.current = { ...worldSynced.current, name: result.world.name, calendar: result.world.calendar }
+          worldSynced.current = { ...worldSynced.current, name: result.world.name, calendar: result.world.calendar, moons: result.world.moons }
           worldRef.current = result.world
           setWorld(result.world)
         }
@@ -285,7 +287,7 @@ export function CampaignProvider({ children }) {
     worldTimer.current = setTimeout(flushWorld, SAVE_DELAY)
   }, [world, flushWorld])
 
-  /** Changes the active campaign's world: { name?, calendar? }. */
+  /** Changes the active campaign's world: { name?, calendar?, moons? }, or a function of it. */
   const updateWorld = useCallback((patch) => {
     setWorld((current) => (current ? { ...current, ...(typeof patch === 'function' ? patch(current) : patch) } : current))
   }, [])

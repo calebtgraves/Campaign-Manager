@@ -42,7 +42,20 @@ export function cleanCalendar(calendar) {
   return { ...calendar, months: months.map((m) => ({ ...m, days: Number(m.days) })), weekdays, yearSuffix, coldest }
 }
 
-/** The app's world shape: { id, name, version, createdAt, calendar }. */
+/** Checks a world's moons (lib/moon.js) and returns them in the stored shape. */
+export function cleanMoons(moons) {
+  if (!Array.isArray(moons) || moons.length > 20) throw invalid('A world can have up to 20 moons')
+  return moons.map((m, i) => {
+    const cycle = Number(m?.cycle)
+    if (!m || typeof m.name !== 'string') throw invalid(`Moon ${i + 1} needs a name`)
+    if (!Number.isFinite(cycle) || cycle < 1 || cycle > 10000) throw invalid(`${m.name || `Moon ${i + 1}`}’s cycle must be between 1 and 10,000 days`)
+    if (!Array.isArray(m.phases) || !m.phases.length || m.phases.length > 32 || m.phases.some((p) => typeof p !== 'string')) throw invalid(`${m.name || `Moon ${i + 1}`} needs 1 to 32 phase names`)
+    const offset = Number(m.offset) || 0
+    return { id: typeof m.id === 'string' && m.id ? m.id.slice(0, 40) : uid(), name: m.name.slice(0, 60), cycle: Math.round(cycle * 100) / 100, phases: m.phases.map((p) => p.slice(0, 40)), offset: ((offset % cycle) + cycle) % cycle }
+  })
+}
+
+/** The app's world shape: { id, name, version, createdAt, calendar, moons }. */
 function toWorld(row) {
   return { id: row.id, name: row.name, version: row.version, createdAt: row.createdAt, ...migrateWorldData(JSON.parse(row.data)) }
 }
@@ -155,20 +168,22 @@ export async function createWorld(db, userId, { name, calendar } = {}) {
  * Renames a world or changes its calendar. When the calendar changes, every campaign
  * set in it keeps its date (lib/calendar.js convertCalendarTime), in the same batch.
  *
- * changes: { name?, calendar?, baseVersion? }. With baseVersion, nothing is saved if
+ * changes: { name?, calendar?, moons?, baseVersion? }. With baseVersion, nothing is saved if
  * the world changed since; the result then carries the current world and saved: false.
  * Returns { saved, world }.
  */
-export async function saveWorld(db, userId, worldId, { name, calendar, baseVersion } = {}) {
+export async function saveWorld(db, userId, worldId, { name, calendar, moons, baseVersion } = {}) {
   const nextName = name === undefined ? undefined : cleanWorldName(name)
   const nextCalendar = calendar === undefined ? undefined : cleanCalendar(calendar)
+  const nextMoons = moons === undefined ? undefined : cleanMoons(moons)
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * (15 + Math.random() * 35)))
     const row = await ownedWorldRow(db, userId, worldId)
     const current = toWorld(row)
     if (baseVersion !== undefined && baseVersion !== row.version) return { saved: false, world: current }
     const calendarChanged = nextCalendar && !sameCalendar(current.calendar, nextCalendar)
-    if ((nextName === undefined || nextName === current.name) && !calendarChanged) return { saved: true, world: current }
+    const moonsChanged = nextMoons && JSON.stringify(nextMoons) !== JSON.stringify(current.moons)
+    if ((nextName === undefined || nextName === current.name) && !calendarChanged && !moonsChanged) return { saved: true, world: current }
 
     const now = Date.now()
     // Guards first: json('') is an error in SQLite, so a moved version rolls the whole batch back.
@@ -189,7 +204,7 @@ export async function saveWorld(db, userId, worldId, { name, calendar, baseVersi
         dates.push([s.campaignId, { now: convertCalendarTime(data.now, current.calendar, nextCalendar) }])
       }
     }
-    const data = { ...JSON.parse(row.data), calendar: nextCalendar && calendarChanged ? nextCalendar : current.calendar }
+    const data = { ...JSON.parse(row.data), calendar: nextCalendar && calendarChanged ? nextCalendar : current.calendar, moons: moonsChanged ? nextMoons : current.moons }
     statements.push(
       db
         .prepare('UPDATE "world" SET "name" = ?, "data" = ?, "version" = "version" + 1, "updatedAt" = ? WHERE "id" = ?')

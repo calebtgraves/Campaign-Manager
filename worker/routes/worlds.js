@@ -4,7 +4,7 @@
  *
  *   GET    /       the user's worlds, each with its campaigns ({ id, name })
  *   POST   /       a new world  { name, calendar? }  (the real-world calendar by default)
- *   PATCH  /:id    rename it or change its calendar  { name?, calendar?, baseVersion? } -> { saved, world }
+ *   PATCH  /:id    rename it or change its calendar or moons  { name?, calendar?, moons?, baseVersion? } -> { saved, world }
  *   DELETE /:id    delete an empty world (a user keeps at least one)
  */
 import { Hono } from 'hono'
