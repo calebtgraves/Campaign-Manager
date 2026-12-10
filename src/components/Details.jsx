@@ -553,14 +553,14 @@ function FactionDetail({ id }) {
   const members = (faction.members || []).map((nid) => campaign.npcs.find((n) => n.id === nid)).filter(Boolean)
   const places = [faction.headquarters, ...(faction.activeIn || []).filter((p) => p !== faction.headquarters)].map((pid) => findPlace(campaign, pid)).filter(Boolean)
   const related = (kind) => (faction.relations || []).filter((r) => r.kind === kind).map((r) => findFaction(campaign, r.id)).filter(Boolean)
-  const characters = campaign.party.filter((m) => faction.standing?.characters?.[m.id] !== undefined)
-  const party = standingOf(faction, 'party')
+  const characters = campaign.party
+  const party = standingOf(faction, 'party', campaign.party)
   return (
     <div className="item-detail">
       <p className="muted small">{factionTagline(faction)}</p>
       <FactGrid
         facts={[
-          ['Party standing', `${signed(party)} (${standingLabel(party)})`],
+          [characters.length ? 'Party standing (average)' : 'Party standing', `${signed(party)} (${standingLabel(party)})`],
           ...characters.map((m) => [m.name, `${signed(standingOf(faction, m.id))} (${standingLabel(standingOf(faction, m.id))})`]),
         ]}
       />

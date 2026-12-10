@@ -15,7 +15,7 @@
  *   reputation, secret, notes, locked: [fields], people: { leader: person },
  *   headquarters: locationId | null, activeIn: [locationIds], members: [npcIds],
  *   relations: [{ id: factionId, kind: 'ally' | 'rival' }]   (kept on both sides),
- *   standing: { party: n, characters: { [partyMemberId]: n } }   (-100 to 100),
+ *   standing: { party: n, characters: { [partyMemberId]: n } }   (-100 to 100; see standingOf),
  * }]
  */
 import { generateName } from './npc'
@@ -51,8 +51,39 @@ export function standingLabel(n) {
   return 'Allied'
 }
 
-/** A faction's standing with the party ('party') or one character (their party id). */
-export const standingOf = (faction, who) => (who === 'party' ? faction.standing?.party : faction.standing?.characters?.[who]) ?? 0
+/*
+ * Standing. Each character has their own score. The party's standing is the average of
+ * its characters' scores (rounded), not stored. standing.party is the baseline: where a
+ * character starts before they have a score of their own (someone who joins later, or a
+ * character from before party standing became an average, when it was its own number).
+ * A change for the party changes every character (and the baseline) by the same amount,
+ * so the average moves by that amount too, unless someone hits -100 or 100.
+ */
+const characterStanding = (faction, id) => faction.standing?.characters?.[id] ?? faction.standing?.party ?? 0
+
+/**
+ * A faction's standing with the party ('party') or one character (their party id).
+ * party: the campaign's party (campaign.party), needed for the party's average; with
+ * nobody in the party, the party's standing is the baseline.
+ */
+export function standingOf(faction, who, party = []) {
+  if (who !== 'party') return characterStanding(faction, who)
+  if (!party.length) return faction.standing?.party ?? 0
+  return Math.round(party.reduce((sum, m) => sum + characterStanding(faction, m.id), 0) / party.length)
+}
+
+/**
+ * A faction's standing after a change for the party or one character: by delta, or to value.
+ * For the party, every character (and the baseline) moves. Returns the new standing object.
+ */
+export function standingChanged(faction, who, party, { delta, value }) {
+  const move = (n) => clampStanding(value !== undefined && value !== null ? value : n + (Number(delta) || 0))
+  const base = faction.standing?.party ?? 0
+  const characters = { ...(faction.standing?.characters || {}) }
+  if (who !== 'party') return { party: base, characters: { ...characters, [who]: move(characterStanding(faction, who)) } }
+  for (const m of party) characters[m.id] = move(characterStanding(faction, m.id))
+  return { party: move(base), characters }
+}
 
 const cap = (s = '') => s.charAt(0).toUpperCase() + s.slice(1)
 const fill = (form, values) => form.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '')

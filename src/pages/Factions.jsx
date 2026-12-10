@@ -27,6 +27,7 @@ import {
   leaderToNpc,
   reconcileFaction,
   rollFactionField,
+  standingChanged,
   standingLabel,
   standingOf,
   STANDING_MAX,
@@ -108,7 +109,7 @@ function Tree({ campaign, parentId, activeId, onOpen, onRemove, depth = 0, visib
   return (
     <ul className={cx('loc-tree', depth > 0 ? 'loc-tree--nested' : 'loc-tree--top')}>
       {kids.map((f) => {
-        const party = standingOf(f, 'party')
+        const party = standingOf(f, 'party', campaign.party)
         return (
           <li key={f.id}>
             <div className={cx('loc-tree__item', activeId === f.id && 'is-active')}>
@@ -138,13 +139,18 @@ function StandingModal({ open, faction, who: initialWho, party, onClose, onSave 
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   if (!faction) return null
-  const current = standingOf(faction, who)
+  const forParty = who === 'party' && party.length > 0
+  const current = standingOf(faction, who, party)
   const n = Number(amount)
   const valid = amount !== '' && Number.isFinite(n)
-  const after = valid ? Math.max(STANDING_MIN, Math.min(STANDING_MAX, Math.round(mode === 'by' ? current + n : n))) : current
+  const change = mode === 'by' ? { delta: Math.round(n) } : { value: Math.round(n) }
+  // What it would be after: for the party, everyone moves and the average follows.
+  const next = valid ? { ...faction, standing: standingChanged(faction, who, party, change) } : faction
+  const after = standingOf(next, who, party)
+  const changes = valid && (after !== current || (forParty && party.some((m) => standingOf(next, m.id) !== standingOf(faction, m.id))))
   const submit = (e) => {
     e?.preventDefault()
-    if (!valid || after === current) return
+    if (!changes) return
     onSave(who, mode === 'by' ? { delta: Math.round(n), reason } : { value: Math.round(n), reason })
   }
   return (
@@ -158,15 +164,15 @@ function StandingModal({ open, faction, who: initialWho, party, onClose, onSave 
           <button className="btn btn--ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn--primary" onClick={submit} disabled={!valid || after === current}>
+          <button className="btn btn--primary" onClick={submit} disabled={!changes}>
             Save change
           </button>
         </>
       }
     >
       <form className="stack" onSubmit={submit}>
-        <Field label="Whose standing">
-          <Autocomplete label="Whose standing" value={who} onChange={setWho} options={[{ value: 'party', label: 'The party' }, ...party.map((m) => ({ value: m.id, label: m.name, meta: 'Character' }))]} />
+        <Field label="Whose standing" hint={forParty ? 'The party’s standing is the average of its characters’. A change for the party changes everyone’s.' : undefined}>
+          <Autocomplete label="Whose standing" value={who} onChange={setWho} options={[{ value: 'party', label: 'The party', meta: party.length ? 'Everyone' : undefined }, ...party.map((m) => ({ value: m.id, label: m.name, meta: 'Character' }))]} />
         </Field>
         <Segmented
           label="Change"
@@ -177,7 +183,7 @@ function StandingModal({ open, faction, who: initialWho, party, onClose, onSave 
             { value: 'to', label: 'Set to' },
           ]}
         />
-        <Field label={mode === 'by' ? 'Amount (negative to lower it)' : 'New standing'} hint={`Now ${current}${valid && after !== current ? `, then ${after} (${standingLabel(after)})` : ''}. From ${STANDING_MIN} to ${STANDING_MAX}.`}>
+        <Field label={mode === 'by' ? 'Amount (negative to lower it)' : 'New standing'} hint={`${forParty ? 'Average now' : 'Now'} ${current}${changes ? `, then ${after} (${standingLabel(after)})` : ''}. From ${STANDING_MIN} to ${STANDING_MAX}.`}>
           <input className="input" type="number" min={mode === 'to' ? STANDING_MIN : undefined} max={mode === 'to' ? STANDING_MAX : undefined} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={mode === 'by' ? 'e.g. 10 or -15' : String(current)} autoFocus />
         </Field>
         <Field label="Why (for the journal)">
@@ -605,11 +611,14 @@ export default function Factions() {
                   </div>
                   <ul className="fac-standing__list">
                     {[{ id: 'party', name: 'The party' }, ...campaign.party].map((m) => {
-                      const value = standingOf(shown, m.id)
+                      const value = standingOf(shown, m.id, campaign.party)
                       return (
                         <li key={m.id} className={cx(m.id === 'party' && 'is-party', m.active === false && 'is-away')}>
                           <button className="fac-standing__row" onClick={() => setStandingFor(m.id)} title={`Change ${m.id === 'party' ? 'the party’s' : `${m.name}’s`} standing`}>
-                            <span className="fac-standing__who">{m.name}</span>
+                            <span className="fac-standing__who">
+                              {m.name}
+                              {m.id === 'party' && campaign.party.length > 0 && <span className="faint small"> (average)</span>}
+                            </span>
                             <StandingBar value={value} />
                             <span className={cx('fac-score', value > 0 && 'is-up', value < 0 && 'is-down')}>{value > 0 ? `+${value}` : value}</span>
                             <span className="fac-standing__label faint small">{standingLabel(value)}</span>

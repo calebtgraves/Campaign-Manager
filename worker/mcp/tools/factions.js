@@ -65,7 +65,7 @@ const summary = (campaign, f) => ({
   name: f.name,
   kind: f.kind || null,
   partOf: f.parentId ? factionPath(campaign, findFaction(campaign, f.parentId) || { id: '?', name: '?' }) : null,
-  partyStanding: standingOf(f, 'party'),
+  partyStanding: standingOf(f, 'party', campaign.party),
   subfactions: childFactions(campaign, f.id).length,
 })
 
@@ -85,7 +85,7 @@ function detail(campaign, f) {
     allies: related('ally'),
     rivals: related('rival'),
     standing: {
-      party: { value: standingOf(f, 'party'), label: standingLabel(standingOf(f, 'party')) },
+      party: { value: standingOf(f, 'party', campaign.party), label: standingLabel(standingOf(f, 'party', campaign.party)), isAverageOfCharacters: campaign.party.length > 0 },
       characters: campaign.party.map((m) => ({ characterId: m.id, name: m.name, value: standingOf(f, m.id), label: standingLabel(standingOf(f, m.id)) })),
     },
     subfactions: childFactions(campaign, f.id).map(ref),
@@ -262,7 +262,7 @@ export default function register({ tool, read, change, env, origin }) {
     {
       write: true,
       title: 'Change standing with a faction',
-      description: `Changes how a faction regards the party as a whole, or one character: by an amount (change) or to a number (setTo), from ${STANDING_MIN} to ${STANDING_MAX}. Logged in the journal with the reason, as on the Factions page. Give exactly one of change and setTo.`,
+      description: `Changes how a faction regards one character, or the whole party: by an amount (change) or to a number (setTo), from ${STANDING_MIN} to ${STANDING_MAX}. The party’s standing is the average of its characters’ standings, so a change for "party" changes every character by that amount (or sets them all to setTo) and the average follows. Logged in the journal with the reason, as on the Factions page. Give exactly one of change and setTo.`,
       inputSchema: z.object({
         campaignId,
         factionId: z.string(),
@@ -277,11 +277,13 @@ export default function register({ tool, read, change, env, origin }) {
       const { result } = await change(id, (c) => {
         const faction = findOrThrow(c, factionId)
         if (who !== 'party' && !c.party.some((m) => m.id === who)) throw new ToolError(`No character with id “${who}”. Use list_party, or "party" for the whole party.`)
-        const before = standingOf(faction, who)
+        const before = standingOf(faction, who, c.party)
         const next = withStandingChanged(c, factionId, who, { delta, value: setTo, reason })
-        const after = standingOf(findFaction(next, factionId), who)
-        const name = who === 'party' ? 'the party' : c.party.find((m) => m.id === who).name
-        return { campaign: next, result: { faction: faction.name, who: name, before, after, label: standingLabel(after), logged: after !== before } }
+        const updated = findFaction(next, factionId)
+        const after = standingOf(updated, who, c.party)
+        const name = who === 'party' ? 'the party (average)' : c.party.find((m) => m.id === who).name
+        const characters = who === 'party' ? c.party.map((m) => ({ name: m.name, before: standingOf(faction, m.id), after: standingOf(updated, m.id) })) : undefined
+        return { campaign: next, result: { faction: faction.name, who: name, before, after, label: standingLabel(after), characters, logged: next !== c } }
       })
       return result
     },

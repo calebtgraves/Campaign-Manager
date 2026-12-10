@@ -8,7 +8,7 @@ import { defeatedXp, emptyCombat } from './combat'
 import { pileToText } from './loot'
 import { npcTagline } from './npc'
 import { descendantIds, findPlace, placePath, placeTagline } from './location'
-import { clampStanding, findFaction, standingOf, subfactionIds } from './faction'
+import { findFaction, standingChanged, standingOf, subfactionIds } from './faction'
 import { clamp, uid } from './util'
 
 /** Adds a journal entry stamped with real and in-game time (newest first). */
@@ -236,28 +236,39 @@ export function withFactionRelation(campaign, aId, bId, kind) {
 
 /**
  * Changes a faction's standing with the party (`who` = 'party') or one character (their
- * party id): by `delta`, or to `value`. Clamped to -100..100 and logged in the journal
- * with the reason. Returns the campaign unchanged if nothing moved.
+ * party id): by `delta`, or to `value`. For the party, every character's standing changes,
+ * and the party's (their average) follows (lib/faction.js standingOf). Clamped to -100..100
+ * and logged in the journal with the reason. Returns the campaign unchanged if nothing moved.
  */
 export function withStandingChanged(campaign, factionId, who, { delta, value, reason = '' }) {
   const faction = findFaction(campaign, factionId)
   if (!faction) return campaign
   const member = who === 'party' ? null : campaign.party.find((m) => m.id === who)
   if (who !== 'party' && !member) return campaign
-  const before = standingOf(faction, who)
-  const after = clampStanding(value !== undefined && value !== null ? value : before + (Number(delta) || 0))
-  if (after === before) return campaign
-  const standing = { party: faction.standing?.party ?? 0, characters: { ...(faction.standing?.characters || {}) } }
-  if (who === 'party') standing.party = after
-  else standing.characters[who] = after
+  const before = standingOf(faction, who, campaign.party)
+  const standing = standingChanged(faction, who, campaign.party, { delta, value })
+  const after = standingOf({ ...faction, standing }, who, campaign.party)
+  const moved = who === 'party' ? campaign.party.some((m) => standingOf({ ...faction, standing }, m.id) !== standingOf(faction, m.id)) || after !== before : after !== before
+  if (!moved) return campaign
   const next = withFactions(
     campaign,
     campaign.factions.map((f) => (f.id === factionId ? { ...f, standing } : f)),
   )
-  const change = after - before
+  const signed = (n) => `${n > 0 ? '+' : ''}${n}`
+  if (!member && campaign.party.length) {
+    // The whole party: what was asked for, the new average, and where everyone now stands.
+    const asked = value !== undefined && value !== null ? `everyone set to ${after}` : `everyone ${signed(Math.round(Number(delta) || 0))}`
+    const each = campaign.party.map((m) => `${m.name} ${signed(standing.characters[m.id])}`).join(' · ')
+    return withLogEntry(next, {
+      type: 'faction',
+      title: `${faction.name}: the party, ${asked} (average now ${signed(after)})`,
+      body: [reason.trim(), each].filter(Boolean).join('\n\n'),
+      factionId,
+    })
+  }
   return withLogEntry(next, {
     type: 'faction',
-    title: `${faction.name}: ${member ? member.name : 'the party'} ${change > 0 ? '+' : ''}${change} (now ${after})`,
+    title: `${faction.name}: ${member ? member.name : 'the party'} ${signed(after - before)} (now ${after})`,
     body: reason.trim(),
     factionId,
   })
