@@ -2,12 +2,13 @@
  * The campaign model, shared by the app (src/state/CampaignContext.jsx) and the
  * Worker (worker/domain/campaigns.js), so both build and upgrade campaigns the same way.
  *
- * A campaign is { id, name, createdAt, ...sections }. On the server each section
+ * A campaign is { id, name, createdAt, worldId, ...sections }. Its calendar section holds only
+ * its date ({ now }); the months and seasons belong to its world (lib/world.js withWorld). On the server each section
  * is its own versioned row (see migrations/0002_campaigns.sql); SECTIONS lists them.
  * Any new campaign field must be added to newCampaign() and migrate(), and if it's
  * a new top-level key, to SECTIONS.
  */
-import { convertCalendarTime, DEFAULT_CALENDAR, defaultStartMinutes, isLegacyDefaultCalendar } from './calendar'
+import { defaultStartMinutes } from './calendar'
 import { emptyCombat } from './combat'
 import { defaultLootConfig } from './loot'
 import { uid } from './util'
@@ -34,7 +35,7 @@ export function newCampaign(name = 'My Campaign') {
     npcs: [],
     loot: { piles: [], customItems: [], config: defaultLootConfig(0), draft: null },
     journal: { entries: [], session: 0 },
-    calendar: { config: DEFAULT_CALENDAR, now: defaultStartMinutes() },
+    calendar: { now: defaultStartMinutes() }, // the date; the calendar's layout comes from the world (lib/world.js)
     locations: { places: [], partyAt: null, weather: {} }, // countries, regions, cities, towns; where the party is; the DM's weather changes (lib/location.js, lib/weather.js)
     factions: [], // guilds, cults, houses and their subfactions, with the party's standing (lib/faction.js)
     homebrew: { monsters: [], spells: [] }, // stat blocks and spells pasted in or written by the DM (same shapes as the SRD API)
@@ -59,21 +60,13 @@ export function migrate(campaign) {
     combat: { ...base.combat, ...campaign.combat },
     loot: { ...base.loot, ...campaign.loot, config: { ...base.loot.config, ...campaign.loot?.config } },
     journal: { ...base.journal, ...campaign.journal },
-    calendar: migrateCalendar({ ...base.calendar, ...campaign.calendar }),
+    // Before worlds the calendar's layout was stored here too; worlds were made from it (worker/domain/worlds.js).
+    calendar: { now: Number.isFinite(campaign.calendar?.now) ? campaign.calendar.now : base.calendar.now },
     npcs: (campaign.npcs || []).map(migrateNpc),
     homebrew: { ...base.homebrew, ...campaign.homebrew },
     locations: migrateLocations({ ...base.locations, ...campaign.locations }),
     factions: campaign.factions || [],
   }
-}
-
-/**
- * Campaigns still on the old fantasy default calendar move to the real-world
- * months, keeping the same year, month number, day and time.
- */
-function migrateCalendar(calendar) {
-  if (!isLegacyDefaultCalendar(calendar.config)) return calendar
-  return { config: DEFAULT_CALENDAR, now: convertCalendarTime(calendar.now, calendar.config, DEFAULT_CALENDAR) }
 }
 
 /** Towns inside cities used to be allowed; those are now suburbs. */

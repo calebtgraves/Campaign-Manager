@@ -416,3 +416,35 @@ body.is-grabbing * {
 .season-strip__warm-text {
   color: rgb(232 135 58);
 }
+
+/* ---------- World settings ---------- */
+
+.world-campaigns,
+.world-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.world-campaigns li {
+  font-size: 0.92rem;
+}
+
+.world-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-height: 2.3rem;
+}
+
+.world-list li > .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

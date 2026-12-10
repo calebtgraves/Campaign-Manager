@@ -21,6 +21,7 @@ const Items = lazy(() => import('./pages/Items'))
 const Reference = lazy(() => import('./pages/Reference'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 const CampaignSettings = lazy(() => import('./pages/CampaignSettings'))
+const WorldSettings = lazy(() => import('./pages/WorldSettings'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 const page = (Component) => (
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="items" element={page(Items)} />
         <Route path="reference" element={page(Reference)} />
         <Route path="campaign-settings" element={page(CampaignSettings)} />
+        <Route path="world-settings" element={page(WorldSettings)} />
         <Route path="settings" element={page(SettingsPage)} />
         <Route path="*" element={page(NotFound)} />
       </Route>

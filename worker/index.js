@@ -22,6 +22,7 @@ import { buildMcpServer, SCOPES } from './mcp/server'
 import { getAuthorize, postAuthorize } from './oauth/authorize'
 import campaigns from './routes/campaigns'
 import library from './routes/library'
+import worlds from './routes/worlds'
 
 /* ---------- the app's API ---------- */
 
@@ -51,6 +52,7 @@ api.get('/me', (c) => {
 
 api.route('/campaigns', campaigns)
 api.route('/library', library)
+api.route('/worlds', worlds)
 
 api.all('*', (c) => c.json({ error: 'Not found' }, 404))
 

@@ -1,10 +1,15 @@
-/** Campaigns, campaign settings and the calendar (the Campaign settings page). */
+/**
+ * Campaigns, campaign settings, worlds and the calendar (the Campaign settings and
+ * World settings pages). The calendar's layout and seasons belong to the campaign's
+ * world (shared by every campaign set in it); the date belongs to the campaign.
+ */
 import { z } from 'zod'
-import { convertCalendarTime, formatGameDate, fromGameDate, toGameDate } from '../../../src/lib/calendar'
+import { formatGameDate, fromGameDate, toGameDate } from '../../../src/lib/calendar'
 import { newCampaign } from '../../../src/lib/campaign'
 import { shownEntries } from '../../../src/lib/campaignOps'
 import { COINS } from '../../../src/lib/loot'
 import { createCampaign, deleteCampaign, listCampaigns } from '../../domain/campaigns'
+import { createWorld, deleteWorld, listWorlds, moveCampaignToWorld, saveWorld, worldOfCampaign } from '../../domain/worlds'
 import { campaignId, combatState, entrySummary, partySummary, ToolError } from '../shared'
 
 const settingsView = (c) => ({
@@ -16,6 +21,8 @@ const settingsView = (c) => ({
   temperatureUnit: c.settings.temperatureUnit || 'F',
 })
 
+const worldView = (w) => ({ id: w.id, name: w.name, campaigns: w.campaigns?.map((c) => ({ id: c.id, name: c.name })), monthsInYear: w.calendar.months.length })
+
 const calendarView = (c) => ({
   now: formatGameDate(c.calendar.now, c.calendar.config),
   yearLabel: c.calendar.config.yearSuffix || '',
@@ -26,8 +33,74 @@ const calendarView = (c) => ({
 })
 
 export default function register({ tool, read, change, db, userId }) {
-  tool('list_campaigns', { title: 'List campaigns', description: 'The DM’s campaigns, with their ids.' }, async () =>
-    (await listCampaigns(db, userId)).map((c) => ({ id: c.id, name: c.name, role: c.role, partyCount: c.partyCount, journalEntries: c.journalCount })),
+  tool('list_campaigns', { title: 'List campaigns', description: 'The DM’s campaigns, with their ids and the world each is set in.' }, async () => {
+    const worlds = await listWorlds(db, userId)
+    return (await listCampaigns(db, userId)).map((c) => ({
+      id: c.id,
+      name: c.name,
+      role: c.role,
+      world: worlds.find((w) => w.id === c.worldId)?.name ?? null,
+      partyCount: c.partyCount,
+      journalEntries: c.journalCount,
+    }))
+  })
+
+  tool(
+    'list_worlds',
+    {
+      title: 'List worlds',
+      description:
+        'The DM’s worlds, with the campaigns set in each. A world is a step up from a campaign: several campaigns can be set in one world and share its calendar (months, weekdays, year label) and seasons. Each campaign keeps its own date, party, NPCs, places and everything else.',
+    },
+    async () => (await listWorlds(db, userId)).map(worldView),
+  )
+
+  tool(
+    'create_world',
+    {
+      write: true,
+      title: 'Create a world',
+      description: 'Creates a world with the real-world calendar and seasons. Change them with update_calendar on a campaign set in it; set a campaign in it with create_campaign or move_campaign_to_world.',
+      inputSchema: z.object({ name: z.string().min(1).max(80) }),
+    },
+    async ({ name }) => worldView(await createWorld(db, userId, { name })),
+  )
+
+  tool(
+    'rename_world',
+    { write: true, title: 'Rename a world', description: 'Renames one of the DM’s worlds (list_worlds gives ids).', inputSchema: z.object({ worldId: z.string(), name: z.string().min(1).max(80) }) },
+    async ({ worldId, name }) => worldView((await saveWorld(db, userId, worldId, { name })).world),
+  )
+
+  tool(
+    'delete_world',
+    {
+      write: true,
+      destructive: true,
+      title: 'Delete a world',
+      description: 'Deletes a world that has no campaigns set in it (its calendar and seasons go with it). The DM always keeps at least one world.',
+      inputSchema: z.object({ worldId: z.string() }),
+    },
+    async ({ worldId }) => {
+      await deleteWorld(db, userId, worldId)
+      return { deleted: worldId }
+    },
+  )
+
+  tool(
+    'move_campaign_to_world',
+    {
+      write: true,
+      title: 'Set a campaign in another world',
+      description:
+        'Sets a campaign in another of the DM’s worlds, so it uses that world’s calendar and seasons. Its date stays on the same day of the same month where the other calendar has one. Only the campaign’s owner can.',
+      inputSchema: z.object({ campaignId, worldId: z.string() }),
+    },
+    async ({ campaignId: id, worldId }) => {
+      const world = await moveCampaignToWorld(db, userId, id, worldId)
+      const c = await read(id)
+      return { world: world.name, inGameNow: formatGameDate(c.calendar.now, c.calendar.config) }
+    },
   )
 
   tool(
@@ -44,6 +117,7 @@ export default function register({ tool, read, change, db, userId }) {
       return {
         id: c.id,
         name: c.name,
+        world: { id: c.worldId, name: (await worldOfCampaign(db, c.id)).name },
         inGameNow: formatGameDate(c.calendar.now, c.calendar.config),
         session: c.journal.session,
         settings: settingsView(c),
@@ -60,10 +134,16 @@ export default function register({ tool, read, change, db, userId }) {
 
   tool(
     'create_campaign',
-    { write: true, title: 'Create a campaign', description: 'Starts a new, empty campaign.', inputSchema: z.object({ name: z.string().min(1).max(120) }) },
-    async ({ name }) => {
-      const created = await createCampaign(db, userId, newCampaign(name.trim()))
-      return { id: created.id, name: created.name }
+    {
+      write: true,
+      title: 'Create a campaign',
+      description:
+        'Starts a new, empty campaign set in one of the DM’s worlds (list_worlds). With one world it goes there; with several, ask the DM which world (or whether to create_world first) and pass worldId.',
+      inputSchema: z.object({ name: z.string().min(1).max(120), worldId: z.string().optional().describe('The world it’s set in; needed when the DM has more than one') }),
+    },
+    async ({ name, worldId }) => {
+      const created = await createCampaign(db, userId, newCampaign(name.trim()), { worldId })
+      return { id: created.id, name: created.name, world: created.world.name }
     },
   )
 
@@ -87,12 +167,13 @@ export default function register({ tool, read, change, db, userId }) {
     'get_campaign_settings',
     {
       title: 'Campaign settings and calendar',
-      description: 'The campaign’s options (initiative, creature HP, XP, coins) and its calendar (months, weekdays, year label, today’s date).',
+      description: 'The campaign’s options (initiative, creature HP, XP, coins), its world, and its calendar (months, weekdays, year label and seasons from the world; today’s date from the campaign).',
       inputSchema: z.object({ campaignId }),
     },
     async ({ campaignId: id }) => {
       const c = await read(id)
-      return { name: c.name, settings: settingsView(c), calendar: calendarView(c) }
+      const world = await worldOfCampaign(db, id)
+      return { name: c.name, settings: settingsView(c), world: { id: world.id, name: world.name }, calendar: calendarView(c) }
     },
   )
 
@@ -127,7 +208,7 @@ export default function register({ tool, read, change, db, userId }) {
       write: true,
       title: 'Change the calendar',
       description:
-        'Changes the in-world calendar: month names and lengths, weekday names, year label, and the coldest day of the year (where the weather’s seasons turn: the warmest day is half a year later, flipped in the southern hemisphere). Today’s date stays where it is (days past the end of a shorter month move to its last day). Send whole lists, not just changed entries.',
+        'Changes the calendar of the world this campaign is set in, so it changes for every campaign in that world (say so to the DM if there are others; list_worlds shows them): month names and lengths, weekday names, year label, and the coldest day of the year (where the weather’s seasons turn: the warmest day is half a year later, flipped in the southern hemisphere). Each campaign’s date stays where it is (days past the end of a shorter month move to its last day). Send whole lists, not just changed entries.',
       inputSchema: z.object({
         campaignId,
         yearLabel: z.string().max(20).optional().describe('Shown after the year, e.g. "DR"; empty for "Year N"'),
@@ -145,18 +226,22 @@ export default function register({ tool, read, change, db, userId }) {
       }),
     },
     async ({ campaignId: id, yearLabel, weekdays, months, coldestDay }) => {
-      const { campaign } = await change(id, (c) => {
-        const patch = Object.fromEntries(Object.entries({ yearSuffix: yearLabel, weekdays, months }).filter(([, v]) => v !== undefined))
-        if (coldestDay !== undefined) {
-          const list = months || c.calendar.config.months
-          if (coldestDay && !list[coldestDay.month - 1]) throw new ToolError(`There’s no month ${coldestDay.month}; this calendar has ${list.length}.`)
-          if (coldestDay && coldestDay.day > list[coldestDay.month - 1].days) throw new ToolError(`${list[coldestDay.month - 1].name} has only ${list[coldestDay.month - 1].days} days.`)
-          patch.coldest = coldestDay ? { month: coldestDay.month - 1, day: coldestDay.day } : null
-        }
-        const config = { ...c.calendar.config, ...patch }
-        return { ...c, calendar: { config, now: convertCalendarTime(c.calendar.now, c.calendar.config, config) } }
-      })
-      return calendarView(campaign)
+      const c = await read(id) // checks access
+      const world = await worldOfCampaign(db, id)
+      const patch = Object.fromEntries(Object.entries({ yearSuffix: yearLabel, weekdays, months }).filter(([, v]) => v !== undefined))
+      const list = months || world.calendar.months
+      if (coldestDay !== undefined) {
+        if (coldestDay && !list[coldestDay.month - 1]) throw new ToolError(`There’s no month ${coldestDay.month}; this calendar has ${list.length}.`)
+        if (coldestDay && coldestDay.day > list[coldestDay.month - 1].days) throw new ToolError(`${list[coldestDay.month - 1].name} has only ${list[coldestDay.month - 1].days} days.`)
+        patch.coldest = coldestDay ? { month: coldestDay.month - 1, day: coldestDay.day } : null
+      } else if (world.calendar.coldest) {
+        // Months changed under the coldest day: keep it inside the calendar.
+        const month = list[world.calendar.coldest.month]
+        patch.coldest = month ? { ...world.calendar.coldest, day: Math.min(world.calendar.coldest.day, month.days) } : null
+      }
+      const { world: saved } = await saveWorld(db, userId, world.id, { calendar: { ...world.calendar, ...patch } })
+      const fresh = await read(id) // its date moved onto the new calendar
+      return { world: saved.name, otherCampaignsInWorld: (await listWorlds(db, userId)).find((w) => w.id === saved.id)?.campaigns.filter((x) => x.id !== c.id).map((x) => x.name), ...calendarView(fresh) }
     },
   )
 

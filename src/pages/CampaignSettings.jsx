@@ -1,37 +1,55 @@
 /**
  * Campaign settings: options that belong to the current campaign only —
- * its name, table rules, world calendar, backup and deletion.
+ * its name, the world it's set in, table rules, backup and deletion. The calendar
+ * and seasons belong to the world (pages/WorldSettings.jsx).
  */
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarDays, Coins, Dices, Download, Plus, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react'
-import { convertCalendarTime, DEFAULT_CALENDAR, formatGameDate } from '../lib/calendar'
+import { CalendarDays, Coins, Dices, Download, Globe, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react'
+import { formatGameDate } from '../lib/calendar'
 import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
 import { withLibrary } from '../lib/library'
 import { useUi } from '../state/UiContext'
 import { Field, PageHeader, Segmented, Toggle } from '../components/ui'
 import CoinTypes from '../components/CoinTypes'
-import TagListEditor from '../components/TagListEditor'
-import SeasonStrip from '../components/SeasonStrip'
+import Autocomplete from '../components/Autocomplete'
 import '../styles/settings.css'
 
+const NEW_WORLD = '__new-world'
+
 export default function CampaignSettings() {
-  const { campaign, update, deleteCampaign } = useCampaign()
+  const { campaign, update, deleteCampaign, world, worlds, createWorld, moveToWorld } = useCampaign()
   const { library } = useLibrary()
-  const { toast, confirm } = useUi()
+  const { toast, confirm, promptText } = useUi()
   const navigate = useNavigate()
-  const { config } = campaign.calendar
 
   const setSetting = (patch) => update((c) => ({ ...c, settings: { ...c.settings, ...patch } }))
 
-  /** Changes the calendar while keeping today's in-game date where it is. */
-  const setCalendar = (patch) =>
-    update((c) => {
-      const nextConfig = { ...c.calendar.config, ...patch }
-      return { ...c, calendar: { config: nextConfig, now: convertCalendarTime(c.calendar.now, c.calendar.config, nextConfig) } }
-    })
-
-  const setMonth = (index, patch) => setCalendar({ months: config.months.map((m, i) => (i === index ? { ...m, ...patch } : m)) })
+  /** Sets this campaign in another world (or a new one), after asking. */
+  const changeWorld = async (worldId) => {
+    if (!worldId || worldId === world?.id) return
+    let target = worlds.find((w) => w.id === worldId)
+    if (worldId === NEW_WORLD) {
+      const name = await promptText({
+        title: 'New world',
+        message: `“${campaign.name}” will be set in it. It starts with the real-world calendar and seasons; change them in World settings.`,
+        label: 'World name',
+        placeholder: 'e.g. Eberron',
+        confirmLabel: 'Create world and move',
+      })
+      if (!name) return
+      target = await createWorld(name)
+      if (!target) return
+    } else {
+      const ok = await confirm({
+        title: `Move to “${target.name}”?`,
+        message: `“${campaign.name}” will use that world’s calendar and seasons. Its date stays on the same day of the same month where that calendar has one.`,
+        confirmLabel: 'Move campaign',
+      })
+      if (!ok) return
+    }
+    if (await moveToWorld(target.id)) toast(`“${campaign.name}” is now set in “${target.name}”`, { tone: 'success' })
+  }
 
   const exportCampaign = () => {
     // Backups include the homebrew library, so importing one anywhere brings its stat blocks, spells and items along.
@@ -82,72 +100,29 @@ export default function CampaignSettings() {
 
         <section className="card card--pad settings-section">
           <h2 className="card__title">
-            <CalendarDays size={18} /> World calendar
+            <Globe size={18} /> World
           </h2>
           <p className="muted small">
-            Starts as the real-world calendar. Rename months, change their lengths or add your own to match your world. Today in your world is{' '}
-            <strong>{formatGameDate(campaign.calendar.now, config)}</strong>, and it stays put while you edit.
+            The world sets the calendar and seasons; this campaign keeps its own date. Today in {campaign.name} is{' '}
+            <strong>{formatGameDate(campaign.calendar.now, campaign.calendar.config)}</strong>.
           </p>
-          <div className="form-grid">
-            <Field label="Year label" hint="Optional, e.g. “DR” or “Age of Ash”">
-              <input className="input" value={config.yearSuffix} onChange={(e) => setCalendar({ yearSuffix: e.target.value })} placeholder="None" />
-            </Field>
-          </div>
-          {/* A div, not <Field>'s <label>: a label would turn clicks on the chips into clicks on its first button. */}
-          <div className="field">
-            <span className="field__label">Weekdays ({config.weekdays.length})</span>
-            <TagListEditor label="weekday" values={config.weekdays} onChange={(weekdays) => setCalendar({ weekdays })} />
-            <span className="field__hint">Click a day to rename it, drag to reorder, × to remove. Enter or a comma adds a new one.</span>
-          </div>
-          <div className="month-editor">
-            {config.months.map((m, i) => (
-              <div key={i} className="month-editor__row">
-                <span className="faint mono small">{i + 1}</span>
-                <input className="input" value={m.name} onChange={(e) => setMonth(i, { name: e.target.value })} aria-label={`Month ${i + 1} name`} />
-                <input
-                  className="input input--narrow input--number"
-                  type="number"
-                  min="1"
-                  value={m.days}
-                  onChange={(e) => setMonth(i, { days: Math.max(1, Number(e.target.value) || 1) })}
-                  aria-label={`Days in ${m.name}`}
-                  title="Days in this month"
-                />
-                <button
-                  className="btn btn--ghost btn--icon btn--sm"
-                  disabled={config.months.length <= 1}
-                  onClick={() => setCalendar({ months: config.months.filter((_, j) => j !== i) })}
-                  title="Remove month"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+          {/* key: the dropdown starts again from the campaign's world after a move. */}
+          <Field label="Set in world" hint={worlds.length > 1 ? 'Moving keeps the date on the same day of the same month where the other calendar has one.' : undefined}>
+            <Autocomplete
+              key={world?.id}
+              value={world?.id}
+              onChange={changeWorld}
+              label="World"
+              options={[
+                ...worlds.map((w) => ({ value: w.id, label: w.name, meta: `${w.campaigns.length} campaign${w.campaigns.length === 1 ? '' : 's'}` })),
+                { value: NEW_WORLD, label: 'New world…', meta: 'real-world calendar' },
+              ]}
+            />
+          </Field>
           <div className="row">
-            <button className="btn btn--subtle btn--sm" onClick={() => setCalendar({ months: [...config.months, { name: `Month ${config.months.length + 1}`, days: 30 }] })}>
-              <Plus size={14} /> Add month
-            </button>
-            <button
-              className="btn btn--ghost btn--sm"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: 'Reset calendar?',
-                  message: 'Months and weekdays go back to the real-world calendar (January–December). Today’s date is kept.',
-                  confirmLabel: 'Reset',
-                })
-                if (ok) setCalendar(DEFAULT_CALENDAR)
-              }}
-            >
-              Reset to January–December
-            </button>
-          </div>
-          <div className="settings-divider" />
-          {/* A div, not <Field>'s <label>: the strip is dragged, and a label would forward clicks. */}
-          <div className="field">
-            <span className="field__label">Seasons</span>
-            <SeasonStrip config={config} onChange={(coldest) => setCalendar({ coldest })} />
-            <span className="field__hint">Drag the strip to move the seasons. These are the northern hemisphere's seasons; regions in the southern hemisphere automatically get them flipped.</span>
+            <Link className="btn btn--subtle btn--sm" to="/world-settings">
+              <CalendarDays size={14} /> Calendar and seasons
+            </Link>
           </div>
         </section>
 

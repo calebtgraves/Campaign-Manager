@@ -10,25 +10,21 @@ import { clearApiCache } from '../lib/api'
 import { readBackup } from '../lib/backup'
 import { timeAgo } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
+import { useNewCampaign } from '../state/useNewCampaign'
 import { useUi } from '../state/UiContext'
 import { Field, PageHeader, Segmented } from '../components/ui'
 import '../styles/settings.css'
 
 export default function SettingsPage() {
-  const { campaign, campaigns, createCampaign, switchCampaign, deleteCampaign, importCampaign, legacyCount, importLegacy } = useCampaign()
-  const { toast, confirm, promptText, themePreference, setThemePreference } = useUi()
+  const { campaign, campaigns, switchCampaign, deleteCampaign, importCampaign, legacyCount, importLegacy } = useCampaign()
+  const { toast, confirm, themePreference, setThemePreference } = useUi()
   const fileRef = useRef(null)
   const navigate = useNavigate()
+  const startCampaign = useNewCampaign()
 
   const newCampaign = async () => {
-    const name = await promptText({
-      title: 'New campaign',
-      message: 'Each campaign keeps its own party, encounters, NPCs, loot, journal and calendar.',
-      label: 'Campaign name',
-      placeholder: 'e.g. The Sunken Crown',
-      confirmLabel: 'Create campaign',
-    })
-    if (!name || !(await createCampaign(name))) return
+    const name = await startCampaign()
+    if (!name) return
     toast(`Started “${name}”`, { tone: 'success' })
     navigate('/campaign-settings') // a new campaign starts on its settings
   }

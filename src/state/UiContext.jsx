@@ -121,7 +121,9 @@ export function UiProvider({ children }) {
 
   /**
    * Asks for a line of text. Resolves the trimmed text, or null if cancelled.
-   * Options: { title, message, label, defaultValue, placeholder, confirmLabel }
+   * Options: { title, message, label, defaultValue, placeholder, confirmLabel, hideText,
+   * choice: { label, options, value, hint } }. With a choice (a dropdown under the text box)
+   * it resolves { text, choice } instead; hideText leaves out the text box.
    */
   const promptText = useCallback((options) => new Promise((resolve) => setDialog({ kind: 'prompt', ...options, resolve })), [])
 

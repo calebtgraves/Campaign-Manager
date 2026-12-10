@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { Castle, Feather, Moon, ScrollText, Sun, Swords, Upload, UserRound } from 'lucide-react'
 import { readBackup } from '../lib/backup'
 import { useCampaign } from '../state/CampaignContext'
+import { useNewCampaign } from '../state/useNewCampaign'
 import { useUi } from '../state/UiContext'
 import Toasts from '../components/Toasts'
 import { Ornaments } from '../components/ui'
@@ -20,7 +21,8 @@ const HIGHLIGHTS = [
 ]
 
 export default function Welcome() {
-  const { createCampaign, importCampaign } = useCampaign()
+  const { importCampaign } = useCampaign()
+  const startCampaign = useNewCampaign()
   const { toast, theme, setThemePreference } = useUi()
   const [name, setName] = useState('')
   const fileRef = useRef(null)
@@ -33,7 +35,7 @@ export default function Welcome() {
     if (!name.trim() || busy) return
     setBusy(true)
     // A new campaign starts on its settings (name, table rules, calendar, coins).
-    if (await createCampaign(name.trim())) navigate('/campaign-settings')
+    if (await startCampaign(name.trim())) navigate('/campaign-settings')
     else setBusy(false)
   }
 

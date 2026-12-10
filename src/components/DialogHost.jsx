@@ -5,15 +5,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { Field, Modal } from './ui'
+import Autocomplete from './Autocomplete'
 import { cx } from '../lib/util'
 
 export default function DialogHost({ dialog, onClose }) {
   const [text, setText] = useState('')
+  const [choice, setChoice] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const splitRef = useRef(null)
 
   useEffect(() => {
     if (dialog?.kind === 'prompt') setText(dialog.defaultValue || '')
+    setChoice(dialog?.choice?.value ?? null) // cleared on close too, so the next dialog's dropdown starts fresh
     setMenuOpen(false)
   }, [dialog])
 
@@ -28,12 +31,13 @@ export default function DialogHost({ dialog, onClose }) {
   if (!dialog) return null
   const { kind, title, message, confirmLabel, cancelLabel = 'Cancel', altLabel, tone, label, placeholder } = dialog
   const isPrompt = kind === 'prompt'
-  const canSubmit = !isPrompt || text.trim().length > 0
+  const withChoice = isPrompt && !!dialog.choice
+  const canSubmit = !isPrompt || ((dialog.hideText || text.trim().length > 0) && (!withChoice || choice != null))
 
   const submit = (event) => {
     event?.preventDefault()
     if (!canSubmit) return
-    onClose(isPrompt ? text.trim() : true)
+    onClose(withChoice ? { text: text.trim(), choice } : isPrompt ? text.trim() : true)
   }
 
   return (
@@ -82,9 +86,15 @@ export default function DialogHost({ dialog, onClose }) {
             <span>{message}</span>
           </p>
         )}
-        {isPrompt && (
+        {isPrompt && !dialog.hideText && (
           <Field label={label || 'Name'}>
             <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} autoFocus />
+          </Field>
+        )}
+        {/* Mounted once the dialog's starting choice is in, so the dropdown starts from it. */}
+        {withChoice && choice != null && (
+          <Field label={dialog.choice.label} hint={dialog.choice.hint}>
+            <Autocomplete value={choice} onChange={setChoice} options={dialog.choice.options} label={dialog.choice.label} />
           </Field>
         )}
         <button type="submit" hidden />

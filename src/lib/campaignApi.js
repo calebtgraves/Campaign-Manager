@@ -1,5 +1,5 @@
 /**
- * Client for /api/campaigns and /api/library (see worker/routes).
+ * Client for /api/campaigns, /api/worlds and /api/library (see worker/routes).
  * Every function throws an Error with a readable message on failure;
  * error.status holds the HTTP status (0 when the server couldn't be reached).
  */
@@ -28,12 +28,22 @@ async function request(path, { method = 'GET', body, keepalive, base = '/api/cam
 
 export const listCampaigns = () => request('')
 export const fetchCampaign = (id) => request(`/${encodeURIComponent(id)}`)
-/** { name, versions: { [section]: version } }, for noticing changes made elsewhere. */
+/** { name, versions: { [section]: version }, world: { id, version } }, for noticing changes made elsewhere. */
 export const fetchCampaignVersions = (id) => request(`/${encodeURIComponent(id)}/versions`)
-export const createCampaign = (campaign, { replace = false } = {}) => request('', { method: 'POST', body: { campaign, replace } })
+/** worldId: the world it's set in; needed when the user has several and the campaign brings no calendar. */
+export const createCampaign = (campaign, { replace = false, worldId } = {}) => request('', { method: 'POST', body: { campaign, replace, worldId } })
+/** Sets a campaign in another world (its date is kept). Resolves { world }. */
+export const moveCampaign = (id, worldId) => request(`/${encodeURIComponent(id)}/world`, { method: 'PUT', body: { worldId } })
 export const deleteCampaign = (id) => request(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
 /** changes: { name?, sections: { [section]: { data, baseVersion } } } */
 export const saveCampaign = (id, changes, options = {}) => request(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes, ...options })
+
+/** Worlds: [{ id, name, version, calendar, campaigns: [{ id, name }] }] */
+export const listWorlds = () => request('', { base: '/api/worlds' })
+export const createWorld = (world) => request('', { base: '/api/worlds', method: 'POST', body: world })
+/** changes: { name?, calendar?, baseVersion? } -> { saved, world } */
+export const saveWorld = (id, changes) => request(`/${encodeURIComponent(id)}`, { base: '/api/worlds', method: 'PATCH', body: changes })
+export const deleteWorld = (id) => request(`/${encodeURIComponent(id)}`, { base: '/api/worlds', method: 'DELETE' })
 
 /** The homebrew library: { sections: { monsters|spells|items: { data, version } } } */
 export const fetchLibrary = () => request('', { base: '/api/library' })

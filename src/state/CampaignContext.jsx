@@ -13,11 +13,17 @@
  * (another tab, device, or the MCP server), the server's copy wins and is
  * loaded in. Changes made elsewhere are pulled in as soon as the tab is focused,
  * and every few seconds while it's visible (a cheap versions check first).
+ *
+ * Worlds: every campaign is set in a world (lib/world.js), which holds the calendar's
+ * layout and seasons. The campaign stores only its date; the campaign given to pages
+ * has the world's calendar put back in (withWorld), so they read campaign.calendar.config
+ * as before. The world is edited with updateWorld() and saved the same debounced way.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { migrate, newCampaign, SECTIONS } from '../lib/campaign'
 import * as api from '../lib/campaignApi'
 import { uid } from '../lib/util'
+import { storedCalendar, withWorld } from '../lib/world'
 import { useAuth } from './AuthContext'
 import { useLibrary } from './LibraryContext'
 import { useUi } from './UiContext'
@@ -45,7 +51,7 @@ const SECTION_LABELS = {
 function fromServer(server) {
   const raw = { id: server.id, name: server.name, createdAt: server.createdAt }
   for (const [key, section] of Object.entries(server.sections)) raw[key] = section.data
-  const campaign = migrate(raw)
+  const campaign = { ...migrate(raw), worldId: server.worldId }
   const synced = { id: campaign.id, name: campaign.name, sections: {}, versions: {} }
   for (const key of SECTIONS) {
     // Track the migrated objects, so upgrading an old save doesn't count as a change.
@@ -55,12 +61,15 @@ function fromServer(server) {
   return { campaign, synced }
 }
 
+const worldDirty = (world, synced) => !!world && !!synced && world.id === synced.id && (world.name !== synced.name || world.calendar !== synced.calendar)
+
 const isDirty = (campaign, synced) =>
   !!campaign && !!synced && campaign.id === synced.id && (campaign.name !== synced.name || SECTIONS.some((key) => campaign[key] !== synced.sections[key]))
 
 const toSummary = (server) => ({
   id: server.id,
   name: server.name,
+  worldId: server.worldId,
   createdAt: server.createdAt,
   role: server.role,
   partyCount: server.sections?.party?.data?.length ?? 0,
@@ -92,12 +101,29 @@ export function CampaignProvider({ children }) {
   const [campaign, setCampaign] = useState(null)
   const [saveState, setSaveState] = useState('saved') // saved | pending | saving | error
   const [legacyCount, setLegacyCount] = useState(() => readLegacy()?.campaigns.length ?? 0)
+  const [world, setWorld] = useState(null) // the active campaign's world
+  const [worlds, setWorlds] = useState([]) // all the user's worlds, with their campaigns
+  const [worldSaveState, setWorldSaveState] = useState('saved')
 
   const campaignRef = useRef(null) // latest campaign, for the save loop
   const synced = useRef(null) // what the server has for the active campaign
   const saving = useRef(null) // the running save loop's promise
   const timer = useRef(null)
   const refreshing = useRef(false)
+  const worldRef = useRef(null) // latest world, for update() and the save loop
+  const worldSynced = useRef(null) // what the server has for it: { id, name, calendar, version }
+  const worldSaving = useRef(null)
+  const worldTimer = useRef(null)
+  const refreshRef = useRef(null)
+
+  const takeWorld = useCallback((next) => {
+    worldSynced.current = next && { id: next.id, name: next.name, calendar: next.calendar, version: next.version }
+    worldRef.current = next
+    setWorld(next)
+    setWorldSaveState('saved')
+  }, [])
+
+  const reloadWorlds = useCallback(() => api.listWorlds().then(setWorlds, () => {}), [])
 
   /** Makes a campaign from the server the active one. */
   const activate = useCallback(
@@ -106,10 +132,11 @@ export function CampaignProvider({ children }) {
       synced.current = next.synced
       campaignRef.current = next.campaign
       setCampaign(next.campaign)
+      if (server.world && (server.world.id !== worldSynced.current?.id || !worldDirty(worldRef.current, worldSynced.current))) takeWorld(server.world)
       setSaveState('saved')
       localStorage.setItem(activeKey, server.id)
     },
-    [activeKey],
+    [activeKey, takeWorld],
   )
 
   const deactivate = useCallback(() => {
@@ -198,13 +225,80 @@ export function CampaignProvider({ children }) {
     timer.current = setTimeout(flush, SAVE_DELAY)
   }, [campaign, flush])
 
+  /* ---------- the world ---------- */
+
+  /** Saves pending world changes now. Resolves true once saved. */
+  const flushWorld = useCallback(() => {
+    clearTimeout(worldTimer.current)
+    if (worldSaving.current) return worldSaving.current
+    const run = async () => {
+      while (worldDirty(worldRef.current, worldSynced.current)) {
+        const current = worldRef.current
+        const base = worldSynced.current
+        setWorldSaveState('saving')
+        let result
+        try {
+          result = await api.saveWorld(current.id, {
+            ...(current.name !== base.name && { name: current.name }),
+            ...(current.calendar !== base.calendar && { calendar: current.calendar }),
+            baseVersion: base.version,
+          })
+        } catch (error) {
+          setWorldSaveState('error')
+          if (error.status === 0 || error.status >= 500) worldTimer.current = setTimeout(flushWorld, RETRY_DELAY)
+          else toast(`Couldn’t save the world: ${error.message}`, { tone: 'danger', duration: 8000 })
+          return false
+        }
+        if (!result.saved) {
+          // Changed somewhere else first: take that copy.
+          takeWorld(result.world)
+          toast('The world’s settings changed somewhere else, so the latest version was loaded. Your most recent edit there wasn’t kept.', { duration: 8000 })
+          return false
+        }
+        const stillEditing = worldRef.current !== current
+        worldSynced.current = { id: current.id, name: current.name, calendar: current.calendar, version: result.world.version }
+        if (!stillEditing) {
+          // The server's copy (cleaned up) becomes ours.
+          worldSynced.current = { ...worldSynced.current, name: result.world.name, calendar: result.world.calendar }
+          worldRef.current = result.world
+          setWorld(result.world)
+        }
+        // A calendar change moves every campaign's date onto the new calendar on the server: pull that in.
+        if (current.calendar !== base.calendar) refreshRef.current?.()
+      }
+      setWorldSaveState('saved')
+      reloadWorlds()
+      return true
+    }
+    worldSaving.current = run().finally(() => {
+      worldSaving.current = null
+    })
+    return worldSaving.current
+  }, [toast, takeWorld, reloadWorlds])
+
+  // Save the world a moment after each change.
+  useEffect(() => {
+    worldRef.current = world
+    if (!worldDirty(world, worldSynced.current)) return
+    setWorldSaveState((s) => (s === 'saving' || s === 'error' ? s : 'pending'))
+    clearTimeout(worldTimer.current)
+    worldTimer.current = setTimeout(flushWorld, SAVE_DELAY)
+  }, [world, flushWorld])
+
+  /** Changes the active campaign's world: { name?, calendar? }. */
+  const updateWorld = useCallback((patch) => {
+    setWorld((current) => (current ? { ...current, ...(typeof patch === 'function' ? patch(current) : patch) } : current))
+  }, [])
+
   // Leaving the tab saves straight away; closing it with unsaved changes asks first.
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden' && isDirty(campaignRef.current, synced.current)) flush()
+      if (document.visibilityState === 'hidden' && worldDirty(worldRef.current, worldSynced.current)) flushWorld()
     }
     const onBeforeUnload = (event) => {
       if (saving.current || isDirty(campaignRef.current, synced.current)) event.preventDefault()
+      if (worldSaving.current || worldDirty(worldRef.current, worldSynced.current)) event.preventDefault()
     }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('beforeunload', onBeforeUnload)
@@ -212,15 +306,16 @@ export function CampaignProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [flush])
+  }, [flush, flushWorld])
 
   /* ---------- loading ---------- */
 
   const load = useCallback(async () => {
     setStatus('loading')
     try {
-      const list = await api.listCampaigns()
+      const list = await api.listCampaigns() // gives campaigns from before worlds a world first
       setSummaries(list)
+      reloadWorlds()
       const saved = localStorage.getItem(activeKey)
       const pick = list.find((c) => c.id === saved) || list[0]
       if (pick) activate(await api.fetchCampaign(pick.id))
@@ -230,7 +325,7 @@ export function CampaignProvider({ children }) {
       setLoadError(error)
       setStatus('error')
     }
-  }, [activeKey, activate, deactivate])
+  }, [activeKey, activate, deactivate, reloadWorlds])
 
   useEffect(() => {
     load()
@@ -246,12 +341,22 @@ export function CampaignProvider({ children }) {
     if (!current || refreshing.current || saving.current || isDirty(current, synced.current)) return
     refreshing.current = true
     try {
-      if (withList) api.listCampaigns().then(setSummaries, () => {})
-      const { name, versions } = await api.fetchCampaignVersions(current.id)
+      if (withList) {
+        api.listCampaigns().then(setSummaries, () => {})
+        reloadWorlds()
+      }
+      const { name, versions, world: worldVersion } = await api.fetchCampaignVersions(current.id)
       if (campaignRef.current?.id !== current.id || !synced.current) return
-      if (name === synced.current.name && SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
+      const worldMoved = !worldVersion || worldVersion.id !== worldSynced.current?.id || worldVersion.version !== worldSynced.current?.version
+      if (!worldMoved && name === synced.current.name && SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
       const [list, server] = await Promise.all([api.listCampaigns(), api.fetchCampaign(current.id)])
       setSummaries(list)
+      // The world (its calendar) changed elsewhere: take it, unless it's being edited here.
+      if (worldMoved && server.world && !worldSaving.current && !worldDirty(worldRef.current, worldSynced.current)) {
+        takeWorld(server.world)
+        if (server.worldId !== campaignRef.current.worldId) setCampaign((prev) => (prev?.id === current.id ? { ...prev, worldId: server.worldId } : prev))
+        reloadWorlds()
+      }
       // Skip if anything changed locally while we were fetching.
       if (campaignRef.current?.id !== current.id || saving.current || isDirty(campaignRef.current, synced.current)) return
       const changed = SECTIONS.filter((key) => (server.sections[key]?.version ?? 0) !== synced.current.versions[key])
@@ -277,7 +382,8 @@ export function CampaignProvider({ children }) {
     } finally {
       refreshing.current = false
     }
-  }, [load, toast])
+  }, [load, toast, takeWorld, reloadWorlds])
+  refreshRef.current = refresh
 
   // Check straight away when the tab comes back, and every few seconds while it's visible
   // (so changes show up even with the app side by side with an AI chat).
@@ -336,11 +442,17 @@ export function CampaignProvider({ children }) {
 
   /* ---------- editing ---------- */
 
+  /**
+   * fn gets the campaign as pages see it (with the world's calendar). Only the date of
+   * the calendar it returns is kept: the layout belongs to the world (updateWorld).
+   */
   const update = useCallback((fn) => {
     setCampaign((current) => {
       if (!current) return current
-      const next = fn(current)
-      return next === current ? current : next
+      const shown = withWorld(current, worldRef.current)
+      const next = fn(shown)
+      if (next === shown) return current
+      return { ...next, calendar: next.calendar === shown.calendar ? current.calendar : storedCalendar(next.calendar) }
     })
   }, [])
 
@@ -371,10 +483,13 @@ export function CampaignProvider({ children }) {
 
   /** Saves what's pending before leaving the active campaign. False (with a toast) if that failed. */
   const settle = useCallback(async () => {
-    if (await flush()) return true
+    if ((await flush()) && (await flushWorld())) return true
     toast('Your latest changes haven’t been saved yet. Check your connection and try again.', { tone: 'danger' })
     return false
-  }, [flush, toast])
+  }, [flush, flushWorld, toast])
+
+  // The campaign as pages see it: the world's calendar put in.
+  const shownCampaign = useMemo(() => withWorld(campaign, world), [campaign, world])
 
   // The campaign list, with the active campaign's live name and counts.
   const campaigns = useMemo(
@@ -387,24 +502,33 @@ export function CampaignProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      campaign,
+      campaign: shownCampaign,
       campaigns,
+      world,
+      worlds,
+      updateWorld,
       status,
       loadError,
-      saveState,
+      saveState: worldSaveState !== 'saved' && saveState !== 'error' ? worldSaveState : saveState,
       reload: load,
       update,
       addLog,
       advanceTime,
       legacyCount,
       importLegacy,
-      /** Creates a campaign and switches to it. Resolves true on success. */
-      async createCampaign(name) {
+      /**
+       * Creates a campaign and switches to it. Resolves true on success.
+       * worldId: the world it's set in (needed when there are several); or newWorldName
+       * to set it in a new world with the real-world calendar.
+       */
+      async createCampaign(name, { worldId, newWorldName } = {}) {
         if (!(await settle())) return false
         try {
-          const server = await api.createCampaign(newCampaign(name))
+          const inWorld = newWorldName ? (await api.createWorld({ name: newWorldName })).id : worldId
+          const server = await api.createCampaign(newCampaign(name), { worldId: inWorld })
           setSummaries((list) => [...list, toSummary(server)])
           activate(server)
+          reloadWorlds()
           return true
         } catch (error) {
           toast(`Couldn’t create the campaign: ${error.message}`, { tone: 'danger' })
@@ -421,12 +545,49 @@ export function CampaignProvider({ children }) {
           return false
         }
       },
+      /** Creates a world (real-world calendar). Resolves it, or null. */
+      async createWorld(name) {
+        try {
+          const created = await api.createWorld({ name })
+          await reloadWorlds()
+          return created
+        } catch (error) {
+          toast(`Couldn’t create the world: ${error.message}`, { tone: 'danger' })
+          return null
+        }
+      },
+      async deleteWorld(id) {
+        try {
+          await api.deleteWorld(id)
+          await reloadWorlds()
+          return true
+        } catch (error) {
+          toast(`Couldn’t delete the world: ${error.message}`, { tone: 'danger' })
+          return false
+        }
+      },
+      /** Sets the active campaign in another world; its date stays on the same day where it can. */
+      async moveToWorld(worldId) {
+        const current = campaignRef.current
+        if (!current || !(await settle())) return false
+        try {
+          await api.moveCampaign(current.id, worldId)
+          activate(await api.fetchCampaign(current.id))
+          setSummaries((list) => list.map((s) => (s.id === current.id ? { ...s, worldId } : s)))
+          reloadWorlds()
+          return true
+        } catch (error) {
+          toast(`Couldn’t move the campaign: ${error.message}`, { tone: 'danger' })
+          return false
+        }
+      },
       async deleteCampaign(id) {
         try {
           if (id === campaignRef.current?.id) clearTimeout(timer.current)
           await api.deleteCampaign(id)
           const rest = summaries.filter((c) => c.id !== id)
           setSummaries(rest)
+          reloadWorlds()
           if (id === campaignRef.current?.id) {
             // Deleting the last campaign returns to the welcome screen.
             if (rest.length) activate(await api.fetchCampaign(rest[0].id))
@@ -442,8 +603,9 @@ export function CampaignProvider({ children }) {
       async importCampaign(data, { replace = false } = {}) {
         if (!(await settle())) return false
         try {
-          const server = await api.createCampaign(data, { replace })
+          const server = await api.createCampaign(data, { replace }) // goes in the world with its calendar (a new one if none matches)
           refreshLibrary({ force: true }) // the backup's homebrew joined the library
+          reloadWorlds()
           setSummaries(await api.listCampaigns())
           activate(server)
           return true
@@ -453,7 +615,7 @@ export function CampaignProvider({ children }) {
         }
       },
     }),
-    [campaign, campaigns, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary],
+    [shownCampaign, campaigns, world, worlds, updateWorld, worldSaveState, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary, reloadWorlds],
   )
 
   return <CampaignContext.Provider value={value}>{children}</CampaignContext.Provider>

@@ -13,6 +13,7 @@ import {
   Dices,
   Feather,
   Flag,
+  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -33,6 +34,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../state/AuthContext'
 import { useCampaign } from '../state/CampaignContext'
+import { useNewCampaign } from '../state/useNewCampaign'
 import { useLibrary } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
 import { formatClock, toGameDate } from '../lib/calendar'
@@ -78,8 +80,9 @@ const NAV = [
 ]
 
 function CampaignSwitcher() {
-  const { campaign, campaigns, switchCampaign, createCampaign } = useCampaign()
-  const { promptText, toast, confirmLeave } = useUi()
+  const { campaign, campaigns, switchCampaign } = useCampaign()
+  const { toast, confirmLeave } = useUi()
+  const startCampaign = useNewCampaign()
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
 
@@ -120,14 +123,8 @@ function CampaignSwitcher() {
             onClick={async () => {
               setOpen(false)
               if (!(await confirmLeave())) return
-              const name = await promptText({
-                title: 'New campaign',
-                message: 'Each campaign keeps its own party, encounters, NPCs, loot, journal and calendar.',
-                label: 'Campaign name',
-                placeholder: 'e.g. The Sunken Crown',
-                confirmLabel: 'Create campaign',
-              })
-              if (name && (await createCampaign(name))) {
+              const name = await startCampaign()
+              if (name) {
                 toast(`Started “${name}”`, { tone: 'success' })
                 navigate('/campaign-settings') // a new campaign starts on its settings
               }
@@ -200,6 +197,10 @@ function Sidebar({ open, onNavigate }) {
         <NavLink to="/campaign-settings" className={({ isActive }) => cx('nav__link', isActive && 'is-active')} onClick={onNavigate}>
           <SlidersHorizontal size={18} aria-hidden="true" />
           <span>Campaign settings</span>
+        </NavLink>
+        <NavLink to="/world-settings" className={({ isActive }) => cx('nav__link', isActive && 'is-active')} onClick={onNavigate}>
+          <Globe size={18} aria-hidden="true" />
+          <span>World settings</span>
         </NavLink>
         <NavLink to="/settings" className={({ isActive }) => cx('nav__link', isActive && 'is-active')} onClick={onNavigate}>
           <Settings size={18} aria-hidden="true" />
