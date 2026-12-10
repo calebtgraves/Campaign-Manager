@@ -259,7 +259,15 @@ export default function Autocomplete({
             style={pos}
             onMouseDown={(e) => e.preventDefault() /* clicking the list mustn't blur the box */}
           >
-            {results.length === 0 && <p className="autocomplete__empty">{allowCustom && query.trim() ? `Use “${query.trim()}”` : emptyText}</p>}
+            {results.length === 0 &&
+              (allowCustom && query.trim() ? (
+                // The typed text is already the value; clicking just closes the list, like Enter.
+                <button type="button" className="autocomplete__option is-highlighted" onClick={() => commit()}>
+                  <span className="autocomplete__option-label">Use “{query.trim()}”</span>
+                </button>
+              ) : (
+                <p className="autocomplete__empty">{emptyText}</p>
+              ))}
             {results.map((o, i) => {
               const header = o.group && o.group !== results[i - 1]?.group
               return (

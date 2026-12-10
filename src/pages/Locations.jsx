@@ -45,6 +45,7 @@ import Autocomplete from '../components/Autocomplete'
 import ComboField from '../components/ComboField'
 import { WeatherIcon, useWeather } from '../components/Weather'
 import { EmptyState, ErrorState, Field, LoadingState, Modal, PageHeader, SearchInput, Toggle } from '../components/ui'
+import { useStickyShorter } from '../lib/useStickyPanel'
 import '../styles/npcs.css'
 import '../styles/locations.css'
 
@@ -364,10 +365,14 @@ export default function Locations() {
   const regionWeather = place?.type === 'region' && isSaved ? weatherOn(campaign, place, Math.floor(campaign.calendar.now / DAY)) : null
   const unit = campaign.settings.temperatureUnit || 'F'
 
+  const generatorRef = useRef(null)
+  const listRef = useRef(null)
+  useStickyShorter([generatorRef, listRef])
+
   return (
     <div className="locations">
       <div className="npcs__layout">
-        <section className="npc-generator">
+        <section className="npc-generator" ref={generatorRef}>
           <PageHeader
             icon={MapIcon}
             eyebrow="Your world"
@@ -717,7 +722,7 @@ export default function Locations() {
           )}
         </section>
 
-        <aside className="npc-roster loc-atlas">
+        <aside className="npc-roster loc-atlas" ref={listRef}>
           <div className="npc-roster__header">
             <h2 className="section-title">Atlas</h2>
             <span className="badge">{places.length}</span>

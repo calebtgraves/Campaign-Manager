@@ -4,7 +4,7 @@
  * from other pages write here automatically. Under the month, the world's moons show their
  * phases for the day picked (or today).
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock, MapPin } from 'lucide-react'
 import { formatClock, formatGameDate, formatYear, fromGameDate, partOfDay, TIME_PRESETS, toGameDate } from '../lib/calendar'
 import { cx, formatRealTime } from '../lib/util'
@@ -17,6 +17,7 @@ import '../styles/journal.css'
 import Autocomplete from '../components/Autocomplete'
 import MoonGlyph from '../components/MoonGlyph'
 import { moonOn } from '../lib/moon'
+import { useStickyPanel } from '../lib/useStickyPanel'
 
 const TYPES = {
   note: { label: 'Notes', icon: Feather },
@@ -36,45 +37,119 @@ function SkyIcon({ hour }) {
   return <Moon />
 }
 
+const TIME_SHORTCUTS = [
+  { label: 'Dawn', hour: 6 },
+  { label: 'Noon', hour: 12 },
+  { label: 'Dusk', hour: 18 },
+  { label: 'Midnight', hour: 0 },
+]
+
+/**
+ * Picking a date and time on the world's own calendar: its months, weekdays and year
+ * label, a month at a time, plus the time of day.
+ */
 function SetDateModal({ open, onClose, calendar, now, onSave }) {
-  const current = toGameDate(now, calendar.config)
+  const { config } = calendar
+  const current = toGameDate(now, config)
   const [form, setForm] = useState({ year: current.year, monthIndex: current.monthIndex, day: current.day, hour: current.hour, minute: current.minute })
+  const [view, setView] = useState({ year: current.year, monthIndex: current.monthIndex }) // the month on show
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
-  const month = calendar.config.months[form.monthIndex]
+  const months = config.months
+  const shownMonth = months[view.monthIndex]
+  const weekLength = config.weekdays.length || 7
+  const firstDay = Math.floor(fromGameDate({ year: view.year, monthIndex: view.monthIndex, day: 1 }, config) / 1440)
+  const cells = [...Array(firstDay % weekLength).fill(null), ...Array.from({ length: Number(shownMonth.days) }, (_, i) => i + 1)]
+  const step = (by) =>
+    setView((v) => {
+      let monthIndex = v.monthIndex + by
+      let year = v.year
+      if (monthIndex < 0) [monthIndex, year] = [months.length - 1, Math.max(0, year - 1)]
+      if (monthIndex >= months.length) [monthIndex, year] = [0, year + 1]
+      return { year, monthIndex }
+    })
+  const picked = { ...form, day: Math.min(form.day, Number(months[form.monthIndex].days)) }
+  const next = fromGameDate(picked, config)
+  const save = () => {
+    onSave(next)
+    onClose()
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Set the date"
+      title="Set the date and time"
       size="sm"
       footer={
-        <button
-          className="btn btn--primary"
-          onClick={() => {
-            onSave(fromGameDate({ ...form, day: Math.min(form.day, month.days) }, calendar.config))
-            onClose()
-          }}
-        >
-          Set date
-        </button>
+        <>
+          <button className="btn btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn--primary" onClick={save} disabled={next === now}>
+            Set date
+          </button>
+        </>
       }
     >
-      <div className="form-grid">
-        <Field label="Day">
-          <input className="input" type="number" min="1" max={month.days} value={form.day} onChange={(e) => set({ day: Number(e.target.value) || 1 })} />
-        </Field>
-        <Field label="Month">
-          <Autocomplete label="Month" value={form.monthIndex} onChange={(monthIndex) => set({ monthIndex: Number(monthIndex) })} options={calendar.config.months.map((m, i) => ({ value: i, label: m.name }))} />
-        </Field>
-        <Field label="Year">
-          <input className="input" type="number" min="0" value={form.year} onChange={(e) => set({ year: Number(e.target.value) || 0 })} />
-        </Field>
-        <Field label="Hour (0–23)">
-          <input className="input" type="number" min="0" max="23" value={form.hour} onChange={(e) => set({ hour: Math.min(23, Number(e.target.value) || 0) })} />
-        </Field>
-        <Field label="Minute">
-          <input className="input" type="number" min="0" max="59" value={form.minute} onChange={(e) => set({ minute: Math.min(59, Number(e.target.value) || 0) })} />
-        </Field>
+      <div className="date-picker">
+        <div className="date-picker__head">
+          <button className="btn btn--ghost btn--icon btn--sm" onClick={() => step(-1)} aria-label="Previous month" disabled={view.year === 0 && view.monthIndex === 0}>
+            <ChevronLeft size={16} />
+          </button>
+          <span className="date-picker__month">
+            <Autocomplete key={view.monthIndex} label="Month" value={view.monthIndex} onChange={(monthIndex) => setView((v) => ({ ...v, monthIndex: Number(monthIndex) }))} options={months.map((m, i) => ({ value: i, label: m.name || `Month ${i + 1}` }))} />
+          </span>
+          <label className="date-picker__year">
+            <span className="faint small">{config.yearSuffix?.trim() || 'Year'}</span>
+            <input className="input input--number" type="number" min="0" value={view.year} onChange={(e) => setView((v) => ({ ...v, year: Math.max(0, Math.round(Number(e.target.value) || 0)) }))} aria-label="Year" />
+          </label>
+          <button className="btn btn--ghost btn--icon btn--sm" onClick={() => step(1)} aria-label="Next month">
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        <div className="date-picker__grid" style={{ gridTemplateColumns: `repeat(${weekLength}, 1fr)` }}>
+          {config.weekdays.map((w, i) => (
+            <span key={i} className="month-view__weekday" title={w}>
+              {w.slice(0, 2)}
+            </span>
+          ))}
+          {cells.map((day, i) => {
+            if (!day) return <span key={`blank-${i}`} />
+            const isPicked = form.year === view.year && form.monthIndex === view.monthIndex && form.day === day
+            const isToday = current.year === view.year && current.monthIndex === view.monthIndex && current.day === day
+            return (
+              <button
+                key={day}
+                type="button"
+                className={cx('month-view__day', isPicked && 'is-today', !isPicked && isToday && 'is-selected')}
+                onClick={() => set({ year: view.year, monthIndex: view.monthIndex, day })}
+                title={isToday ? 'Today' : undefined}
+                aria-pressed={isPicked}
+              >
+                {day}
+              </button>
+            )
+          })}
+        </div>
+        <div className="date-picker__time">
+          <span className="field__label">Time</span>
+          <div className="date-picker__time-row">
+            <input className="input input--number" type="number" min="0" max="23" value={form.hour} onChange={(e) => set({ hour: Math.max(0, Math.min(23, Math.round(Number(e.target.value) || 0))) })} aria-label="Hour (0 to 23)" />
+            <span className="date-picker__colon">:</span>
+            <input className="input input--number" type="number" min="0" max="59" value={String(form.minute).padStart(2, '0')} onChange={(e) => set({ minute: Math.max(0, Math.min(59, Math.round(Number(e.target.value) || 0))) })} aria-label="Minute" />
+            <span className="muted small">{formatClock(form)}</span>
+          </div>
+          <div className="date-picker__shortcuts">
+            {TIME_SHORTCUTS.map((t) => (
+              <button key={t.label} type="button" className={cx('chip', form.hour === t.hour && form.minute === 0 && 'is-active')} onClick={() => set({ hour: t.hour, minute: 0 })}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="date-picker__summary">
+          <CalendarDays size={15} /> {formatGameDate(next, config)}
+        </p>
       </div>
     </Modal>
   )
@@ -177,6 +252,8 @@ function MonthView({ calendar, now, entries, selectedDay, onSelectDay, moons }) 
 
 export default function Journal() {
   const { campaign, world, update, addLog, advanceTime } = useCampaign()
+  const sideRef = useRef(null)
+  useStickyPanel(sideRef)
   const { toast, openDetails } = useUi()
   const [draft, setDraft] = useState({ title: '', body: '' })
   const [types, setTypes] = useState([])
@@ -253,18 +330,20 @@ export default function Journal() {
       />
 
       <div className="journal__layout">
-        <aside className="journal__side">
+        <aside className="journal__side" ref={sideRef}>
           <div className={cx('clock card', `clock--${partOfDay(date.hour).toLowerCase().replace(' ', '-')}`)}>
-            <div className="clock__sky" aria-hidden="true">
-              <SkyIcon hour={date.hour} />
+            {/* The sky beside the time, rather than above it, keeps the column short. */}
+            <div className="clock__head">
+              <div className="clock__sky" aria-hidden="true">
+                <SkyIcon hour={date.hour} />
+              </div>
+              <div className="clock__now">
+                <span className="eyebrow">{partOfDay(date.hour)}</span>
+                <div className="clock__time">{formatClock(date)}</div>
+              </div>
             </div>
-            <span className="eyebrow">{partOfDay(date.hour)}</span>
-            <div className="clock__time">{formatClock(date)}</div>
             <div className="clock__date">
-              {date.weekday}, {date.day} {date.monthName}
-            </div>
-            <div className="clock__year">
-              {formatYear(date.year, calendar.config)}
+              {date.weekday}, {date.day} {date.monthName} <span className="clock__year">· {formatYear(date.year, calendar.config)}</span>
             </div>
             <div className="clock__presets">
               {TIME_PRESETS.map((p) => (
@@ -289,8 +368,8 @@ export default function Journal() {
                 Advance
               </button>
             </form>
-            <button className="btn btn--ghost btn--sm" onClick={() => setSetDateOpen(true)}>
-              <CalendarDays size={14} /> Set exact date
+            <button className="btn btn--subtle clock__set-date" onClick={() => setSetDateOpen(true)}>
+              <CalendarDays size={16} /> Set exact date
             </button>
           </div>
 

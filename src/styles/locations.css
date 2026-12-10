@@ -220,15 +220,6 @@
   border-color: var(--border);
 }
 
-/* The atlas scrolls inside its sticky panel instead of running past the page. */
-.loc-atlas__scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  margin-right: -0.4rem;
-  padding-right: 0.4rem;
-}
-
 /* Atlas: each top-level place (a country, or a region or town on its own) is its own card. */
 .loc-tree--top {
   gap: 0.6rem;

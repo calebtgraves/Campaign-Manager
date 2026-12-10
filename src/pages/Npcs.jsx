@@ -22,6 +22,7 @@ import { useActions } from '../state/useActions'
 import StatBlock from '../components/StatBlock'
 import ComboField from '../components/ComboField'
 import { Drawer, EmptyState, ErrorState, Field, LoadingState, Modal, PageHeader, SearchInput } from '../components/ui'
+import { useStickyShorter } from '../lib/useStickyPanel'
 import '../styles/npcs.css'
 import Autocomplete from '../components/Autocomplete'
 
@@ -328,10 +329,14 @@ export default function Npcs() {
   )
   const roster = campaign.npcs.filter((n) => !query || `${n.name} ${n.occupation} ${n.race}`.toLowerCase().includes(query.toLowerCase()))
 
+  const generatorRef = useRef(null)
+  const listRef = useRef(null)
+  useStickyShorter([generatorRef, listRef])
+
   return (
     <div className="npcs">
       <div className="npcs__layout">
-        <section className="npc-generator">
+        <section className="npc-generator" ref={generatorRef}>
           <PageHeader
             icon={UserRound}
             eyebrow="Your world"
@@ -584,7 +589,7 @@ export default function Npcs() {
           )}
         </section>
 
-        <aside className="npc-roster">
+        <aside className="npc-roster" ref={listRef}>
           <div className="npc-roster__header">
             <h2 className="section-title">Roster</h2>
             <span className="badge">{campaign.npcs.length}</span>

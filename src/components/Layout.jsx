@@ -61,11 +61,11 @@ const NAV = [
   {
     group: 'Your world',
     items: [
+      { to: '/journal', label: 'Journal', icon: Feather },
       { to: '/party', label: 'Party', icon: Users },
       { to: '/npcs', label: 'NPCs', icon: UserRound },
       { to: '/locations', label: 'Locations', icon: MapIcon },
       { to: '/factions', label: 'Factions', icon: Flag },
-      { to: '/journal', label: 'Journal', icon: Feather },
       { to: '/loot', label: 'Loot', icon: Coins },
     ],
   },

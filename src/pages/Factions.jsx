@@ -41,6 +41,7 @@ import { useUi } from '../state/UiContext'
 import Autocomplete from '../components/Autocomplete'
 import ComboField from '../components/ComboField'
 import { EmptyState, ErrorState, Field, LoadingState, Modal, PageHeader, SearchInput, Segmented } from '../components/ui'
+import { useStickyShorter } from '../lib/useStickyPanel'
 import '../styles/npcs.css'
 import '../styles/locations.css'
 import '../styles/factions.css'
@@ -413,10 +414,14 @@ export default function Factions() {
   const headquarters = shown?.headquarters ? findPlace(campaign, shown.headquarters) : null
   const related = (kind) => (shown?.relations || []).filter((r) => r.kind === kind).map((r) => findFaction(campaign, r.id)).filter(Boolean)
 
+  const generatorRef = useRef(null)
+  const listRef = useRef(null)
+  useStickyShorter([generatorRef, listRef])
+
   return (
     <div className="factions">
       <div className="npcs__layout">
-        <section className="npc-generator">
+        <section className="npc-generator" ref={generatorRef}>
           <PageHeader icon={Flag} eyebrow="Your world" title="Factions" subtitle="Guilds, cults, noble houses and orders, with their subfactions. Write them up or roll them, link their people and places, and track where the party and each character stand with them." />
 
           <div className="npc-options fac-options card card--pad">
@@ -690,7 +695,7 @@ export default function Factions() {
           )}
         </section>
 
-        <aside className="npc-roster loc-atlas">
+        <aside className="npc-roster loc-atlas" ref={listRef}>
           <div className="npc-roster__header">
             <h2 className="section-title">Factions</h2>
             <span className="badge">{factions.length}</span>
