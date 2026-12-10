@@ -1,6 +1,9 @@
 /**
  * App shell: sidebar navigation, top bar (campaign, clock, dice mode, combat
  * status), the routed page, the dice tray and toasts.
+ *
+ * side: 'dm' (the default) or 'player'. The player side has its own nav and no
+ * campaign switcher, clock or combat status (it doesn't need a campaign at all).
  */
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -36,6 +39,8 @@ import { useAuth } from '../state/AuthContext'
 import { useCampaign } from '../state/CampaignContext'
 import { useNewCampaign } from '../state/useNewCampaign'
 import { useLibrary } from '../state/LibraryContext'
+import { useCharacterSaveState } from '../state/CharacterContext'
+import { PLAYER_HOME } from '../state/useSide'
 import { useUi } from '../state/UiContext'
 import { formatClock, toGameDate } from '../lib/calendar'
 import { useHotkeys } from '../lib/hooks'
@@ -45,6 +50,7 @@ import RollPopover from './RollPopover'
 import Toasts from './Toasts'
 import { WeatherChip } from './Weather'
 import ErrorBoundary from './ErrorBoundary'
+import SideSwitch from './SideSwitch'
 
 // The details panel (stat blocks, items, spells…) loads the first time it's opened.
 const DetailsHost = lazy(() => import('./Details'))
@@ -76,6 +82,13 @@ const NAV = [
       { to: '/items', label: 'Items', icon: Shield },
       { to: '/reference', label: 'Reference', icon: BookOpen },
     ],
+  },
+]
+
+const PLAYER_NAV = [
+  {
+    group: 'Your table',
+    items: [{ to: PLAYER_HOME, label: 'Characters', icon: UserRound }],
   },
 ]
 
@@ -161,9 +174,11 @@ function CampaignSwitcher() {
   )
 }
 
-function Sidebar({ open, onNavigate }) {
+function Sidebar({ side, open, onNavigate }) {
   const { campaign } = useCampaign()
-  const combatActive = campaign.combat.active
+  const player = side === 'player'
+  const combatActive = !player && campaign?.combat.active
+  const nav = player ? PLAYER_NAV : NAV
   return (
     <aside className={cx('sidebar', open && 'is-open')}>
       <div className="brand">
@@ -172,14 +187,15 @@ function Sidebar({ open, onNavigate }) {
         </div>
         <div>
           <span className="brand__name">Campaign Codex</span>
-          <span className="brand__tag">Dungeon Master’s toolkit</span>
+          <span className="brand__tag">{player ? 'Player’s companion' : 'Dungeon Master’s toolkit'}</span>
         </div>
       </div>
 
-      <CampaignSwitcher />
+      <SideSwitch side={side} onNavigate={onNavigate} />
+      {!player && <CampaignSwitcher />}
 
       <nav className="nav" aria-label="Main">
-        {NAV.map((section) => (
+        {nav.map((section) => (
           <div key={section.group} className="nav__group">
             <p className="nav__heading">{section.group}</p>
             {section.items.map(({ to, label, icon: Icon, end }) => (
@@ -194,6 +210,8 @@ function Sidebar({ open, onNavigate }) {
       </nav>
 
       <div className="sidebar__footer">
+        {!player && (
+          <>
         <NavLink to="/campaign-settings" className={({ isActive }) => cx('nav__link', isActive && 'is-active')} onClick={onNavigate}>
           <SlidersHorizontal size={18} aria-hidden="true" />
           <span>Campaign settings</span>
@@ -206,6 +224,8 @@ function Sidebar({ open, onNavigate }) {
           <Settings size={18} aria-hidden="true" />
           <span>App settings</span>
         </NavLink>
+          </>
+        )}
         <AccountRow />
         <p className="sidebar__credit">SRD 5.1 content via dnd5eapi.co</p>
       </div>
@@ -251,21 +271,14 @@ function AccountRow() {
   )
 }
 
-function Topbar({ onMenu }) {
-  const { campaign, saveState: campaignSave } = useCampaign()
-  const { saveState: librarySave } = useLibrary()
-  const saveState = campaignSave === 'error' || librarySave === 'error' ? 'error' : campaignSave
-  const { setTrayOpen, trayOpen, theme, setThemePreference } = useUi()
+function CampaignBar() {
+  const { campaign } = useCampaign()
   const navigate = useNavigate()
   const date = toGameDate(campaign.calendar.now, campaign.calendar.config)
   const { combat } = campaign
   const current = combat.combatants.find((c) => c.id === combat.turnId)
-
   return (
-    <header className="topbar">
-      <button className="btn btn--icon btn--ghost topbar__menu" onClick={onMenu} aria-label="Open navigation">
-        <Menu size={20} />
-      </button>
+    <>
 
       <button className="clock-chip" onClick={() => navigate('/journal')} title="In-game date and time — open the journal">
         <CalendarDays size={16} aria-hidden="true" />
@@ -284,6 +297,26 @@ function Topbar({ onMenu }) {
           {current && <span className="combat-pill__turn">· {current.name}</span>}
         </button>
       )}
+    </>
+  )
+}
+
+function Topbar({ side, onMenu }) {
+  const player = side === 'player'
+  const { saveState: campaignSave } = useCampaign()
+  const { saveState: librarySave } = useLibrary()
+  const characterSave = useCharacterSaveState()
+  const ownSave = player ? characterSave : campaignSave // the player side has no campaign to save
+  const saveState = ownSave === 'error' || librarySave === 'error' ? 'error' : ownSave
+  const { setTrayOpen, trayOpen, theme, setThemePreference } = useUi()
+
+  return (
+    <header className="topbar">
+      <button className="btn btn--icon btn--ghost topbar__menu" onClick={onMenu} aria-label="Open navigation">
+        <Menu size={20} />
+      </button>
+
+      {!player && <CampaignBar />}
 
       <div className="topbar__spacer" />
 
@@ -311,7 +344,7 @@ function Topbar({ onMenu }) {
   )
 }
 
-export default function Layout() {
+export default function Layout({ side = 'dm' }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { setTrayOpen, trayOpen, details } = useUi()
   const location = useLocation()
@@ -331,10 +364,10 @@ export default function Layout() {
 
   return (
     <div className="app">
-      <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
+      <Sidebar side={side} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       {menuOpen && <div className="sidebar-scrim" onClick={() => setMenuOpen(false)} />}
       <div className="main">
-        <Topbar onMenu={() => setMenuOpen(true)} />
+        <Topbar side={side} onMenu={() => setMenuOpen(true)} />
         <main className="content" id="main">
           <ErrorBoundary resetKey={location.pathname}>
             <Outlet />

@@ -1,0 +1,2270 @@
+/* Player side: the character roster and sheet. */
+
+.characters {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.character-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.character-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.5rem;
+  transition: border-color 0.15s;
+}
+
+.character-card:hover {
+  border-color: rgba(242, 207, 114, 0.4);
+}
+
+.character-card__open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.character-card__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 1px solid rgba(242, 207, 114, 0.45);
+  background: var(--surface-2);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+}
+
+.character-card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.character-card__name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+.character-card:hover .character-card__name {
+  color: var(--gold);
+}
+
+.character-card__meta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.character-card__time {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+/* The sheet */
+.character-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.character-sheet__back {
+  align-self: flex-start;
+}
+
+.character-sheet__name {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1.15;
+  padding: 0;
+}
+
+.character-sheet__name:hover,
+.character-sheet__name:focus {
+  outline: none;
+  border-bottom-color: var(--border-strong, var(--border));
+}
+
+.character-sheet__header {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+/* ---------- the builder ---------- */
+
+.builder {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.builder__steps {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.builder__step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  color: var(--text-muted);
+  text-align: left;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+
+.builder__step:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.builder__step.is-active {
+  background: var(--surface);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgba(242, 207, 114, 0.35);
+}
+
+.builder__step-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font-size: 0.75rem;
+}
+
+.builder__step.is-done .builder__step-mark {
+  border-color: transparent;
+  background: var(--gold);
+  color: var(--surface);
+}
+
+.builder__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.builder__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.build-step {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.build-subtitle {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.build-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 0.6rem;
+}
+
+.build-options--compact {
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+}
+
+.build-option {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.build-option:hover {
+  border-color: rgba(242, 207, 114, 0.35);
+}
+
+.build-option.is-selected {
+  border-color: rgba(242, 207, 114, 0.7);
+  background: rgb(242 207 114 / 0.1);
+}
+
+.build-option__pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.8rem;
+  text-align: left;
+}
+
+.build-option__title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.build-option.is-selected .build-option__title {
+  color: var(--gold);
+}
+
+.build-option__meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.build-option__check {
+  position: absolute;
+  top: 0.55rem;
+  right: 2.4rem;
+  color: var(--gold);
+}
+
+.build-option__eye {
+  align-self: flex-start;
+  margin: 0.35rem 0.35rem 0 0;
+  color: var(--text-faint);
+}
+
+.build-option__eye:hover {
+  color: var(--gold);
+}
+
+/* A rules choice: "choose 2 skills" */
+.build-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.build-choice__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.build-choice__label {
+  font-weight: 650;
+}
+
+.build-choice__source {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+
+.build-choice__count {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--parchment-red, #b3463f);
+}
+
+.build-choice__count.is-done {
+  color: var(--gold);
+}
+
+.build-choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.build-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--tint) / calc(0.025 * var(--tint-k)));
+  color: var(--text-muted);
+  font-size: 0.83rem;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.build-pill:hover {
+  color: var(--text);
+}
+
+.build-pill.is-active {
+  border-color: rgba(242, 207, 114, 0.7);
+  background: rgb(242 207 114 / 0.16);
+  color: var(--gold);
+  font-weight: 650;
+}
+
+.build-pill.is-taken {
+  opacity: 0.55;
+}
+
+.build-pill__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 30px;
+  padding: 0 0.7rem;
+  color: inherit;
+}
+
+.build-pill__eye {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0 0.5rem 0 0.15rem;
+  margin-left: -0.35rem;
+  color: var(--text-faint);
+}
+
+.build-pill__eye:hover {
+  color: var(--gold);
+}
+
+.build-pill__level {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 0.68rem;
+  color: var(--text-faint);
+}
+
+.build-traits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.4rem;
+}
+
+.build-traits .open-target,
+.build-inventory .open-target,
+.sheet-list .open-target,
+.sheet-spell-list .open-target {
+  width: 100%;
+}
+
+.build-class {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.build-class__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.build-class__name {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.build-class__sub {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.build-hp {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.build-hp__hint {
+  font-size: 0.82rem;
+}
+
+.build-hp__levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.build-hp__level {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.build-hp__level .input {
+  width: 3.2rem;
+  text-align: center;
+}
+
+.build-points {
+  font-weight: 650;
+  color: var(--gold);
+}
+
+.build-points.is-over {
+  color: var(--parchment-red, #b3463f);
+}
+
+.build-roll {
+  align-self: flex-start;
+}
+
+.ability-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.ability-table__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.4fr) minmax(7rem, 1fr) 5rem 7rem 6rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.ability-table__row + .ability-table__row {
+  border-top: 1px solid var(--border);
+}
+
+.ability-table__row--head {
+  background: var(--surface-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.ability-table__name {
+  font-weight: 650;
+}
+
+.ability-table__input {
+  width: 4.5rem;
+  text-align: center;
+}
+
+.ability-table__buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ability-table__buy strong {
+  min-width: 1.6rem;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.ability-table__bonus {
+  color: var(--text-muted);
+}
+
+.ability-table__score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.ability-table__mod {
+  font-family: var(--font-body, inherit);
+  font-size: 0.85rem;
+  color: var(--gold);
+}
+
+.build-asi {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.build-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.85rem;
+}
+
+.build-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.build-suggest summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.build-suggest ol {
+  margin: 0.4rem 0 0;
+  padding-left: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.88rem;
+}
+
+.build-suggest__use {
+  text-align: left;
+  color: var(--text);
+}
+
+.build-suggest__use:hover {
+  color: var(--gold);
+}
+
+.build-equip__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.build-equip__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.build-equip__option.is-active {
+  background: rgb(242 207 114 / 0.1);
+}
+
+.build-equip__picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.5rem;
+}
+
+.build-inventory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.build-inventory__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.build-inventory__count {
+  width: 3.5rem;
+  text-align: center;
+}
+
+.build-inventory__equip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------- the sheet: laid out like the 2014 paper sheet ---------- */
+
+.ps {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  --ps-line: var(--border-strong);
+  --ps-label: var(--text-faint);
+}
+
+.ps-toolbar {
+  position: sticky;
+  top: calc(var(--topbar-height) + 0.5rem);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.ps-toolbar__pages {
+  display: flex;
+  gap: 0.25rem;
+  margin-right: auto;
+}
+
+.ps-toolbar__pages a {
+  padding: 0.3rem 0.7rem;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.ps-toolbar__pages a:hover {
+  background: var(--surface-2);
+  color: var(--gold);
+}
+
+/* A page of the sheet */
+.ps-page {
+  scroll-margin-top: calc(var(--topbar-height) + 4rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The banner: character name on the left, a ruled box of fields on the right */
+.ps-header {
+  display: grid;
+  grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 1.6fr);
+  gap: 1.25rem;
+  align-items: end;
+}
+
+.ps-header__name {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 1rem 0.35rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px 14px 14px 999px;
+  background: var(--surface-2);
+}
+
+.ps-header__box {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 14px;
+}
+
+.ps-header__field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ps-header__value,
+.ps-header__input {
+  min-height: 1.6rem;
+  padding: 0.1rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ps-line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-header__input:focus {
+  outline: none;
+  border-bottom-color: var(--gold);
+}
+
+.ps-header__value--name {
+  border: 0;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+
+.ps-header__label,
+.ps-box__label,
+.ps-pill__label,
+.ps-spell-level__label,
+.ps-symbol__label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ps-label);
+}
+
+/* A bordered box with its label along the bottom */
+.ps-box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.6rem 0.75rem 0.45rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+}
+
+.ps-box__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ps-box__label {
+  margin: 0.4rem 0 0;
+  text-align: center;
+}
+
+.ps-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.ps-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.ps-left-top {
+  display: grid;
+  grid-template-columns: 6.4rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.6rem;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+/* Abilities: name on top, modifier big, score in an oval below */
+.ps-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ps-ability {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.3rem 0;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.ps-ability__name {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ps-ability .roll-chip {
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+
+.ps-ability .roll-chip:hover {
+  color: var(--gold);
+  background: none;
+}
+
+.ps-ability__mod {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.ps-ability__score {
+  margin-bottom: -0.7rem;
+  min-width: 3rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.ps-ability:last-child {
+  margin-bottom: 0.7rem;
+}
+
+.ps-saves-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+/* Inspiration, proficiency bonus, passive perception: a round mark with a label */
+.ps-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-right: 0.75rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.ps-pill__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin: -1px;
+  border: 1px solid var(--ps-line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+button.ps-pill__mark.is-on {
+  background: radial-gradient(circle, var(--gold) 0 42%, var(--surface) 46%);
+}
+
+.ps-pill__mark--value {
+  font-weight: 700;
+}
+
+.ps-pill--wide .ps-pill__mark {
+  width: 2.8rem;
+  height: 2.8rem;
+}
+
+.ps-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ps-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.6rem;
+  font-size: 0.86rem;
+}
+
+.ps-row__dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 50%;
+}
+
+.ps-row.is-proficient .ps-row__dot,
+.ps-row__dot.is-on {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.ps-row.is-expert .ps-row__dot {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--gold);
+}
+
+.ps-row__dot--button {
+  cursor: pointer;
+}
+
+.ps-row__value {
+  flex: none;
+  min-width: 2.2rem;
+  border-bottom: 1px solid var(--ps-line);
+  text-align: center;
+}
+
+.ps-row__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.ps-row__ability {
+  color: var(--ps-label);
+}
+
+/* AC / initiative / speed, hit points, hit dice, death saves */
+.ps-combat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.ps-trio,
+.ps-pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.ps-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ps-combat .ps-box {
+  background: var(--surface);
+}
+
+.ps-stat {
+  align-items: center;
+  text-align: center;
+}
+
+.ps-stat .ps-box__body {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+}
+
+/* The armor class box is shield-shaped on paper */
+.ps-stat--shield {
+  border-radius: 12px 12px 50% 50% / 12px 12px 30% 30%;
+}
+
+.ps-stat__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.ps-stat__unit {
+  color: var(--text-faint);
+  font-size: 0.85rem;
+}
+
+.ps-hp__max {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+
+.ps-hp__current {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  text-align: center;
+}
+
+.ps-hp__current:focus {
+  outline: none;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+
+.ps-hp--temp .ps-hp__current {
+  font-size: 1.6rem;
+  margin-top: 0;
+}
+
+.ps-small .ps-box__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ps-tracker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.ps-tracker__label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ps-label);
+}
+
+/* Attacks & spellcasting */
+.ps-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.25rem;
+  font-size: 0.86rem;
+}
+
+.ps-table th {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ps-label);
+  text-align: left;
+}
+
+.ps-table td {
+  padding: 0.3rem 0.45rem;
+  background: var(--surface-2);
+}
+
+.ps-table td:first-child {
+  border-radius: 6px 0 0 6px;
+  font-weight: 600;
+}
+
+.ps-table td:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.ps-write,
+.ps-line {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.ps-write {
+  display: block;
+  resize: vertical;
+  field-sizing: content;
+  min-height: 3rem;
+  padding: 0.2rem 0;
+  /* ruled lines, like writing on the sheet */
+  background-image: repeating-linear-gradient(transparent 0 calc(1.45em - 1px), var(--border) calc(1.45em - 1px) 1.45em);
+  background-position: 0 0.2rem;
+}
+
+.ps-line {
+  border-bottom: 1px solid var(--ps-line);
+  padding: 0.15rem 0;
+}
+
+.ps-write:focus,
+.ps-line:focus {
+  outline: none;
+}
+
+.ps-line:focus {
+  border-bottom-color: var(--gold);
+}
+
+.ps-attacks .ps-write {
+  margin-top: 0.35rem;
+}
+
+/* Equipment: coins down the left, items beside them */
+.ps-equipment__grid {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.ps-coins {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ps-coin {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--ps-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.ps-coin__name {
+  padding: 0.25rem 0.3rem;
+  background: var(--surface-2);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ps-label);
+}
+
+.ps-coin__input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+}
+
+.ps-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ps-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ps-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.ps-item__count {
+  width: 1.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: center;
+}
+
+.ps-item__name {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: left;
+  color: var(--text);
+}
+
+.ps-item__name:hover,
+.ps-spell-line__name:hover {
+  color: var(--gold);
+}
+
+.ps-item__eye,
+.ps-feature__eye {
+  opacity: 0;
+  color: var(--gold);
+  transition: opacity 0.15s;
+}
+
+.ps-item__name:hover .ps-item__eye,
+.ps-spell-line__name:hover .ps-item__eye,
+.ps-feature:hover .ps-feature__eye {
+  opacity: 1;
+}
+
+.ps-item__equip {
+  padding: 0 0.4rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--text-faint);
+  border: 1px solid var(--border);
+}
+
+.ps-item__equip.is-on {
+  color: var(--gold);
+  border-color: rgba(242, 207, 114, 0.5);
+}
+
+.ps-item__remove {
+  color: var(--text-faint);
+  opacity: 0;
+}
+
+.ps-item:hover .ps-item__remove {
+  opacity: 1;
+}
+
+.ps-item__remove:hover {
+  color: var(--parchment-red, #b3463f);
+}
+
+/* Personality, ideals, bonds, flaws: one stacked block */
+.ps-personality {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.ps-personality .ps-box {
+  background: var(--surface);
+}
+
+.ps-features .ps-box__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ps-resources {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.ps-pool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.ps-pool__input {
+  width: 3rem;
+  border: 0;
+  border-bottom: 1px solid var(--ps-line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+
+.ps-feature-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ps-feature {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.ps-feature__name {
+  font-weight: 650;
+}
+
+.ps-feature:hover .ps-feature__name {
+  color: var(--gold);
+}
+
+.ps-feature__source {
+  flex: 1;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.ps-other .ps-box__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+}
+
+.ps-other__group {
+  margin: 0;
+}
+
+.ps-other__more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ps-label);
+}
+
+.ps-other__more .ps-line {
+  font-size: 0.86rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Page 2 */
+.ps-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-areas:
+    'appearance allies'
+    'backstory more'
+    'backstory treasure';
+  gap: 1rem;
+}
+
+.ps-details__appearance { grid-area: appearance; }
+.ps-details__allies { grid-area: allies; }
+.ps-details__backstory { grid-area: backstory; }
+.ps-details__more { grid-area: more; }
+.ps-details__treasure { grid-area: treasure; }
+
+.ps-allies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13rem;
+  gap: 1rem;
+  height: 100%;
+}
+
+.ps-symbol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  min-height: 11rem;
+}
+
+.ps-symbol__label {
+  margin-top: auto;
+  text-align: center;
+}
+
+/* Page 3: spellcasting */
+.ps-header__box--spells {
+  grid-template-columns: 1fr;
+}
+
+.ps-spell-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.ps-spell-stats__class {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+
+.ps-spell-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.4rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.ps-spell-stat__value {
+  font-weight: 650;
+  font-size: 1.05rem;
+}
+
+.ps-spell-columns {
+  columns: 3 17rem;
+  column-gap: 1rem;
+}
+
+.ps-spell-level {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem 0.6rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+}
+
+.ps-spell-level__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+
+.ps-spell-level__number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2.3rem;
+  clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%);
+  background: var(--gold);
+  color: var(--surface);
+  font-weight: 800;
+}
+
+.ps-spell-level__title {
+  flex: 1;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ps-spell-level__slots {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.ps-spell-level__total,
+.ps-spell-level__used {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.ps-spell-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ps-spell-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 1.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+
+.ps-spell-line--empty {
+  border-bottom-style: dashed;
+}
+
+.ps-spell-line__name {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: left;
+  color: var(--text);
+}
+
+.ps-spell-line__note {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+
+/* Numbers you can type over */
+.sheet-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.sheet-num__value {
+  padding: 0 0.15rem;
+  border-radius: 6px;
+  font-weight: 650;
+  color: var(--text);
+  transition: background 0.15s;
+}
+
+.sheet-num__value:hover {
+  background: var(--surface-2);
+}
+
+.sheet-num--big .sheet-num__value {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.sheet-num--mid .sheet-num__value {
+  font-size: 1.2rem;
+}
+
+/* A number the player typed over: gold, with a reset button */
+.sheet-num.is-overridden .sheet-num__value {
+  color: var(--gold);
+  text-decoration: underline dashed rgba(242, 207, 114, 0.7);
+  text-underline-offset: 3px;
+}
+
+.sheet-num__reset {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  color: var(--text-faint);
+}
+
+.sheet-num__reset:hover {
+  color: var(--gold);
+  background: var(--surface-2);
+}
+
+.sheet-num__input {
+  width: 3.2rem;
+  min-height: 0;
+  padding: 0.1rem 0.25rem;
+  text-align: center;
+}
+
+.sheet-num__input--big {
+  width: 4.2rem;
+  font-size: 1.4rem;
+}
+
+.sheet-uses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: flex-end;
+}
+
+.sheet-uses__box {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.sheet-uses__box--round {
+  border-radius: 50%;
+}
+
+.sheet-uses__box:hover {
+  border-color: var(--gold);
+}
+
+.sheet-uses__box.is-used {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+/* Roll buttons on the sheet are optional extras (physical dice come first): keep them quiet. */
+.ps .roll-chip:has(> svg) {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.15rem;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+}
+
+.ps .roll-chip:has(> svg):hover {
+  color: var(--gold);
+  background: var(--surface-2);
+}
+
+@media (max-width: 1280px) {
+  .ps-main {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .ps-col--right {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 860px) {
+  .builder,
+  .ps-main,
+  .ps-header,
+  .ps-details,
+  .ps-col--right {
+    grid-template-columns: 1fr;
+  }
+
+  .ps-details {
+    grid-template-areas: 'appearance' 'allies' 'backstory' 'more' 'treasure';
+  }
+
+  .ps-header__box {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ps-allies {
+    grid-template-columns: 1fr;
+  }
+
+  .builder__steps {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ability-table__row {
+    grid-template-columns: minmax(6rem, 1fr) minmax(5rem, 1fr) 3rem 3rem 4.5rem;
+    gap: 0.4rem;
+    padding: 0.5rem;
+  }
+}
+
+.ps-tracker .sheet-uses {
+  flex-wrap: nowrap;
+}
+
+/* ---------- the name box ---------- */
+
+.ps-header {
+  align-items: stretch;
+}
+
+.ps-header__name {
+  position: relative;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.6rem 1.1rem 0.55rem 1.35rem;
+  border-radius: 14px;
+  background: linear-gradient(100deg, var(--surface-2), var(--surface) 85%);
+  overflow: hidden;
+}
+
+/* A gold bar down the left edge, like a ribbon behind the name */
+.ps-header__name::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: linear-gradient(var(--gold), var(--oxblood, #7a1f2b));
+}
+
+.ps-header__name-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.05rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ps-line);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+
+.ps-header__name-input:focus {
+  outline: none;
+  border-bottom-color: var(--gold);
+}
+
+.ps-header__name--button {
+  border: 1px solid var(--ps-line);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ps-header__name--button:hover .ps-header__action {
+  color: var(--gold);
+}
+
+.ps-header__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Header fields filled in by a build step */
+.ps-header__pick {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.ps-header__pick:hover {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+
+.ps-header__empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--gold);
+  font-weight: 650;
+}
+
+.ps-header__flag {
+  color: var(--gold);
+  flex: none;
+}
+
+/* ---------- abilities: more room, big score or big modifier ---------- */
+
+.ps-abilities {
+  position: relative;
+  gap: 1.15rem;
+  padding-bottom: 0.2rem;
+}
+
+.ps-ability:last-of-type {
+  margin-bottom: 0.7rem;
+}
+
+.ps-ability__big {
+  display: grid;
+  place-items: center;
+  min-height: 2.3rem;
+}
+
+.ps-ability__big .sheet-num__value {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.ps-abilities--score .ps-ability__score .ps-ability__mod {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.ps-abilities--score .ps-ability__score .roll-chip {
+  padding: 0;
+  min-height: 0;
+}
+
+.ps-abilities__edit {
+  align-self: center;
+}
+
+/* ---------- building on the sheet ---------- */
+
+.ps-box {
+  position: relative;
+}
+
+.ps-box__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 6px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--ps-label);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ps-box__edit svg {
+  opacity: 0.5;
+}
+
+.ps-box__edit:hover {
+  color: var(--gold);
+  background: var(--surface-2);
+}
+
+.ps-box__edit:hover svg {
+  opacity: 1;
+}
+
+/* Something still to choose: a soft dashed gold outline, and the label says what's left */
+.ps-box.is-todo,
+.ps-header__name--button.is-todo {
+  border-style: dashed;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(242, 207, 114, 0.14);
+}
+
+.ps-abilities.is-todo {
+  margin: -0.35rem;
+  padding: 0.35rem 0.35rem 0.55rem;
+  border: 1px dashed var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px rgba(242, 207, 114, 0.14);
+}
+
+.ps-header__pick.is-todo {
+  border-bottom: 1px dashed var(--gold);
+}
+
+/* "Skills · ✦ Skill proficiencies": the label stays, the open choice follows in gold */
+.ps-box__edit.is-todo {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ps-box__todo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.ps-box__todo::before {
+  content: '·';
+  margin-right: 0.15rem;
+  color: var(--ps-label);
+}
+
+.ps-box__edit.is-todo:hover .ps-box__todo {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ps-guide__need {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.ps-guide {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid rgba(242, 207, 114, 0.45);
+  border-radius: 12px;
+  background: linear-gradient(100deg, rgba(242, 207, 114, 0.16), transparent 70%), var(--surface);
+}
+
+.ps-guide p {
+  margin: 0;
+}
+
+.ps-guide__icon {
+  flex: none;
+  color: var(--gold);
+}
+
+.ps-toolbar .segmented {
+  flex: none;
+}
+
+/* A build step inside the dialog */
+.ps-build {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* The rules text behind a choice ("As a half-elf, you can speak…") */
+.build-choice__desc {
+  margin: -0.15rem 0 0.6rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+/* The ability column is narrow: stack "Ability scores" over its open choice */
+.ps-abilities__edit .ps-box__edit.is-todo {
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.ps-abilities__edit .ps-box__todo::before {
+  content: none;
+}
+
+/* The six abilities share the column's height (it matches the saves and skills beside it) */
+.ps-ability {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+/* Keep the sparkle inline with the text, so a wrapped label stays centred */
+.ps-abilities__edit .ps-box__todo {
+  display: inline;
+  text-align: center;
+}
+
+.ps-abilities__edit .ps-box__todo svg {
+  vertical-align: -1px;
+  margin-right: 0.2rem;
+}
+
+/* Name at the top, the big number in the middle, the oval on the bottom edge */
+.ps-ability {
+  justify-content: flex-start;
+}
+
+.ps-ability__big,
+.ps-ability > .roll-chip {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.ps-abilities__edit .ps-box__todo svg {
+  display: none;
+}
+
+/* ---------- rolling and editing ---------- */
+
+/* Numbers and names you click to roll */
+.ps-roll {
+  padding: 0 0.15rem;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.ps-roll:hover,
+.ps-roll:focus-visible {
+  background: var(--surface-2);
+  color: var(--gold);
+}
+
+.ps-roll:hover .sheet-num__value {
+  color: var(--gold);
+}
+
+.ps-row__name.ps-roll {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.ps-row:has(.ps-roll:hover) .ps-row__value .sheet-num__value {
+  color: var(--gold);
+}
+
+.ps-ability__name.ps-roll {
+  padding: 0 0.3rem;
+}
+
+.ps-ability__big .ps-roll {
+  padding: 0 0.3rem;
+}
+
+.sheet-num__value:hover {
+  background: none;
+}
+
+/* One pencil per section: its numbers become inputs, a check to finish */
+.ps-edit-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.ps-box:hover > .ps-edit-toggle,
+.ps-combat:hover > .ps-edit-toggle,
+.ps-abilities:hover > .ps-edit-toggle,
+.ps-header__box:hover > .ps-edit-toggle,
+.ps-pill:hover .ps-edit-toggle,
+.ps-edit-toggle:focus-visible {
+  opacity: 1;
+}
+
+.ps-edit-toggle:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.ps-edit-toggle.is-on {
+  opacity: 1;
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #2a1608;
+}
+
+.ps-edit-toggle--corner {
+  position: absolute;
+  top: -0.72rem;
+  right: 0.6rem;
+  z-index: 2;
+}
+
+.ps-combat,
+.ps-header__box--spells {
+  position: relative;
+}
+
+.ps-abilities > .ps-edit-toggle--corner {
+  top: -0.95rem;
+  right: -0.1rem;
+}
+
+.ps-pill .ps-edit-toggle {
+  margin-right: -0.35rem;
+}
+
+/* Inputs while a section is being edited */
+.sheet-num--editing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.ps-row__value .sheet-num__input,
+.ps-pill__mark .sheet-num__input,
+.ps-ability__score .sheet-num__input {
+  width: 2.6rem;
+  padding: 0.05rem 0.2rem;
+  font-size: 0.85rem;
+}
+
+.ps-pill__mark .sheet-num--editing .sheet-num__reset,
+.ps-ability__score .sheet-num--editing .sheet-num__reset {
+  display: none;
+}
+
+/* An ability name is a roll button too: keep its small-caps label look */
+.ps-ability__name.ps-roll {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.ps-abilities > .ps-edit-toggle--corner {
+  top: -0.55rem;
+  right: -0.5rem;
+}
+
+/* A pick something else already gives: its list reopens */
+.build-choice__overlap {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: -0.2rem 0 0.6rem;
+  color: var(--gold);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.build-choice__overlap svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+.build-pill__pick:disabled {
+  cursor: not-allowed;
+}
+
+/* Lists from other steps that this step's choices overlap */
+.build-overlaps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.build-overlaps > .muted {
+  margin: -0.3rem 0 0;
+}
+
+/* Starting gear: what's in a pack, under its option */
+.build-equip__option {
+  align-items: flex-start;
+}
+
+.build-equip__option > input {
+  margin-top: 0.25rem;
+}
+
+.build-equip__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.build-pack {
+  display: block;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.build-pack__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-right: 0.3rem;
+  font-weight: 650;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.build-pack__name svg {
+  opacity: 0.5;
+}
+
+.build-pack__name:hover {
+  color: var(--gold);
+}
+
+.build-pack__name:hover svg {
+  opacity: 1;
+}
+
+/* A pack that is the whole option: its name is already the option's label, so only the eye shows, after the contents */
+.build-pack:has(.build-pack__name--icon) {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.build-pack__name--icon {
+  margin-right: 0;
+}
+
+/* Custom starting gear: starting gold and what's left of it */
+.build-gold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.build-gold__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.build-gold__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.build-gold__field .input {
+  width: 6.5rem;
+  text-align: right;
+}
+
+.build-gold__budget {
+  margin: 0;
+}
+
+.build-gold__budget.is-over strong {
+  color: var(--red-text);
+}
+
+.build-gold__hint {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.build-gold__dm {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--gold-soft, rgba(201, 162, 39, 0.12));
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.build-gold__dm svg {
+  flex: none;
+  color: var(--gold);
+}
+
+/* The pack's eye keeps its size whatever the length of the contents beside it */
+.build-pack__name,
+.build-pack__name svg {
+  flex: none;
+}
+
+.build-pack__name svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Switches in a build step keep their own width */
+.build-step > .segmented {
+  align-self: flex-start;
+}

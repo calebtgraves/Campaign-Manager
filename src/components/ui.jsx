@@ -68,16 +68,20 @@ export function ErrorState({ error, onRetry }) {
 // `aside`: an extra floating panel beside the dialog (e.g. the stat block while applying damage).
 export function Modal({ open, onClose, title, children, footer, size = 'md', aside = null }) {
   const panelRef = useRef(null)
+  // Kept in a ref so a new onClose each render (an inline arrow) doesn't re-run the effect
+  // below, which would move focus back to the first field and scroll the dialog to the top.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) return undefined
-    const onKey = (event) => event.key === 'Escape' && onClose()
+    const onKey = (event) => event.key === 'Escape' && onCloseRef.current()
     window.addEventListener('keydown', onKey)
     // Focus the first field so keyboard users can type right away.
     const first = panelRef.current?.querySelector('input, select, textarea, button:not(.modal__close)')
     first?.focus()
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   const dialog = (
@@ -114,10 +118,16 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', asi
 export function Drawer({ open, onClose, title, children, actions, top = false }) {
   useEffect(() => {
     if (!open) return undefined
-    const onKey = (event) => event.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      // A top panel sits above dialogs: it takes Escape first (capture phase) and stops it,
+      // so the dialog underneath stays open.
+      if (top) event.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, top)
+    return () => window.removeEventListener('keydown', onKey, top)
+  }, [open, onClose, top])
 
   return createPortal(
     <div className={cx('drawer-root', top && 'drawer-root--top', open && 'is-open')} aria-hidden={!open}>

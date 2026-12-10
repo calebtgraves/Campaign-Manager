@@ -4,6 +4,8 @@ import Layout from './components/Layout'
 import Welcome from './pages/Welcome'
 import { useCampaign } from './state/CampaignContext'
 import { useLibrary } from './state/LibraryContext'
+import { CharacterProvider } from './state/CharacterContext'
+import { PLAYER_HOME, useSide } from './state/useSide'
 import { ErrorState, LoadingState } from './components/ui'
 
 // Each page is its own chunk so the first load stays small.
@@ -23,6 +25,9 @@ const SettingsPage = lazy(() => import('./pages/Settings'))
 const CampaignSettings = lazy(() => import('./pages/CampaignSettings'))
 const WorldSettings = lazy(() => import('./pages/WorldSettings'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+// The player side (/play/…)
+const Characters = lazy(() => import('./pages/Characters'))
+const CharacterSheet = lazy(() => import('./pages/CharacterSheet'))
 
 const page = (Component) => (
   <Suspense fallback={<LoadingState label="Turning the page…" />}>
@@ -33,6 +38,7 @@ const page = (Component) => (
 export default function App() {
   const { campaign, status, loadError, reload } = useCampaign()
   const library = useLibrary()
+  const side = useSide()
 
   // Campaigns and homebrew load quickly; show the plain themed page rather than flashing a loader.
   if (status === 'loading' || library.status === 'loading') return null
@@ -43,6 +49,23 @@ export default function App() {
       </div>
     )
   }
+
+  // The player side doesn't need a campaign.
+  if (side === 'player') {
+    return (
+      <CharacterProvider>
+        <Routes>
+          <Route path="play" element={<Layout side="player" />}>
+            <Route index element={<Navigate to={PLAYER_HOME} replace />} />
+            <Route path="characters" element={page(Characters)} />
+            <Route path="characters/:id" element={page(CharacterSheet)} />
+            <Route path="*" element={page(NotFound)} />
+          </Route>
+        </Routes>
+      </CharacterProvider>
+    )
+  }
+
   // No campaigns yet (first visit, or the last one was deleted).
   if (!campaign) return <Welcome />
 

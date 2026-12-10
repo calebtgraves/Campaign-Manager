@@ -200,3 +200,9 @@
   flex: 1;
   justify-content: center;
 }
+
+/* DM / Player switch at the top of the welcome card */
+.welcome__side {
+  align-self: stretch;
+  margin-bottom: 0.25rem;
+}

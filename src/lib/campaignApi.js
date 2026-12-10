@@ -1,5 +1,5 @@
 /**
- * Client for /api/campaigns, /api/worlds and /api/library (see worker/routes).
+ * Client for /api/campaigns, /api/worlds, /api/library and /api/characters (see worker/routes).
  * Every function throws an Error with a readable message on failure;
  * error.status holds the HTTP status (0 when the server couldn't be reached).
  */
@@ -50,3 +50,11 @@ export const fetchLibrary = () => request('', { base: '/api/library' })
 export const fetchLibraryVersions = () => request('/versions', { base: '/api/library' })
 /** changes: { sections: { [section]: { data, baseVersion } } } */
 export const saveLibrary = (changes) => request('', { base: '/api/library', method: 'PATCH', body: changes })
+
+/** The player's characters (lib/character.js): [character] */
+export const listCharacters = () => request('', { base: '/api/characters' })
+export const fetchCharacterVersions = () => request('/versions', { base: '/api/characters' })
+export const createCharacter = (character) => request('', { base: '/api/characters', method: 'POST', body: character })
+/** changes: { name?, data?, baseVersion } -> { saved, character } */
+export const saveCharacter = (id, changes, options = {}) => request(`/${encodeURIComponent(id)}`, { base: '/api/characters', method: 'PATCH', body: changes, ...options })
+export const deleteCharacter = (id) => request(`/${encodeURIComponent(id)}`, { base: '/api/characters', method: 'DELETE' })

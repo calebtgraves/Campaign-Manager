@@ -81,8 +81,21 @@ export function ItemDetail({ item }) {
           ['Properties', item.properties?.length ? item.properties.join(', ') : null],
         ]}
       />
-      {desc?.length ? <Markdown>{desc}</Markdown> : <p className="muted">{isCustom ? 'No description yet.' : 'No description in the SRD for this item.'}</p>}
+      {desc?.length ? <Markdown>{desc}</Markdown> : data.contents?.length ? null : <p className="muted">{isCustom ? 'No description yet.' : 'No description in the SRD for this item.'}</p>}
       {data.special?.length > 0 && <Markdown>{data.special}</Markdown>}
+      {data.contents?.length > 0 && (
+        <div className="item-detail__variants">
+          <h3 className="eyebrow">Contents</h3>
+          <div className="chip-group">
+            {data.contents.map((c) => (
+              <button key={c.item.index} className="chip" onClick={() => openDetails({ type: 'item', source: 'mundane', index: c.item.index, name: c.item.name })}>
+                {c.quantity > 1 ? `${c.quantity} × ` : ''}
+                {c.item.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {variants.length > 0 && (
         <div className="item-detail__variants">
           <h3 className="eyebrow">Variants</h3>
@@ -641,8 +654,42 @@ function FactionDetail({ id }) {
   )
 }
 
+/**
+ * Plain rules text: a race, class, trait, feature, background or feat from the character
+ * builder. target: { name, subtitle?, desc (markdown), facts?: [[label, value]], sections?: [{ name, meta?, desc }] }
+ */
+function TextDetail({ target }) {
+  return (
+    <div className="detail-stack">
+      {target.subtitle && <p className="eyebrow">{target.subtitle}</p>}
+      {target.facts?.length > 0 && (
+        <dl className="detail-facts">
+          {target.facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {target.desc && <Markdown>{target.desc}</Markdown>}
+      {target.sections?.map((section) => (
+        <div key={section.name} className="detail-section">
+          <h3 className="eyebrow">
+            {section.name}
+            {section.meta && <span className="detail-section__meta"> · {section.meta}</span>}
+          </h3>
+          <Markdown>{section.desc}</Markdown>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function DetailBody({ target }) {
   switch (target.type) {
+    case 'text':
+      return <TextDetail target={target} />
     case 'faction':
       return <FactionDetail id={target.id} />
     case 'location':

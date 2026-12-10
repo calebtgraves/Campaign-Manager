@@ -1,0 +1,568 @@
+/**
+ * The character builder's rules engine: works out a character's sheet from their choices
+ * (lib/character.js) and the rules data (public/data/character-srd.json, plus homebrew
+ * later). "Guided with overrides": every number is computed, and anything the player typed
+ * over (character.overrides[key]) wins. derive() also lists the choices still to make.
+ *
+ * Rules data, after indexRules(): { races, classes, backgrounds, feats } (by index), plus
+ * features and traits (by index), skills and languages (lists). A "choice" is
+ * { id, label, choose, kind, from: [{ index, name }] }; the picks are character.choices[id].
+ */
+import { ABILITIES, ABILITY_NAMES } from './character'
+
+export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8]
+export const POINT_BUY_COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 }
+export const POINT_BUY_BUDGET = 27
+export const MAX_LEVEL = 20
+
+export const abilityMod = (score) => Math.floor((Number(score) - 10) / 2)
+export const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`)
+export const proficiencyBonusFor = (level) => Math.ceil(Math.max(1, level) / 4) + 1
+
+/** How each SRD class casts. full / half count towards multiclass slots; pact (warlock) has its own. */
+export const CASTER_TYPE = { bard: 'full', cleric: 'full', druid: 'full', sorcerer: 'full', wizard: 'full', paladin: 'half', ranger: 'half', warlock: 'pact' }
+/** Classes that prepare spells each day: how many = ability mod + class level (full) or half of it (half). */
+export const PREPARES = { cleric: 'full', druid: 'full', wizard: 'full', paladin: 'half' }
+
+/** PHB multiclass spellcaster table: slots per spell level for a combined caster level. */
+const MULTICLASS_SLOTS = [
+  [],
+  [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+  [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+]
+const nineSlots = (list) => Array.from({ length: 9 }, (_, i) => list[i] || 0)
+
+/** A background of your own: the SRD has only one, and the rules allow making one up. */
+export const CUSTOM_BACKGROUND = 'custom'
+
+/** Limited-use class resources, from the class tables' class-specific columns. */
+const RESOURCES = {
+  rage_count: { label: 'Rage', reset: 'long' },
+  ki_points: { label: 'Ki points', reset: 'short' },
+  sorcery_points: { label: 'Sorcery points', reset: 'long' },
+  channel_divinity_charges: { label: 'Channel Divinity', reset: 'short' },
+  action_surges: { label: 'Action Surge', reset: 'short' },
+  indomitable_uses: { label: 'Indomitable', reset: 'long' },
+  wild_shape_max_cr: null,
+}
+
+/** Proficiencies some SRD features give that the API only describes in words. */
+const FEATURE_PROFICIENCIES = {
+  'bonus-proficiency': [{ index: 'heavy-armor', name: 'Heavy Armor' }], // Life Domain
+}
+
+/** Rules data by index, for derive(). Homebrew entries (same shapes) override SRD ones with the same index. */
+export function indexRules(srd, homebrew = {}) {
+  const byIndex = (list = [], extra = []) => Object.fromEntries([...list, ...extra].map((x) => [x.index, x]))
+  return {
+    races: byIndex(srd.races, homebrew.races),
+    classes: byIndex(srd.classes, homebrew.classes),
+    backgrounds: byIndex(srd.backgrounds, homebrew.backgrounds),
+    feats: byIndex(srd.feats, homebrew.feats),
+    features: { ...srd.features, ...homebrew.features },
+    traits: { ...srd.traits, ...homebrew.traits },
+    skills: srd.skills,
+    languages: srd.languages,
+    list: {
+      races: [...srd.races, ...(homebrew.races || [])],
+      classes: [...srd.classes, ...(homebrew.classes || [])],
+      backgrounds: [...srd.backgrounds, ...(homebrew.backgrounds || [])],
+      feats: [...srd.feats, ...(homebrew.feats || [])],
+    },
+  }
+}
+
+/** The proficiency index of a skill ('stealth' -> 'skill-stealth'). */
+export const skillProficiency = (skillIndex) => `skill-${skillIndex}`
+
+/** Average hit points for a level after the first. */
+export const averageHp = (hitDie) => hitDie / 2 + 1
+
+/** The picks made for a choice, as an array. */
+export const picksOf = (character, id) => (Array.isArray(character.choices[id]) ? character.choices[id] : [])
+
+/** The ability score increases or feat taken at one Ability Score Improvement. */
+export const asiOf = (character, id) => {
+  const v = character.choices[id]
+  return v && !Array.isArray(v) && typeof v === 'object' ? v : null
+}
+
+/* ---------- the rules text shown with each choice ---------- */
+
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six']
+const numberWord = (n) => NUMBER_WORDS[n] || String(n)
+const firstParagraph = (text) => String(text || '').split(/\n\s*\n/)[0].trim()
+const firstSentence = (text) => (String(text || '').match(/^.*?[.!?](\s|$)/)?.[0] || String(text || '')).trim()
+const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a')
+/** "As a half-elf, you can speak…" (text starting "You …" is lower-cased to fit). */
+const asA = (name, text) => {
+  if (!text) return ''
+  const t = /^you\b/i.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text
+  return `As ${article(name)} ${name.toLowerCase()}, ${t}`
+}
+const listWords = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
+
+function raceChoiceText(race, ch) {
+  if (ch.kind === 'language') return asA(race.name, firstSentence(race.languageDesc) || 'you know one extra language of your choice.')
+  if (ch.kind === 'ability') {
+    const fixed = Object.entries(race.abilityBonuses || {}).map(([a, n]) => `${ABILITY_NAMES[a]} score increases by ${n}`)
+    const bonus = ch.from[0]?.bonus || 1
+    const picked = `${numberWord(ch.choose)} ${fixed.length ? 'other ' : ''}ability scores of your choice each increase by ${bonus}`
+    return asA(race.name, fixed.length ? `your ${listWords(fixed)}, and ${picked}.` : `${picked}.`)
+  }
+  return ''
+}
+
+/**
+ * Everything the sheet shows, worked out from the character's choices. Pure.
+ * Returns the sheet plus `choices` (every choice the build asks for, by step, with its picks)
+ * and `computed` (the value before any override, for keys the player overrode).
+ */
+export function derive(character, rules) {
+  const c = character
+  const overrides = c.overrides || {}
+  const computed = {}
+  const ov = (key, value) => {
+    if (overrides[key] === undefined || overrides[key] === null || overrides[key] === '') return value
+    computed[key] = value
+    return overrides[key]
+  }
+
+  const race = c.race ? rules.races[c.race.index] : null
+  const subrace = race && c.race.subrace ? race.subraces.find((s) => s.index === c.race.subrace.index) || null : null
+  const classes = c.classes
+    .map((k, i) => {
+      const def = rules.classes[k.index]
+      if (!def) return null
+      const level = Math.max(1, Math.min(MAX_LEVEL, Number(k.level) || 1))
+      // With only one subclass to choose from (as in the SRD), it's taken once the class reaches its level.
+      const only = def.subclasses.length === 1 && def.subclassLevel && level >= def.subclassLevel ? def.subclasses[0] : null
+      const subclass = (k.subclass ? def.subclasses.find((s) => s.index === k.subclass.index) : null) || only
+      return { ...k, def, level, subclass, subclassAuto: !k.subclass && !!only, first: i === 0 }
+    })
+    .filter(Boolean)
+  const level = classes.reduce((sum, k) => sum + k.level, 0)
+  const background = c.background?.index === CUSTOM_BACKGROUND ? { index: CUSTOM_BACKGROUND, name: c.background.name || 'Custom background', custom: true } : c.background ? rules.backgrounds[c.background.index] || null : null
+
+  /* ---------- the choices the build asks for ---------- */
+
+  const choices = { race: [], class: [], background: [], abilities: [] }
+  const ask = (step, choice, source, owner = null, desc = '') => choice && choices[step].push({ ...choice, step, source, owner, desc, picks: picksOf(c, choice.id) })
+
+  const raceTraits = [...(race?.traits || []), ...(subrace?.traits || [])].map((i) => rules.traits[i]).filter(Boolean)
+  if (race) {
+    for (const ch of race.choices) ask(ch.kind === 'ability' ? 'abilities' : 'race', ch, race.name, null, raceChoiceText(race, ch))
+    for (const ch of subrace?.choices || []) ask('race', ch, subrace.name, null, ch.kind === 'language' ? asA(subrace.name, 'you can speak, read, and write one extra language of your choice.') : '')
+    for (const t of raceTraits) {
+      const of = subrace?.traits?.includes(t.index) ? subrace : race
+      for (const ch of t.choices) ask('race', ch, t.name, null, asA(of.name, firstParagraph(t.desc)))
+    }
+  }
+
+  /** Features a class has by its level (and its subclass's), each with its chosen sub-features. */
+  const classFeatures = []
+  for (const k of classes) {
+    const proficiencyChoices = k.first ? k.def.choices : k.def.multiclass?.choices || []
+    for (const ch of proficiencyChoices) {
+      // The API's label is "Choose four from Acrobatics, Athletics, …": shorten it and say it as text.
+      const skills = ch.from.every((o) => o.index.startsWith('skill-'))
+      const ofYourChoice = /of your choice$/i.test(ch.label)
+      const label = skills ? 'Skill proficiencies' : ofYourChoice ? ch.label.replace(/ of your choice$/i, '').replace(/^\w+ /, '').replace(/^./, (x) => x.toUpperCase()) : ch.label
+      const desc = skills ? `you're proficient in ${numberWord(ch.choose)} skills from this list.` : ofYourChoice ? `you're proficient with ${ch.label.charAt(0).toLowerCase()}${ch.label.slice(1)}.` : ''
+      ask('class', { ...ch, label }, k.def.name, k.index, desc && asA(k.first ? k.def.name : `${k.def.name} (multiclassing)`, desc))
+    }
+    const indexes = []
+    for (const lv of k.def.levels) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level]))
+    for (const lv of k.subclass?.levels || []) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level]))
+    for (const [index, lv] of indexes) {
+      const f = rules.features[index]
+      if (!f) continue
+      classFeatures.push({ ...f, level: lv, source: k.def.name, classIndex: k.index })
+      if (f.choice) ask('class', f.choice, `${f.name} (${k.def.name} ${lv})`, k.index, firstParagraph(f.desc))
+    }
+    for (const lv of k.def.levels) {
+      if (lv.level > k.level || !lv.asi) continue
+      const id = `asi:${k.index}:${lv.level}`
+      choices.abilities.push({ id, kind: 'asi', label: `Ability Score Improvement (${k.def.name} ${lv.level})`, source: k.def.name, owner: k.index, value: asiOf(c, id) })
+    }
+  }
+
+  if (background?.custom) {
+    ask('background', { id: 'background:custom:skills', label: 'Skill proficiencies', choose: 2, kind: 'proficiency', from: rules.skills.map((s) => ({ index: skillProficiency(s.index), name: `Skill: ${s.name}` })) }, background.name)
+    ask('background', { id: 'background:custom:languages', label: 'Languages', choose: 2, kind: 'language', from: rules.languages.map((l) => ({ index: l.index, name: l.name })) }, background.name)
+  } else if (background) {
+    for (const ch of background.choices) ask('background', ch, background.name, null, ch.kind === 'language' ? asA(background.name, `you learn ${numberWord(ch.choose)} ${ch.choose === 1 ? 'language' : 'languages'} of your choice.`) : ch.kind === 'proficiency' ? asA(background.name, `you gain ${numberWord(ch.choose)} of these proficiencies.`) : '')
+  }
+
+  /* ---------- overlapping proficiencies and languages ---------- */
+  // 2014 PHB: gaining the same proficiency twice lets you choose another instead. A pick that
+  // something else already gives (a fixed grant, or an earlier choice) doesn't count, so the
+  // list it came from reopens and the player picks another from that list. When two fixed
+  // grants give the same skill, there's no list: a new choice of any other skill is added.
+  const fixedGrants = []
+  const grant = (list, source, step, owner = null) => (list || []).forEach((p) => p && fixedGrants.push({ index: p.index, name: p.name, source, step, owner }))
+  grant(race?.proficiencies, race?.name, 'race')
+  grant(subrace?.proficiencies, subrace?.name, 'race')
+  raceTraits.forEach((t) => grant(t.proficiencies, t.name, 'race'))
+  for (const k of classes) grant(k.first ? k.def.proficiencies : k.def.multiclass?.proficiencies, k.def.name, 'class', k.index)
+  if (background && !background.custom) grant(background.proficiencies, background.name, 'background')
+  for (const f of classFeatures) grant(FEATURE_PROFICIENCIES[f.index], f.name, 'class', f.classIndex)
+  const fixedBy = new Map()
+  const doubled = []
+  for (const g of fixedGrants) {
+    if (fixedBy.has(g.index)) doubled.push(g)
+    else fixedBy.set(g.index, g)
+  }
+  for (const g of doubled) {
+    const first = fixedBy.get(g.index)
+    if (!g.index.startsWith('skill-')) continue // no full tool list to offer instead
+    const skillName = g.name.replace(/^Skill: /, '')
+    const id = `overlap:${g.index}`
+    choices[g.step].push({
+      id,
+      kind: 'proficiency',
+      label: 'Overlapping proficiency',
+      choose: 1,
+      from: rules.skills.map((s) => ({ index: skillProficiency(s.index), name: `Skill: ${s.name}` })).filter((o) => !fixedBy.has(o.index)),
+      source: g.source,
+      step: g.step,
+      owner: g.owner,
+      desc: `${first.source} and ${g.source} both give you ${skillName}, so you choose one other skill instead.`,
+      picks: picksOf(c, id),
+    })
+  }
+
+  // Languages work the same way: a language you'd chosen (from a background, say) that your race
+  // then gives you reopens its list. Two fixed grants of one language add a choice of any other.
+  const fixedLangBy = new Map()
+  const langGrant = (list, source) => {
+    for (const l of list || []) {
+      const first = fixedLangBy.get(l.index)
+      if (!first) {
+        fixedLangBy.set(l.index, { index: l.index, name: l.name, source, step: 'race' })
+        continue
+      }
+      if (first.source === source) continue
+      const id = `overlap:language:${l.index}`
+      choices.race.push({
+        id,
+        kind: 'language',
+        label: 'Overlapping language',
+        choose: 1,
+        from: rules.languages.map((x) => ({ index: x.index, name: x.name })).filter((x) => !fixedLangBy.has(x.index)),
+        source,
+        step: 'race',
+        owner: null,
+        desc: `${first.source} and ${source} both give you ${l.name}, so you learn one other language instead.`,
+        picks: picksOf(c, id),
+      })
+    }
+  }
+  langGrant(race?.languages, race?.name)
+  langGrant(subrace?.languages, subrace?.name)
+
+  const allChoices = [...choices.race, ...choices.class, ...choices.background, ...choices.abilities]
+  // Skills, tools, languages and class features (fighting styles, Metamagic) can't be had twice.
+  // Features are matched by name: each class has its own "Fighting Style: Defense".
+  const OVERLAP_KINDS = new Set(['proficiency', 'language', 'feature'])
+  const optionOf = (ch, pick) => ch.from.find((o) => o.index === pick) || { index: pick, name: pick }
+  const keyOf = (ch, o) => (ch.kind === 'feature' ? `feature:${o.name.toLowerCase()}` : `${ch.kind}:${o.index}`)
+  const fixedFor = (ch, o) => (ch.kind === 'language' ? fixedLangBy.get(o.index) : ch.kind === 'proficiency' ? fixedBy.get(o.index) : null)
+  const chosenBy = new Map() // key -> the choice that made that pick first
+  for (const ch of allChoices) {
+    if (!OVERLAP_KINDS.has(ch.kind)) continue
+    ch.overlaps = []
+    const kept = []
+    for (const pick of ch.picks) {
+      // by: where it already comes from, and the build step that gives it (where the overlap shows too)
+      const o = optionOf(ch, pick)
+      const fixed = fixedFor(ch, o)
+      const by = fixed ? { source: fixed.source, step: fixed.step } : chosenBy.get(keyOf(ch, o))
+      if (by) ch.overlaps.push({ index: pick, name: o.name.replace(/^(Skill|Fighting Style|Metamagic): /, ''), source: by.source, step: by.step })
+      else {
+        kept.push(pick)
+        chosenBy.set(keyOf(ch, o), { id: ch.id, source: !ch.source || ch.source.startsWith(ch.label) ? ch.source || ch.label : `${ch.label} (${ch.source})`, step: ch.step })
+      }
+    }
+    ch.picks = kept
+  }
+  // Options a list offers that you already have from elsewhere (greyed out, so no new duplicates).
+  for (const ch of allChoices) {
+    if (!OVERLAP_KINDS.has(ch.kind)) continue
+    ch.taken = ch.from.filter((o) => !ch.picks.includes(o.index) && (fixedFor(ch, o) || (chosenBy.has(keyOf(ch, o)) && chosenBy.get(keyOf(ch, o)).id !== ch.id))).map((o) => o.index)
+  }
+  // The same feat at two Ability Score Improvements: the later one is open again.
+  const featBy = new Map()
+  for (const ch of choices.abilities) {
+    if (ch.kind !== 'asi' || !ch.value?.feat) continue
+    const first = featBy.get(ch.value.feat)
+    if (first) {
+      ch.overlaps = [{ index: ch.value.feat, name: rules.feats[ch.value.feat]?.name || ch.value.feat, source: first.label, step: 'abilities' }]
+      ch.value = null
+    } else featBy.set(ch.value.feat, ch)
+  }
+  const pickedOf = (kind) => allChoices.filter((ch) => ch.kind === kind).flatMap((ch) => ch.picks)
+
+  /* ---------- feats and chosen features ---------- */
+
+  const feats = []
+  for (const ch of choices.abilities) if (ch.kind === 'asi' && ch.value?.feat) feats.push(rules.feats[ch.value.feat] || { index: ch.value.feat, name: ch.value.feat, desc: '' })
+  const chosenFeatures = pickedOf('feature').map((i) => rules.features[i]).filter(Boolean)
+  const chosenTraits = pickedOf('trait').map((i) => rules.traits[i]).filter(Boolean)
+  const hasFeature = (index) => classFeatures.some((f) => f.index === index) || chosenFeatures.some((f) => f.index === index)
+  const hasTrait = (index) => raceTraits.some((t) => t.index === index)
+
+  /* ---------- ability scores ---------- */
+
+  const racial = Object.fromEntries(ABILITIES.map((a) => [a, 0]))
+  for (const [a, n] of Object.entries(race?.abilityBonuses || {})) racial[a] += n
+  for (const [a, n] of Object.entries(subrace?.abilityBonuses || {})) racial[a] += n
+  for (const ch of choices.abilities.filter((x) => x.kind === 'ability')) {
+    for (const pick of ch.picks) {
+      const opt = ch.from.find((o) => o.index === pick)
+      if (opt && racial[pick] !== undefined) racial[pick] += opt.bonus || 1
+    }
+  }
+  const improvement = Object.fromEntries(ABILITIES.map((a) => [a, 0]))
+  for (const ch of choices.abilities) if (ch.kind === 'asi' && ch.value?.scores) for (const [a, n] of Object.entries(ch.value.scores)) if (improvement[a] !== undefined) improvement[a] += Number(n) || 0
+
+  const abilities = {}
+  for (const a of ABILITIES) {
+    const base = c.abilities.base[a]
+    const set = base !== null && base !== undefined && base !== ''
+    const score = ov(`score.${a}`, set ? Math.min(20, Number(base) + racial[a] + improvement[a]) : null)
+    abilities[a] = { base: set ? Number(base) : null, racial: racial[a], improvement: improvement[a], score, mod: score === null ? 0 : abilityMod(score) }
+  }
+  const mod = (a) => abilities[a].mod
+
+  /* ---------- proficiencies ---------- */
+
+  const profs = new Map() // index -> name
+  const add = (list) => list.forEach((p) => p && profs.set(p.index, p.name))
+  add(race?.proficiencies || [])
+  add(subrace?.proficiencies || [])
+  raceTraits.forEach((t) => add(t.proficiencies))
+  for (const k of classes) add(k.first ? k.def.proficiencies : k.def.multiclass?.proficiencies || [])
+  if (background && !background.custom) add(background.proficiencies)
+  for (const ch of allChoices) if (ch.kind === 'proficiency') for (const pick of ch.picks) add([ch.from.find((o) => o.index === pick) || { index: pick, name: pick }])
+  for (const f of classFeatures) add(FEATURE_PROFICIENCIES[f.index] || [])
+  for (const name of c.extraProficiencies || []) if (name) profs.set(`extra:${name.toLowerCase()}`, name)
+  // Expertise is only for proficiencies you have (the SRD lists every skill), and not ones
+  // another Expertise choice already doubled. A pick that stops fitting stays listed so it can be undone.
+  for (const ch of allChoices) {
+    if (ch.kind !== 'expertise') continue
+    const elsewhere = new Set(allChoices.filter((x) => x.kind === 'expertise' && x !== ch).flatMap((x) => x.picks))
+    ch.from = ch.from.filter((o) => ch.picks.includes(o.index) || (profs.has(o.index) && !elsewhere.has(o.index)))
+  }
+  const expertise = new Set(pickedOf('expertise'))
+
+  const profBonus = ov('profBonus', proficiencyBonusFor(level))
+  const jack = hasFeature('jack-of-all-trades')
+
+  const firstClass = classes[0]
+  const saveProfs = new Set(firstClass?.def.savingThrows || [])
+  if (hasFeature('diamond-soul')) ABILITIES.forEach((a) => saveProfs.add(a))
+  const saves = Object.fromEntries(ABILITIES.map((a) => [a, { proficient: saveProfs.has(a), value: ov(`save.${a}`, mod(a) + (saveProfs.has(a) ? profBonus : 0)) }]))
+
+  const skills = rules.skills.map((s) => {
+    const proficient = profs.has(skillProficiency(s.index))
+    const expert = proficient && expertise.has(skillProficiency(s.index))
+    const bonus = expert ? profBonus * 2 : proficient ? profBonus : jack ? Math.floor(profBonus / 2) : 0
+    return { index: s.index, name: s.name, ability: s.ability, proficient, expert, value: ov(`skill.${s.index}`, mod(s.ability) + bonus) }
+  })
+  const skill = (index) => skills.find((s) => s.index === index)?.value ?? 0
+
+  const proficiencyList = [...profs.entries()].filter(([i]) => !i.startsWith('skill-')).map(([index, name]) => ({ index, name, expert: expertise.has(index) }))
+
+  /* ---------- hit points ---------- */
+
+  const con = mod('con')
+  let maxHp = 0
+  const hitDice = {}
+  for (const k of classes) {
+    const die = k.def.hitDie
+    hitDice[die] = (hitDice[die] || 0) + k.level
+    for (let lv = 1; lv <= k.level; lv++) {
+      const gained = k.first && lv === 1 ? die : Number(c.hp.rolls?.[`${k.index}:${lv}`]) || averageHp(die)
+      maxHp += Math.max(1, gained + con)
+    }
+  }
+  if (hasTrait('dwarven-toughness')) maxHp += level
+  if (hasFeature('draconic-resilience')) maxHp += classes.find((k) => k.index === 'sorcerer')?.level || 0
+  maxHp = ov('maxHp', maxHp)
+
+  /* ---------- armor class, speed, initiative ---------- */
+
+  const equipped = c.inventory.filter((it) => it.equipped)
+  const armor = equipped.find((it) => it.armor && it.armorCategory !== 'Shield')
+  const shield = equipped.some((it) => it.armorCategory === 'Shield')
+  const dex = mod('dex')
+  let ac
+  if (armor) {
+    const { base, dex: usesDex, max } = armor.armor
+    ac = base + (usesDex ? (max ? Math.min(max, dex) : dex) : 0)
+    if (chosenFeatures.some((f) => /fighting-style-defense$/.test(f.index))) ac += 1
+  } else {
+    const options = [10 + dex]
+    if (hasFeature('barbarian-unarmored-defense')) options.push(10 + dex + con)
+    if (hasFeature('monk-unarmored-defense') && !shield) options.push(10 + dex + mod('wis'))
+    if (hasFeature('draconic-resilience')) options.push(13 + dex)
+    ac = Math.max(...options)
+  }
+  if (shield) ac += 2
+  ac = ov('ac', ac)
+
+  let speed = race?.speed ?? 30
+  const heavy = armor?.armorCategory === 'Heavy'
+  if (hasFeature('fast-movement') && !heavy) speed += 10
+  const monk = classes.find((k) => k.index === 'monk')
+  if (monk && !armor && !shield) speed += Number(monk.def.levels[monk.level - 1]?.classSpecific?.unarmored_movement) || 0
+  speed = ov('speed', speed)
+
+  const initiative = ov('initiative', dex + (jack ? Math.floor(profBonus / 2) : 0))
+
+  /* ---------- languages ---------- */
+
+  const languages = new Map()
+  for (const l of [...(race?.languages || []), ...(subrace?.languages || [])]) languages.set(l.index, l.name)
+  for (const ch of allChoices) if (ch.kind === 'language') for (const pick of ch.picks) languages.set(pick, ch.from.find((o) => o.index === pick)?.name || pick)
+  for (const name of c.extraLanguages || []) if (name) languages.set(`extra:${name.toLowerCase()}`, name)
+
+  /* ---------- features ---------- */
+
+  const features = [
+    ...raceTraits.map((t) => ({ index: t.index, name: t.name, desc: t.desc, source: subrace && subrace.traits.includes(t.index) ? subrace.name : race.name, kind: 'trait' })),
+    ...chosenTraits.map((t) => ({ index: t.index, name: t.name, desc: t.desc, source: race?.name || 'Race', kind: 'trait' })),
+    ...classFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: `${f.source} ${f.level}`, kind: 'feature' })),
+    ...chosenFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: rules.classes[f.class]?.name || 'Class', kind: 'feature' })),
+    ...(background?.feature ? [{ index: `background:${background.index}`, name: background.feature.name, desc: background.feature.desc, source: background.name, kind: 'background' }] : []),
+    ...(background?.custom && c.background.feature ? [{ index: 'background:custom', name: c.background.feature, desc: c.background.featureDesc || '', source: background.name, kind: 'background' }] : []),
+    ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: 'Feat', kind: 'feat' })),
+  ]
+
+  /* ---------- spellcasting ---------- */
+
+  const casting = []
+  let casterLevel = 0
+  let pact = null
+  for (const k of classes) {
+    const sc = k.def.spellcasting
+    const row = k.def.levels[k.level - 1]?.spellcasting
+    if (!sc || !row) continue
+    const type = k.def.casterType || CASTER_TYPE[k.index] || 'full'
+    const abilityModValue = mod(sc.ability)
+    const prepares = k.def.prepares || PREPARES[k.index]
+    const entry = {
+      classIndex: k.index,
+      className: k.def.name,
+      ability: sc.ability,
+      dc: ov(`spellDc.${k.index}`, 8 + profBonus + abilityModValue),
+      attack: ov(`spellAttack.${k.index}`, profBonus + abilityModValue),
+      cantrips: row.cantrips || 0,
+      known: row.known ?? null,
+      prepared: prepares ? Math.max(1, abilityModValue + (prepares === 'half' ? Math.floor(k.level / 2) : k.level)) : null,
+      maxLevel: nineSlots(row.slots).reduce((m, n, i) => (n ? i + 1 : m), 0),
+      spellbook: k.index === 'wizard',
+    }
+    casting.push(entry)
+    if (type === 'pact') pact = { level: entry.maxLevel, count: nineSlots(row.slots).reduce((a, b) => a + b, 0) }
+    else casterLevel += type === 'half' ? (classes.length > 1 ? Math.floor(k.level / 2) : k.level) : k.level
+  }
+  const nonPact = casting.filter((e) => (rules.classes[e.classIndex].casterType || CASTER_TYPE[e.classIndex]) !== 'pact')
+  let slots = nineSlots([])
+  if (nonPact.length === 1) {
+    const k = classes.find((x) => x.index === nonPact[0].classIndex)
+    slots = nineSlots(k.def.levels[k.level - 1].spellcasting.slots)
+  } else if (nonPact.length > 1) {
+    slots = nineSlots(MULTICLASS_SLOTS[Math.min(20, casterLevel)] || [])
+  }
+  slots = slots.map((n, i) => ov(`slots.${i + 1}`, n))
+
+  /* ---------- class resources ---------- */
+
+  const resources = []
+  for (const k of classes) {
+    const specific = k.def.levels[k.level - 1]?.classSpecific || {}
+    for (const [key, value] of Object.entries(specific)) {
+      const meta = RESOURCES[key]
+      if (!meta || typeof value !== 'number' || value <= 0) continue
+      resources.push({ id: `${k.index}:${key}`, label: meta.label, max: ov(`resource.${k.index}:${key}`, value === 9999 ? Infinity : value), reset: meta.reset })
+    }
+  }
+  if (hasFeature('bardic-inspiration-d6') || classFeatures.some((f) => f.index.startsWith('bardic-inspiration'))) {
+    resources.push({ id: 'bard:bardic-inspiration', label: 'Bardic Inspiration', max: ov('resource.bard:bardic-inspiration', Math.max(1, mod('cha'))), reset: classes.find((k) => k.index === 'bard')?.level >= 5 ? 'short' : 'long' })
+  }
+  if (hasFeature('lay-on-hands')) resources.push({ id: 'paladin:lay-on-hands', label: 'Lay on Hands (HP pool)', max: ov('resource.paladin:lay-on-hands', 5 * (classes.find((k) => k.index === 'paladin')?.level || 0)), reset: 'long' })
+  if (hasFeature('second-wind')) resources.push({ id: 'fighter:second-wind', label: 'Second Wind', max: ov('resource.fighter:second-wind', 1), reset: 'short' })
+
+  /* ---------- attacks (equipped weapons) ---------- */
+
+  const weaponProficient = (it) => {
+    const plural = `${it.name.toLowerCase()}s`
+    const names = [...profs.values()].map((n) => n.toLowerCase())
+    return names.includes(`${(it.weaponCategory || '').toLowerCase()} weapons`) || names.some((n) => n === plural || n === it.name.toLowerCase())
+  }
+  const attacks = equipped
+    .filter((it) => it.damage)
+    .map((it) => {
+      const props = (it.properties || []).map((p) => p.toLowerCase())
+      const ranged = it.weaponRange === 'Ranged'
+      const ability = ranged ? 'dex' : props.includes('finesse') && mod('dex') > mod('str') ? 'dex' : 'str'
+      const proficient = weaponProficient(it)
+      const toHit = mod(ability) + (proficient ? profBonus : 0)
+      const [dice, ...type] = String(it.damage).split(' ')
+      const dmgMod = mod(ability)
+      return { id: it.id, name: it.name, ability, proficient, toHit: ov(`attack.${it.id}`, toHit), damage: `${dice}${dmgMod ? (dmgMod > 0 ? `+${dmgMod}` : dmgMod) : ''}`, damageType: type.join(' '), properties: it.properties || [] }
+    })
+
+  /* ---------- progress ---------- */
+
+  const open = (list) => list.filter((ch) => (ch.kind === 'asi' ? !ch.value : ch.picks.length < Math.min(ch.choose, ch.from.length)))
+  const abilitiesSet = ABILITIES.every((a) => abilities[a].base !== null)
+  const progress = {
+    race: !!race && (!race.subraces.length || !!subrace) && open(choices.race).length === 0,
+    class: classes.length > 0 && classes.every((k) => !k.def.subclassLevel || k.level < k.def.subclassLevel || k.subclass) && open(choices.class).length === 0,
+    abilities: abilitiesSet && open(choices.abilities).length === 0,
+    background: !!background && open(choices.background).length === 0,
+  }
+  // Every choice still to make, with the build step it belongs to (the sheet highlights these).
+  const todo = Object.entries(choices).flatMap(([step, list]) => open(list).map((ch) => ({ ...ch, step })))
+
+  return {
+    race,
+    subrace,
+    classes,
+    background,
+    level,
+    profBonus,
+    abilities,
+    saves,
+    skills,
+    passive: {
+      perception: ov('passive.perception', 10 + skill('perception')),
+      insight: ov('passive.insight', 10 + skill('insight')),
+      investigation: ov('passive.investigation', 10 + skill('investigation')),
+    },
+    maxHp,
+    hitDice: Object.entries(hitDice).map(([die, count]) => ({ die: Number(die), count })).sort((a, b) => b.die - a.die),
+    ac,
+    speed,
+    size: race?.size || 'Medium',
+    initiative,
+    proficiencies: proficiencyList,
+    languages: [...languages.values()],
+    // The same, as language indexes ("elvish"), to grey out ones already known in a choice list.
+    languageIndexes: [...languages.keys()].map((k) => (k.startsWith('extra:') ? k.slice(6).trim().replace(/\s+/g, '-') : k)),
+    features,
+    casting,
+    slots,
+    pact,
+    resources,
+    attacks,
+    choices,
+    todo,
+    progress,
+    computed,
+  }
+}

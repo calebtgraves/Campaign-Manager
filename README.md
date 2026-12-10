@@ -31,6 +31,12 @@ It started as the DM half of a D&D character creator I began a few years ago. Th
 - **Items.** SRD equipment, magic items and your homebrew, filterable by category, rarity, attunement, weapon and armor properties, and max cost. Any item can be added to the current loot pile.
 - **Reference.** Conditions, the full SRD rules tree and a spell finder (filter by level, class, school, concentration, ritual).
 
+### Player side (in progress)
+- A **DM / Player switch** at the top of the sidebar moves between running your campaigns and playing your characters. The app opens on whichever side you used last. The player side never shows NPCs, locations, factions or anything else that's for the DM.
+- **Characters** belong to the player, not a campaign: keep a roster of as many as you like, each able to play in one campaign at a time.
+- **Character builder.** Seven steps, in any order: race (and subrace), class (level, subclass, multiclassing with prerequisite notes, hit points by average or typed-in rolls), ability scores (standard array, point buy, rolled or typed in, plus racial bonuses and Ability Score Improvements or feats), background (the SRD's Acolyte or one of your own), starting equipment, spells (cantrips, spells known, prepared or in the spellbook) and details (alignment, looks, personality with your background's tables, backstory). Every choice the rules ask for (skills, languages, fighting styles, expertise, racial cantrips, draconic ancestry…) is asked where it belongs, and every race, class, trait, feature and spell opens in the details panel.
+- **Character sheet.** Works everything out from the build: ability scores and saves, skills (with expertise and Jack of All Trades), AC (armor, shield, unarmored defense), HP, initiative, speed, passives, attacks for equipped weapons, spell save DC and attack, spell slots (including the multiclass table and pact magic) and class resources. Click any number to type your own; it's marked and can be reset. Trackers for HP and temp HP, hit dice, death saves, spell slots and class resources, with short and long rests. Rolls are optional buttons beside each number.
+
 ### Campaign management
 - Multiple campaigns, each with its own party, encounters, NPCs, places, factions, loot, journal and date. A first visit opens a welcome screen where you name your first campaign or import a backup; nothing is created until you ask.
 - **Worlds.** Several campaigns can be set in one world and share its calendar and seasons; each keeps its own date. Every account starts with one world on the real-world calendar, and new campaigns go in it. Once you have more than one, starting a campaign asks which world it's set in (or makes a new one). A campaign can move to another world from its Campaign settings, keeping its date.
@@ -100,4 +106,4 @@ Local secrets go in `.dev.vars` (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOG
 
 ## Roadmap
 
-- **Player app.** The other half of the original Character Creator. Players will be able to link their sheet to the DM's party panel, so HP and conditions sync both ways. The data model already marks each party member as app-tracked or player-tracked to prepare for this.
+- **Player side.** The roster, builder and sheet are in. Next: homebrew races, classes, subclasses, backgrounds and feats (the SRD has one subclass per class, one background and one feat), a level-up flow, conditions and notes on the sheet, and linking a character to a campaign's party so HP, conditions, XP, loot and rests flow between the DM's side and the player's.

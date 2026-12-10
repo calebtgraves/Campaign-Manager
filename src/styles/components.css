@@ -2907,3 +2907,42 @@ input[type='number'] {
   stroke: color-mix(in srgb, var(--text) 35%, transparent);
   stroke-width: 0.8;
 }
+
+/* Rules text in the details panel (races, classes, features from the character builder) */
+.detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.detail-facts > div {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.detail-facts dt {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.detail-facts dd {
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+}
+
+.detail-section__meta {
+  color: var(--text-faint);
+  text-transform: none;
+  letter-spacing: 0;
+}

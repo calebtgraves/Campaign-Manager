@@ -240,13 +240,14 @@ function toEquipmentSummary(item) {
       ? `${item.armor_class.base}${item.armor_class.dex_bonus ? ` + Dex${item.armor_class.max_bonus ? ` (max ${item.armor_class.max_bonus})` : ''}` : ''}`
       : null,
     stealthDisadvantage: item.stealth_disadvantage || false,
+    armor: item.armor_class ? { base: item.armor_class.base, dex: !!item.armor_class.dex_bonus, max: item.armor_class.max_bonus ?? null } : null,
   }
 }
 
 /** All SRD equipment and magic items as one list (cached for a week). */
 export function getItemList() {
   return cached(
-    'item-list',
+    'item-list:2', // :2 added armor numbers (character sheets work out AC)
     async () => {
       const data = await graphql(ITEM_LIST_QUERY)
       const magic = data.magicItems.map(toMagicItemSummary)

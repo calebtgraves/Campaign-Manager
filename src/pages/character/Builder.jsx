@@ -1,0 +1,1184 @@
+/**
+ * The character builder: race, class, ability scores, background, equipment, spells and
+ * details, one step at a time (any step can be opened in any order). It stores only the
+ * player's choices; lib/characterRules.js works out the numbers, and the sheet lets the
+ * player type over any of them.
+ */
+import { useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, Dices, Eye, Minus, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ABILITIES, ABILITY_NAMES, inventoryItem } from '../../lib/character'
+import {
+  averageHp,
+  CUSTOM_BACKGROUND,
+  MAX_LEVEL,
+  POINT_BUY_BUDGET,
+  POINT_BUY_COST,
+  signed,
+  skillProficiency,
+  STANDARD_ARRAY,
+} from '../../lib/characterRules'
+import { getItemDetail, getItemList } from '../../lib/api'
+import { useAsync } from '../../lib/hooks'
+import { cx, uid } from '../../lib/util'
+import { useSpellList } from '../../state/useSpells'
+import { useUi } from '../../state/UiContext'
+import Autocomplete from '../../components/Autocomplete'
+import { ItemPicker } from '../../components/Pickers'
+import { Field, LoadingState, Segmented, Stepper } from '../../components/ui'
+
+export const STEPS = [
+  { id: 'race', label: 'Race' },
+  { id: 'class', label: 'Class' },
+  { id: 'abilities', label: 'Ability scores' },
+  { id: 'background', label: 'Background' },
+  { id: 'equipment', label: 'Equipment' },
+  { id: 'spells', label: 'Spells' },
+  { id: 'details', label: 'Details' },
+]
+
+const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutral', 'Neutral', 'Chaotic Neutral', 'Lawful Evil', 'Neutral Evil', 'Chaotic Evil', 'Unaligned']
+
+/** "Skill: Stealth" -> "Stealth", "Fighting Style: Defense" -> "Defense". */
+const shortName = (name) => String(name).replace(/^(Skill|Fighting Style|Metamagic|Draconic Ancestry|Dragon Ancestor|Pact of the|Saving Throw): ?/i, '').replace(/^\((.*)\)$/, '$1')
+
+const bonusText = (bonuses) =>
+  Object.entries(bonuses || {})
+    .map(([a, n]) => `${signed(n)} ${a.toUpperCase()}`)
+    .join(', ')
+
+/** Whether a step is done, for the step list. */
+export function stepDone(step, character, sheet) {
+  if (step in sheet.progress) return sheet.progress[step]
+  if (step === 'equipment') return character.inventory.length > 0
+  if (step === 'spells') return sheet.classes.length > 0 && (sheet.casting.length === 0 || spellCounts(character, sheet).every((x) => x.cantrips.have >= x.cantrips.need && (x.spells.need === null || x.spells.have >= x.spells.need)))
+  if (step === 'details') return !!character.details.alignment
+  return false
+}
+
+/* ---------- small shared pieces ---------- */
+
+function OptionCard({ title, meta, selected, onSelect, onDetails }) {
+  return (
+    <div className={cx('build-option', selected && 'is-selected')}>
+      <button type="button" className="build-option__pick" onClick={onSelect} aria-pressed={selected}>
+        <span className="build-option__title">{title}</span>
+        {meta && <span className="build-option__meta">{meta}</span>}
+        {selected && <Check size={16} className="build-option__check" aria-hidden="true" />}
+      </button>
+      {onDetails && (
+        <button type="button" className="btn btn--ghost btn--icon btn--sm build-option__eye" title={`Read about ${title}`} aria-label={`Read about ${title}`} onClick={onDetails}>
+          <Eye size={15} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** A choice from the rules ("choose 2 skills"): pills, at most `choose` picked. */
+function ChoiceList({ choice, onChange, detailsOf, taken = new Set() }) {
+  const { openDetails } = useUi()
+  // taken: what the step knows you have; choice.taken: what the rules engine found elsewhere.
+  const isTaken = (index) => taken.has(index) || !!choice.taken?.includes(index)
+  const need = Math.min(choice.choose, choice.from.length)
+  const toggle = (index) => {
+    const picks = choice.picks
+    if (picks.includes(index)) return onChange(picks.filter((p) => p !== index))
+    if (need === 1) return onChange([index])
+    if (picks.length >= need) return
+    onChange([...picks, index])
+  }
+  return (
+    <div className="build-choice">
+      <div className="build-choice__head">
+        <span className="build-choice__label">{choice.label}</span>
+        {choice.source && choice.source !== choice.label && <span className="build-choice__source">{choice.source}</span>}
+        <span className={cx('build-choice__count', choice.picks.length >= need && 'is-done')}>
+          {choice.picks.length} of {need}
+        </span>
+      </div>
+      {choice.desc && <p className="build-choice__desc">{choice.desc}</p>}
+      {choice.overlaps?.map((o) => (
+        <p key={o.index} className="build-choice__overlap">
+          <Sparkles size={13} aria-hidden="true" /> {choice.kind === 'language' ? `You already speak ${o.name} (from ${o.source})` : choice.kind === 'spell' ? `You already know ${o.name} from ${o.source}` : `You already have ${o.name} from ${o.source}`}, so choose another from this list.
+        </p>
+      ))}
+      <div className="build-choice__options">
+        {choice.from.map((o) => {
+          const active = choice.picks.includes(o.index)
+          const details = detailsOf?.(o)
+          return (
+            <span key={o.index} className={cx('build-pill', active && 'is-active', !active && isTaken(o.index) && 'is-taken')}>
+              <button type="button" className="build-pill__pick" aria-pressed={active} disabled={!active && isTaken(o.index)} onClick={() => toggle(o.index)} title={!active && isTaken(o.index) ? (choice.kind === 'language' ? 'You already speak this' : choice.kind === 'spell' ? 'You already know this spell' : 'You already have this from elsewhere') : undefined}>
+                {shortName(o.name)}
+              </button>
+              {details && (
+                <button type="button" className="build-pill__eye" title={`Read about ${shortName(o.name)}`} aria-label={`Read about ${shortName(o.name)}`} onClick={() => openDetails(details)}>
+                  <Eye size={13} />
+                </button>
+              )}
+            </span>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lists from other steps that this step's choices overlap (Acolyte gives Insight, which the
+ * rogue's list had picked): shown here too, so the player re-picks right where it happened.
+ */
+function OverlapChoices({ step, sheet, setChoice }) {
+  const reopened = Object.values(sheet.choices)
+    .flat()
+    .filter((ch) => ch.step !== step && ch.overlaps?.some((o) => o.step === step))
+  if (!reopened.length) return null
+  const languagesOnly = reopened.every((ch) => ch.kind === 'language')
+  const taken = new Set(sheet.proficiencies.map((p) => p.index).concat(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)), sheet.languageIndexes))
+  return (
+    <div className="build-overlaps">
+      <h3 className="build-subtitle">{languagesOnly ? 'Overlapping languages' : 'Overlapping proficiencies'}</h3>
+      <p className="muted">This gives you {languagesOnly ? 'a language' : 'a proficiency'} you'd already chosen elsewhere. Choose a replacement from the list you picked it from.</p>
+      {reopened.map((ch) => (
+        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, picks)} taken={taken} />
+      ))}
+    </div>
+  )
+}
+
+/* ---------- steps ---------- */
+
+function RaceStep({ character, sheet, rules, update, setChoice }) {
+  const { openDetails } = useUi()
+  const race = sheet.race
+  const raceDetails = (r) => ({
+    type: 'text',
+    name: r.name,
+    subtitle: 'Race',
+    facts: [
+      ['Speed', `${r.speed} ft`],
+      ['Size', r.size],
+      ['Ability scores', bonusText(r.abilityBonuses) || 'Your choice'],
+    ],
+    desc: [r.age, r.alignment, r.sizeDesc, r.languageDesc].filter(Boolean).join('\n\n'),
+    sections: r.traits.map((i) => rules.traits[i]).filter(Boolean).map((t) => ({ name: t.name, desc: t.desc })),
+  })
+  const pick = (r) =>
+    update((c) => ({
+      ...c,
+      race: { index: r.index, name: r.name, subrace: r.subraces.length === 1 ? { index: r.subraces[0].index, name: r.subraces[0].name } : null },
+    }))
+  const detailsOf = (o) => {
+    const t = rules.traits[o.index]
+    return t ? { type: 'text', name: t.name, subtitle: 'Trait', desc: t.desc } : null
+  }
+  return (
+    <div className="build-step">
+      <p className="muted">Your race sets your speed, size and languages, and some of your ability scores and proficiencies.</p>
+      <div className="build-options">
+        {rules.list.races.map((r) => (
+          <OptionCard
+            key={r.index}
+            title={r.name}
+            meta={`${bonusText(r.abilityBonuses) || 'Choose your bonuses'} · ${r.speed} ft`}
+            selected={race?.index === r.index}
+            onSelect={() => pick(r)}
+            onDetails={() => openDetails(raceDetails(r))}
+          />
+        ))}
+      </div>
+      {race && race.subraces.length > 0 && (
+        <>
+          <h3 className="build-subtitle">Subrace</h3>
+          <div className="build-options">
+            {race.subraces.map((s) => (
+              <OptionCard
+                key={s.index}
+                title={s.name}
+                meta={bonusText(s.abilityBonuses)}
+                selected={sheet.subrace?.index === s.index}
+                onSelect={() => update((c) => ({ ...c, race: { ...c.race, subrace: { index: s.index, name: s.name } } }))}
+                onDetails={() =>
+                  openDetails({ type: 'text', name: s.name, subtitle: `Subrace of ${race.name}`, facts: [['Ability scores', bonusText(s.abilityBonuses)]], desc: s.desc, sections: s.traits.map((i) => rules.traits[i]).filter(Boolean).map((t) => ({ name: t.name, desc: t.desc })) })
+                }
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {sheet.choices.race.length > 0 && <h3 className="build-subtitle">Choices</h3>}
+      {sheet.choices.race.map((ch) => (
+        <ChoiceList
+          key={ch.id}
+          choice={ch}
+          onChange={(picks) => setChoice(ch.id, picks)}
+          detailsOf={ch.kind === 'spell' ? (o) => ({ type: 'spell', index: o.index, name: o.name }) : ch.kind === 'trait' ? detailsOf : null}
+          taken={ch.kind === 'spell' ? new Set((character.spells.list || []).map((s) => s.index)) : new Set(sheet.proficiencies.map((p) => p.index).concat(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)), sheet.languageIndexes))}
+        />
+      ))}
+      <OverlapChoices step="race" sheet={sheet} setChoice={setChoice} />
+      {race && (
+        <>
+          <h3 className="build-subtitle">Traits</h3>
+          <ul className="build-traits">
+            {sheet.features
+              .filter((f) => f.kind === 'trait')
+              .map((t) => (
+                <li key={t.index}>
+                  <button type="button" className="open-target" onClick={() => openDetails({ type: 'text', name: t.name, subtitle: t.source, desc: t.desc })}>
+                    <span className="grow">
+                      <span className="open-target__title">{t.name}</span>
+                      <span className="open-target__meta">{t.source}</span>
+                    </span>
+                    <Eye size={15} className="open-target__eye" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </>
+      )}
+      {character.race && !race && <p className="muted">“{character.race.name}” isn’t in the rules any more. Pick a race above.</p>}
+    </div>
+  )
+}
+
+function classDetails(k, rules) {
+  const first = k.levels[0]
+  return {
+    type: 'text',
+    name: k.name,
+    subtitle: 'Class',
+    facts: [
+      ['Hit die', `d${k.hitDie}`],
+      ['Saves', k.savingThrows.map((a) => a.toUpperCase()).join(', ')],
+      ...(k.spellcasting ? [['Spellcasting', ABILITY_NAMES[k.spellcasting.ability]]] : []),
+      ...(k.subclassLevel ? [[k.subclassFlavor, `From level ${k.subclassLevel}`]] : []),
+    ],
+    desc: `**Proficiencies:** ${k.proficiencies.map((p) => p.name).join(', ') || 'none'}`,
+    sections: first.features.map((i) => rules.features[i]).filter(Boolean).map((f) => ({ name: f.name, meta: 'Level 1', desc: f.desc })),
+  }
+}
+
+function HitPointRolls({ character, entry, update, first }) {
+  const { roll } = useUi()
+  const die = entry.def.hitDie
+  const levels = Array.from({ length: entry.level }, (_, i) => i + 1).filter((lv) => !(first && lv === 1))
+  if (!levels.length) return null
+  const setRoll = (lv, value) =>
+    update((c) => {
+      const rolls = { ...c.hp.rolls }
+      if (value === '' || value === null) delete rolls[`${entry.index}:${lv}`]
+      else rolls[`${entry.index}:${lv}`] = Math.max(1, Math.min(die, Number(value) || 1))
+      return { ...c, hp: { ...c.hp, rolls } }
+    })
+  return (
+    <div className="build-hp">
+      <span className="build-choice__label">Hit points gained</span>
+      <span className="muted build-hp__hint">
+        Blank uses the average ({averageHp(die)}). Rolled a d{die}? Type it in.
+      </span>
+      <div className="build-hp__levels">
+        {levels.map((lv) => (
+          <label key={lv} className="build-hp__level">
+            <span>Lv {lv}</span>
+            <input
+              className="input"
+              inputMode="numeric"
+              placeholder={String(averageHp(die))}
+              value={character.hp.rolls[`${entry.index}:${lv}`] ?? ''}
+              onChange={(e) => setRoll(lv, e.target.value.replace(/\D/g, ''))}
+            />
+            <button type="button" className="btn btn--ghost btn--icon btn--sm" title={`Roll a d${die}`} aria-label={`Roll a d${die} for level ${lv}`} onClick={() => setRoll(lv, roll(`1d${die}`, `${entry.def.name} ${lv} hit points`)?.total ?? '')}>
+              <Dices size={14} />
+            </button>
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ClassStep({ character, sheet, rules, update, setChoice }) {
+  const { openDetails, confirm } = useUi()
+  const [adding, setAdding] = useState(character.classes.length === 0)
+  const setClass = (i, patch) => update((c) => ({ ...c, classes: c.classes.map((k, j) => (j === i ? { ...k, ...patch } : k)) }))
+  const addClass = (k) => {
+    update((c) => ({ ...c, classes: [...c.classes, { index: k.index, name: k.name, level: 1, subclass: null }] }))
+    setAdding(false)
+  }
+  const removeClass = async (i) => {
+    const k = character.classes[i]
+    if (!(await confirm({ title: `Remove ${k.name}?`, message: 'Its levels, subclass and the choices you made for it are taken off this character.', confirmLabel: 'Remove class', tone: 'danger' }))) return
+    update((c) => ({ ...c, classes: c.classes.filter((_, j) => j !== i) }))
+  }
+  const totalLevel = sheet.level
+  const used = new Set(character.classes.map((k) => k.index))
+  const prereqNote = (k) => {
+    const mc = k.multiclass
+    if (!character.classes.length || !mc) return ''
+    const meets = (p) => (sheet.abilities[p.ability].score ?? 0) >= p.minimum
+    const all = mc.prerequisites.every(meets)
+    const any = !mc.prerequisiteAny.length || mc.prerequisiteAny.some(meets)
+    if (all && any) return ''
+    const parts = [...mc.prerequisites.map((p) => `${p.ability.toUpperCase()} ${p.minimum}`), ...(mc.prerequisiteAny.length ? [mc.prerequisiteAny.map((p) => `${p.ability.toUpperCase()} ${p.minimum}`).join(' or ')] : [])]
+    return `Needs ${parts.join(' and ')} to multiclass`
+  }
+  const taken = new Set(sheet.proficiencies.map((p) => p.index).concat(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index))))
+
+  return (
+    <div className="build-step">
+      <p className="muted">Your class decides your hit points, saving throws, skills and most of what you can do. Add a second class to multiclass.</p>
+      <OverlapChoices step="class" sheet={sheet} setChoice={setChoice} />
+      {sheet.classes.map((entry, i) => {
+        const k = entry.def
+        const sub = k.subclassLevel && entry.level >= k.subclassLevel
+        const chosenSub = sheet.classes[i]?.subclass
+        return (
+          <section key={entry.index} className="build-class card card--pad">
+            <header className="build-class__head">
+              <button type="button" className="open-target build-class__name" onClick={() => openDetails(classDetails(k, rules))}>
+                <span className="grow">
+                  <span className="open-target__title">{k.name}</span>
+                  <span className="open-target__meta">
+                    d{k.hitDie} hit die{i === 0 ? ' · starting class' : ''}
+                  </span>
+                </span>
+                <Eye size={15} className="open-target__eye" aria-hidden="true" />
+              </button>
+              <Field label="Level">
+                <Stepper value={entry.level} min={1} max={MAX_LEVEL - (totalLevel - entry.level)} onChange={(level) => setClass(i, { level })} label={`${k.name} level`} />
+              </Field>
+              <button type="button" className="btn btn--ghost btn--icon" title={`Remove ${k.name}`} aria-label={`Remove ${k.name}`} onClick={() => removeClass(i)}>
+                <Trash2 size={16} />
+              </button>
+            </header>
+            {sub && (
+              <div className="build-choice build-class__sub">
+                <div className="build-choice__head">
+                  <span className="build-choice__label">{k.subclassFlavor}</span>
+                  <span className={cx('build-choice__count', chosenSub && 'is-done')}>{chosenSub ? 1 : 0} of 1</span>
+                </div>
+                <p className="build-choice__desc">
+                  At level {k.subclassLevel}, a {k.name.toLowerCase()} chooses a {k.subclassFlavor.toLowerCase()}, which grants features at later levels too.{sheet.classes[i]?.subclassAuto && ' There is only one to choose from, so it is chosen for you.'}
+                </p>
+                <div className="build-options build-options--compact">
+                  {k.subclasses.map((s) => (
+                    <OptionCard
+                      key={s.index}
+                      title={s.name}
+                      selected={chosenSub?.index === s.index}
+                      onSelect={() => setClass(i, { subclass: { index: s.index, name: s.name } })}
+                      onDetails={() =>
+                        openDetails({
+                          type: 'text',
+                          name: s.name,
+                          subtitle: `${k.name} · ${s.flavor}`,
+                          desc: s.desc,
+                          sections: s.levels.flatMap((lv) => lv.features.map((f) => rules.features[f]).filter(Boolean).map((f) => ({ name: f.name, meta: `Level ${lv.level}`, desc: f.desc }))),
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {!sub && k.subclassLevel && <p className="muted">You choose your {k.subclassFlavor.toLowerCase()} at level {k.subclassLevel}.</p>}
+            {sheet.choices.class
+              .filter((ch) => ch.owner === entry.index)
+              .map((ch) => (
+                <ChoiceList
+                  key={ch.id}
+                  choice={ch}
+                  onChange={(picks) => setChoice(ch.id, picks)}
+                  taken={ch.kind === 'expertise' ? new Set() : taken}
+                  detailsOf={ch.kind === 'feature' ? (o) => (rules.features[o.index] ? { type: 'text', name: rules.features[o.index].name, subtitle: k.name, desc: rules.features[o.index].desc } : null) : null}
+                />
+              ))}
+            <HitPointRolls character={character} entry={entry} update={update} first={i === 0} />
+          </section>
+        )
+      })}
+
+      {!adding && character.classes.length > 0 && totalLevel < MAX_LEVEL && (
+        <button type="button" className="btn btn--subtle" onClick={() => setAdding(true)}>
+          <Plus size={16} /> Add another class (multiclass)
+        </button>
+      )}
+      {adding && (
+        <>
+          {character.classes.length > 0 && <h3 className="build-subtitle">Add a class</h3>}
+          <div className="build-options">
+            {rules.list.classes
+              .filter((k) => !used.has(k.index))
+              .map((k) => (
+                <OptionCard
+                  key={k.index}
+                  title={k.name}
+                  meta={prereqNote(k) || `d${k.hitDie} · ${k.savingThrows.map((a) => a.toUpperCase()).join(' & ')} saves${k.spellcasting ? ' · spells' : ''}`}
+                  selected={false}
+                  onSelect={() => addClass(k)}
+                  onDetails={() => openDetails(classDetails(k, rules))}
+                />
+              ))}
+          </div>
+          {character.classes.length > 0 && (
+            <button type="button" className="btn btn--ghost" onClick={() => setAdding(false)}>
+              Cancel
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
+  const { roll } = useUi()
+  const method = character.abilities.method
+  const base = character.abilities.base
+  const setBase = (a, value) => update((c) => ({ ...c, abilities: { ...c.abilities, base: { ...c.abilities.base, [a]: value } } }))
+  const setMethod = (m) =>
+    update((c) => ({
+      ...c,
+      abilities: {
+        method: m,
+        // Point buy starts everything at 8; switching keeps typed or rolled numbers.
+        base: m === 'pointbuy' ? Object.fromEntries(ABILITIES.map((a) => [a, POINT_BUY_COST[c.abilities.base[a]] !== undefined ? c.abilities.base[a] : 8])) : m === 'standard' ? Object.fromEntries(ABILITIES.map((a) => [a, STANDARD_ARRAY.includes(c.abilities.base[a]) ? c.abilities.base[a] : null])) : c.abilities.base,
+      },
+    }))
+  const spent = ABILITIES.reduce((sum, a) => sum + (POINT_BUY_COST[base[a]] ?? 0), 0)
+  const usedStandard = (a) => ABILITIES.filter((b) => b !== a).map((b) => base[b])
+  const rollAll = () => {
+    const next = {}
+    for (const a of ABILITIES) next[a] = roll('4d6kh3', ABILITY_NAMES[a], { silent: true })?.total ?? null
+    update((c) => ({ ...c, abilities: { ...c.abilities, base: next } }))
+  }
+
+  return (
+    <div className="build-step">
+      <Segmented
+        label="How you set ability scores"
+        value={method}
+        onChange={setMethod}
+        options={[
+          { value: 'standard', label: 'Standard array' },
+          { value: 'pointbuy', label: 'Point buy' },
+          { value: 'rolled', label: 'Rolled' },
+          { value: 'manual', label: 'Type them in' },
+        ]}
+      />
+      <p className="muted">
+        {method === 'standard' && 'Give each ability one of 15, 14, 13, 12, 10 and 8.'}
+        {method === 'pointbuy' && `Spend ${POINT_BUY_BUDGET} points: every score starts at 8 and can go up to 15.`}
+        {method === 'rolled' && 'Roll 4d6 for each ability and add up the highest three. Type in what you rolled, or let the app roll.'}
+        {method === 'manual' && 'Type in any scores, for example ones your DM gave you.'}
+      </p>
+      {method === 'pointbuy' && (
+        <p className={cx('build-points', spent > POINT_BUY_BUDGET && 'is-over')}>
+          {POINT_BUY_BUDGET - spent} of {POINT_BUY_BUDGET} points left
+        </p>
+      )}
+      {method === 'rolled' && (
+        <button type="button" className="btn btn--subtle build-roll" onClick={rollAll}>
+          <Dices size={16} /> Roll 4d6 (drop the lowest) for each
+        </button>
+      )}
+      <div className="ability-table" role="table" aria-label="Ability scores">
+        <div className="ability-table__row ability-table__row--head" role="row">
+          <span role="columnheader">Ability</span>
+          <span role="columnheader">Base</span>
+          <span role="columnheader">Race</span>
+          <span role="columnheader">Improvements</span>
+          <span role="columnheader">Score</span>
+        </div>
+        {ABILITIES.map((a) => {
+          const ab = sheet.abilities[a]
+          return (
+            <div key={a} className="ability-table__row" role="row">
+              <span className="ability-table__name" role="cell">
+                {ABILITY_NAMES[a]}
+              </span>
+              <span role="cell">
+                {method === 'standard' && (
+                  <Autocomplete
+                    label={`${ABILITY_NAMES[a]} score`}
+                    value={base[a] ?? ''}
+                    placeholder="—"
+                    options={STANDARD_ARRAY.filter((n) => !usedStandard(a).includes(n) || n === base[a]).map((n) => ({ value: n, label: String(n) }))}
+                    onChange={(v) => setBase(a, v === '' ? null : Number(v))}
+                  />
+                )}
+                {method === 'pointbuy' && (
+                  <span className="ability-table__buy">
+                    <button type="button" className="btn btn--subtle btn--icon btn--sm" aria-label={`Lower ${ABILITY_NAMES[a]}`} disabled={(base[a] ?? 8) <= 8} onClick={() => setBase(a, (base[a] ?? 8) - 1)}>
+                      <Minus size={14} />
+                    </button>
+                    <strong>{base[a] ?? 8}</strong>
+                    <button
+                      type="button"
+                      className="btn btn--subtle btn--icon btn--sm"
+                      aria-label={`Raise ${ABILITY_NAMES[a]}`}
+                      disabled={(base[a] ?? 8) >= 15 || spent - POINT_BUY_COST[base[a] ?? 8] + POINT_BUY_COST[(base[a] ?? 8) + 1] > POINT_BUY_BUDGET}
+                      onClick={() => setBase(a, (base[a] ?? 8) + 1)}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </span>
+                )}
+                {(method === 'rolled' || method === 'manual') && (
+                  <input
+                    className="input ability-table__input"
+                    inputMode="numeric"
+                    aria-label={`${ABILITY_NAMES[a]} score`}
+                    value={base[a] ?? ''}
+                    placeholder="—"
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, '').slice(0, 2)
+                      setBase(a, v === '' ? null : Math.min(method === 'rolled' ? 18 : 30, Number(v)))
+                    }}
+                  />
+                )}
+              </span>
+              <span role="cell" className="ability-table__bonus">
+                {ab.racial ? signed(ab.racial) : '—'}
+              </span>
+              <span role="cell" className="ability-table__bonus">
+                {ab.improvement ? signed(ab.improvement) : '—'}
+              </span>
+              <span role="cell" className="ability-table__score">
+                {ab.score ?? '—'}
+                {ab.score !== null && <span className="ability-table__mod">{signed(ab.mod)}</span>}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+
+      {sheet.choices.abilities
+        .filter((ch) => ch.kind === 'ability')
+        .map((ch) => (
+          <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, picks)} />
+        ))}
+      {sheet.choices.abilities
+        .filter((ch) => ch.kind === 'asi')
+        .map((ch) => (
+          <AsiChoice key={ch.id} choice={ch} rules={rules} sheet={sheet} onChange={(v) => setChoice(ch.id, v)} />
+        ))}
+    </div>
+  )
+}
+
+/** One Ability Score Improvement: +2 to one score, +1 to two, or a feat. */
+function AsiChoice({ choice, rules, sheet, onChange }) {
+  const { openDetails } = useUi()
+  const v = choice.value || {}
+  const mode = v.feat !== undefined ? 'feat' : 'scores'
+  const ups = Object.entries(v.scores || {}).flatMap(([a, n]) => Array(n).fill(a))
+  const setUps = (first, second) => {
+    const scores = {}
+    for (const a of [first, second]) if (a) scores[a] = (scores[a] || 0) + 1
+    onChange(Object.keys(scores).length ? { scores } : null)
+  }
+  const abilityOptions = ABILITIES.map((a) => ({ value: a, label: ABILITY_NAMES[a], meta: String(sheet.abilities[a].score ?? '—') }))
+  // A feat can only be taken once: hide ones taken at another Ability Score Improvement.
+  const featsElsewhere = new Set(sheet.choices.abilities.filter((ch) => ch.kind === 'asi' && ch.id !== choice.id && ch.value?.feat).map((ch) => ch.value.feat))
+  return (
+    <div className="build-choice">
+      <div className="build-choice__head">
+        <span className="build-choice__label">{choice.label}</span>
+        <span className={cx('build-choice__count', choice.value && 'is-done')}>{choice.value ? 'Done' : 'To do'}</span>
+      </div>
+      {choice.overlaps?.map((o) => (
+        <p key={o.index} className="build-choice__overlap">
+          <Sparkles size={13} aria-hidden="true" /> You already took {o.name} at {o.source}, so choose something else here.
+        </p>
+      ))}
+      <Segmented
+        size="sm"
+        label={choice.label}
+        value={mode}
+        onChange={(m) => onChange(m === 'feat' ? { feat: '' } : null)}
+        options={[
+          { value: 'scores', label: 'Raise scores' },
+          { value: 'feat', label: 'Take a feat' },
+        ]}
+      />
+      {mode === 'scores' ? (
+        <div className="build-asi">
+          <Field label="+1 to">
+            <Autocomplete label="First +1" value={ups[0] || ''} placeholder="Ability" options={abilityOptions} onChange={(a) => setUps(a, ups[1])} />
+          </Field>
+          <Field label="and +1 to" hint="The same one twice gives +2">
+            <Autocomplete label="Second +1" value={ups[1] || ''} placeholder="Ability" options={abilityOptions} onChange={(a) => setUps(ups[0], a)} />
+          </Field>
+        </div>
+      ) : (
+        <div className="build-asi">
+          <Field label="Feat">
+            <Autocomplete label="Feat" value={v.feat || ''} placeholder="Choose a feat" options={rules.list.feats.filter((f) => f.index === v.feat || !featsElsewhere.has(f.index)).map((f) => ({ value: f.index, label: f.name }))} onChange={(feat) => onChange({ feat })} />
+          </Field>
+          {v.feat && rules.feats[v.feat] && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDetails({ type: 'text', name: rules.feats[v.feat].name, subtitle: 'Feat', desc: rules.feats[v.feat].desc })}>
+              <Eye size={14} /> Read it
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function BackgroundStep({ character, sheet, rules, update, setChoice }) {
+  const { openDetails } = useUi()
+  const bg = character.background
+  const choose = (b) => update((c) => ({ ...c, background: { index: b.index, name: b.name } }))
+  const setCustom = (patch) => update((c) => ({ ...c, background: { ...c.background, ...patch } }))
+  return (
+    <div className="build-step">
+      <p className="muted">Your background is where you came from: it gives skills, languages or tools, some equipment and a feature. The rules let you make your own, too.</p>
+      <div className="build-options">
+        {rules.list.backgrounds.map((b) => (
+          <OptionCard
+            key={b.index}
+            title={b.name}
+            meta={b.proficiencies.map((p) => shortName(p.name)).join(', ')}
+            selected={bg?.index === b.index}
+            onSelect={() => choose(b)}
+            onDetails={() => openDetails({ type: 'text', name: b.name, subtitle: 'Background', facts: [['Skills', b.proficiencies.map((p) => shortName(p.name)).join(', ')]], desc: b.feature ? `**${b.feature.name}.** ${b.feature.desc}` : '' })}
+          />
+        ))}
+        <OptionCard title="Your own background" meta="Any two skills and two languages" selected={bg?.index === CUSTOM_BACKGROUND} onSelect={() => update((c) => ({ ...c, background: { index: CUSTOM_BACKGROUND, name: '', feature: '', featureDesc: '' } }))} />
+      </div>
+      {bg?.index === CUSTOM_BACKGROUND && (
+        <div className="build-grid">
+          <Field label="Background name">
+            <input className="input" value={bg.name || ''} placeholder="e.g. Shipwright" onChange={(e) => setCustom({ name: e.target.value })} />
+          </Field>
+          <Field label="Feature name" hint="Pick one from another background, or agree one with your DM">
+            <input className="input" value={bg.feature || ''} placeholder="e.g. Ship’s Passage" onChange={(e) => setCustom({ feature: e.target.value })} />
+          </Field>
+          <Field label="What the feature does" className="build-grid__wide">
+            <textarea className="input textarea" rows={3} value={bg.featureDesc || ''} onChange={(e) => setCustom({ featureDesc: e.target.value })} />
+          </Field>
+        </div>
+      )}
+      {sheet.choices.background.map((ch) => (
+        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, picks)} taken={new Set(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)).concat(sheet.languageIndexes))} />
+      ))}
+      <OverlapChoices step="background" sheet={sheet} setChoice={setChoice} />
+      <p className="muted">Personality traits, ideals, bonds and flaws are in Details.</p>
+    </div>
+  )
+}
+
+/* ---------- equipment ---------- */
+
+/** Every starting-equipment choice from the class (first class only) and background. */
+function equipmentChoicesOf(sheet) {
+  const first = sheet.classes[0]
+  const bg = sheet.background && !sheet.background.custom ? sheet.background : null
+  // Each entry and choice says where it comes from: "Wizard" or "Acolyte background".
+  const classFrom = first ? first.def.name : ''
+  const bgFrom = bg ? `${bg.name} background` : ''
+  const fixed = [...(first?.def.equipment || []).map((e) => ({ ...e, from: classFrom })), ...(bg?.equipment || []).map((e) => ({ ...e, from: bgFrom }))]
+  const choices = [...(first?.def.equipmentChoices || []).map((c) => ({ ...c, from: classFrom })), ...(bg?.equipmentChoices || []).map((c) => ({ ...c, from: bgFrom }))]
+  return { fixed, choices }
+}
+
+/** The items a set of equipment picks adds up to: [{ index, name, count }]. */
+function kitOf(character, sheet) {
+  const { fixed, choices } = equipmentChoicesOf(sheet)
+  const items = [...fixed]
+  for (const ch of choices) {
+    const pick = character.choices[`equip:${ch.id}`] || {}
+    const option = ch.options[pick.option ?? 0]
+    if (!option) continue
+    option.forEach((entry, j) => {
+      if (entry.pick) {
+        for (const index of pick.picks?.[j] || []) {
+          const o = entry.pick.from.find((x) => x.index === index)
+          if (o) items.push({ index: o.index, name: o.name, count: 1 })
+        }
+      } else items.push(entry)
+    })
+  }
+  return items
+}
+
+/**
+ * Starting wealth by class (Player's Handbook, chapter 5): [d4s to roll, multiplier] in gp.
+ * Buying gear with it replaces both the class and the background equipment. Classes not listed
+ * (homebrew) just type in their gold.
+ */
+const STARTING_WEALTH = {
+  barbarian: [2, 10], bard: [5, 10], cleric: [5, 10], druid: [2, 10], fighter: [5, 10], monk: [5, 1],
+  paladin: [5, 10], ranger: [5, 10], rogue: [4, 10], sorcerer: [3, 10], warlock: [4, 10], wizard: [4, 10],
+}
+const wealthText = ([n, times]) => `${n}d4${times > 1 ? ` × ${times}` : ''} gp`
+const gpText = (gp) => `${Math.round(gp * 100) / 100} gp`
+/** Gold as coins: 12.37 gp -> { gp: 12, sp: 3, cp: 7 }. */
+const gpToCoins = (gp) => {
+  const cp = Math.max(0, Math.round(gp * 100))
+  return { gp: Math.floor(cp / 100), sp: Math.floor((cp % 100) / 10), cp: cp % 10 }
+}
+
+/** An equipment pack (Explorer's Pack…): its contents are shown with it. */
+const isPack = (entry) => !entry.pick && /-pack$/.test(entry.index || '')
+
+/** "Includes: backpack, bedroll, 10 × torch…", with the pack's name opening its details. */
+function PackContents({ entry, named = true }) {
+  const { openDetails } = useUi()
+  const { data, loading } = useAsync(() => getItemDetail({ source: 'mundane', index: entry.index }), [entry.index])
+  const contents = data?.contents || []
+  return (
+    <span className="build-pack">
+      <button
+        type="button"
+        className={cx('build-pack__name', !named && 'build-pack__name--icon')}
+        aria-label={named ? undefined : `Read about ${entry.name}`}
+        title={`Read about ${entry.name}`}
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          openDetails({ type: 'item', source: 'mundane', index: entry.index, name: entry.name })
+        }}
+      >
+        {named && entry.name} <Eye size={12} aria-hidden="true" />
+      </button>
+      <span className="build-pack__contents">
+        {loading ? 'Loading what’s inside…' : contents.length ? `Includes ${contents.map((c) => `${c.quantity > 1 ? `${c.quantity} × ` : ''}${c.item.name}`).join(', ')}.` : ''}
+      </span>
+    </span>
+  )
+}
+
+const optionLabel = (option) => option.map((e) => (e.pick ? e.pick.label : `${e.count > 1 ? `${e.count} × ` : ''}${e.name}`)).join(', ')
+
+function EquipmentStep({ character, sheet, update, setChoice }) {
+  const { confirm, toast, openDetails, roll } = useUi()
+  const items = useAsync(getItemList, [])
+  const mode = character.choices['equip:mode'] === 'custom' ? 'custom' : 'class'
+  const gold = character.choices['equip:gold'] ?? null
+  const wealth = STARTING_WEALTH[sheet.classes[0]?.index]
+  const spent = character.inventory.reduce((sum, it) => sum + (it.costGp || 0) * (it.count || 0), 0)
+  const left = gold === null ? null : gold - spent
+  const unpriced = character.inventory.filter((it) => it.costGp == null).length
+
+  const setMode = async (next) => {
+    if (next === mode) return
+    if (next === 'custom' && character.inventory.length && !(await confirm({ title: 'Buy your own gear?', message: 'Instead of the class and background equipment, you get gold to buy gear with. Your inventory is emptied so you can start shopping.', confirmLabel: 'Empty and switch' }))) return
+    update((c) => ({ ...c, inventory: next === 'custom' ? [] : c.inventory, choices: { ...c.choices, 'equip:mode': next } }))
+  }
+  const setGold = (value) => setChoice('equip:gold', value)
+  const rollGold = (anchor) => {
+    const r = roll(`${wealth[0]}d4`, 'Starting gold', { anchor })
+    if (r) setGold(r.total * wealth[1])
+  }
+  const putInPurse = () => {
+    update((c) => ({ ...c, coins: { ...c.coins, ...gpToCoins(left) } }))
+    toast(`${gpText(left)} put in your purse`, { tone: 'success' })
+  }
+  const { choices, fixed } = equipmentChoicesOf(sheet)
+  const byIndex = useMemo(() => new Map((items.data || []).filter((i) => i.source !== 'magic').map((i) => [i.index, i])), [items.data])
+
+  const applyKit = async () => {
+    if (character.inventory.length && !(await confirm({ title: 'Replace your inventory?', message: 'Your inventory is swapped for this starting kit. Coins are kept.', confirmLabel: 'Use the kit' }))) return
+    const next = kitOf(character, sheet).map((e) => {
+      const summary = byIndex.get(e.index) || { index: e.index, name: e.name, source: 'mundane' }
+      const entry = inventoryItem(summary, e.count, uid())
+      return { ...entry, equipped: !!(entry.armor || entry.damage) }
+    })
+    update((c) => ({ ...c, inventory: next }))
+    toast('Starting equipment added to your inventory', { tone: 'success' })
+  }
+  const addItem = (item) => update((c) => ({ ...c, inventory: [...c.inventory, inventoryItem(item, 1, uid())] }))
+  const setItem = (id, patch) => update((c) => ({ ...c, inventory: c.inventory.map((it) => (it.id === id ? { ...it, ...patch } : it)) }))
+  const removeItem = (id) => update((c) => ({ ...c, inventory: c.inventory.filter((it) => it.id !== id) }))
+
+  if (!sheet.classes.length) return <p className="muted">Choose a class first: your starting equipment comes from your class and background.</p>
+  return (
+    <div className="build-step">
+      <Segmented
+        label="Starting gear"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'class', label: 'From class', title: 'The equipment your class and background give' },
+          { value: 'custom', label: 'Custom', title: 'Buy your own gear with starting gold' },
+        ]}
+      />
+      {mode === 'custom' ? (
+        <div className="build-choice build-gold">
+          <span className="build-choice__label">Starting gold</span>
+          <p className="build-choice__desc">
+            Instead of the equipment from your class and background, you start with gold and buy your gear.
+            {wealth ? ` As ${/^[aeiou]/i.test(sheet.classes[0].def.name) ? 'an' : 'a'} ${sheet.classes[0].def.name.toLowerCase()}, you roll ${wealthText(wealth)}.` : ' Your class has no starting wealth listed: ask your DM how much you get.'}
+          </p>
+          <div className="build-gold__row">
+            <label className="build-gold__field">
+              <input className="input" inputMode="numeric" aria-label="Starting gold in gp" placeholder="0" value={gold ?? ''} onChange={(e) => setGold(e.target.value.trim() === '' ? null : Number(e.target.value.replace(/\D/g, '')) || 0)} />
+              <span>gp</span>
+            </label>
+            {wealth && (
+              <button type="button" className="btn btn--subtle" onClick={(e) => rollGold(e.currentTarget)}>
+                <Dices size={15} aria-hidden="true" /> Roll {wealthText(wealth)}
+              </button>
+            )}
+          </div>
+          {gold !== null && (
+            <p className={cx('build-gold__budget', left < 0 && 'is-over')}>
+              Spent {gpText(spent)} · <strong>{left < 0 ? `${gpText(-left)} over` : `${gpText(left)} left`}</strong>
+              {unpriced > 0 && <span className="muted"> · {unpriced === 1 ? '1 item has' : `${unpriced} items have`} no listed price</span>}
+            </p>
+          )}
+          {gold !== null && (
+            <button type="button" className="btn btn--primary" onClick={putInPurse} disabled={left < 0}>
+              Put what’s left in my purse
+            </button>
+          )}
+          <p className="muted build-gold__hint">Add what you buy below: each item’s price comes off your gold.</p>
+          <p className="build-gold__dm">
+            <Sparkles size={14} aria-hidden="true" /> Check with your DM that your custom starting gear is okay before you play.
+          </p>
+        </div>
+      ) : (
+        <>
+      <p className="muted">Pick your starting gear, put it in your inventory, then add or remove anything.</p>
+      {[...new Set(fixed.map((e) => e.from))].map((from) => (
+        <p key={from} className="build-equip__fixed">
+          <span className="build-choice__label">You get</span> {fixed.filter((e) => e.from === from).map((e) => `${e.count > 1 ? `${e.count} × ` : ''}${e.name}`).join(', ')}
+          <span className="build-choice__source"> · from {from === sheet.classes[0]?.def.name ? `your ${from.toLowerCase()} class` : `your ${from}`}</span>
+        </p>
+      ))}
+      {fixed.filter(isPack).map((e) => (
+        <PackContents key={e.index} entry={e} />
+      ))}
+      {choices.map((ch) => {
+        const value = character.choices[`equip:${ch.id}`] || { option: 0, picks: {} }
+        const option = ch.options[value.option] || ch.options[0]
+        return (
+          <div key={ch.id} className="build-choice">
+            <div className="build-choice__head">
+              <span className="build-choice__label">{ch.label || 'Choose one'}</span>
+              <span className="build-choice__source">From your {ch.from === sheet.classes[0]?.def.name ? `${ch.from.toLowerCase()} class` : ch.from}</span>
+            </div>
+            <div className="build-equip__options">
+              {ch.options.map((o, i) => (
+                <label key={i} className={cx('build-equip__option', (value.option ?? 0) === i && 'is-active')}>
+                  <input type="radio" name={ch.id} checked={(value.option ?? 0) === i} onChange={() => setChoice(`equip:${ch.id}`, { option: i, picks: {} })} />
+                  <span className="build-equip__text">
+                    {optionLabel(o)}
+                    {o.filter(isPack).map((e) => (
+                      <PackContents key={e.index} entry={e} named={o.length > 1} />
+                    ))}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {option.map((entry, j) =>
+              entry.pick ? (
+                <div key={j} className="build-equip__picks">
+                  {Array.from({ length: entry.pick.choose }, (_, n) => (
+                    <Autocomplete
+                      key={n}
+                      label={entry.pick.label}
+                      placeholder={entry.pick.label}
+                      value={value.picks?.[j]?.[n] || ''}
+                      options={entry.pick.from.map((o) => ({ value: o.index, label: o.name }))}
+                      onChange={(index) => {
+                        const list = [...(value.picks?.[j] || [])]
+                        list[n] = index
+                        setChoice(`equip:${ch.id}`, { ...value, option: value.option ?? 0, picks: { ...value.picks, [j]: list } })
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : null,
+            )}
+          </div>
+        )
+      })}
+      <button type="button" className="btn btn--primary" onClick={applyKit} disabled={items.loading}>
+        {items.loading ? 'Loading items…' : 'Put this kit in my inventory'}
+      </button>
+        </>
+      )}
+
+      <h3 className="build-subtitle">Inventory</h3>
+      {character.inventory.length === 0 && <p className="muted">Nothing yet.</p>}
+      <ul className="build-inventory">
+        {character.inventory.map((it) => (
+          <li key={it.id} className="build-inventory__item">
+            <button type="button" className="open-target" onClick={() => openDetails({ type: 'item', source: it.source === 'magic' ? 'magic' : 'mundane', index: it.index, name: it.name })}>
+              <span className="grow">
+                <span className="open-target__title">{it.name}</span>
+                <span className="open-target__meta">{[mode === 'custom' && it.costGp != null && gpText(it.costGp * (it.count || 0)), it.damage, it.armor && (it.armorCategory === 'Shield' ? '+2 AC' : `AC ${it.armor.base}${it.armor.dex ? ' + Dex' : ''}`)].filter(Boolean).join(' · ')}</span>
+              </span>
+              <Eye size={15} className="open-target__eye" aria-hidden="true" />
+            </button>
+            <input className="input build-inventory__count" inputMode="numeric" aria-label={`How many ${it.name}`} value={it.count} onChange={(e) => setItem(it.id, { count: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })} />
+            {(it.armor || it.damage) && (
+              <label className="build-inventory__equip">
+                <input type="checkbox" checked={!!it.equipped} onChange={(e) => setItem(it.id, { equipped: e.target.checked })} /> Equipped
+              </label>
+            )}
+            <button type="button" className="btn btn--ghost btn--icon btn--sm" aria-label={`Remove ${it.name}`} title="Remove" onClick={() => removeItem(it.id)}>
+              <Trash2 size={15} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ItemPicker onSelect={addItem} placeholder={mode === 'custom' ? 'Buy an item…' : 'Add an item…'} />
+    </div>
+  )
+}
+
+/* ---------- spells ---------- */
+
+/** For each spellcasting class: how many cantrips and spells it needs and has. */
+/**
+ * Spells a class already has from elsewhere, index -> where from: a race's cantrip (High Elf
+ * Cantrip) and the class's subclass spells, which are always prepared. Picking one again in the
+ * class's list would waste a pick, so they're greyed out there, and a duplicate doesn't count.
+ */
+export function spellsKnownElsewhere(sheet, classIndex) {
+  const known = new Map()
+  for (const ch of sheet.choices.race) if (ch.kind === 'spell') for (const pick of ch.picks) known.set(pick, ch.label)
+  const k = sheet.classes.find((x) => x.index === classIndex)
+  for (const s of k?.subclass?.spells || []) if (!s.level || s.level <= k.level) known.set(s.spell.index, `your ${k.subclass.name} (always prepared)`)
+  return known
+}
+
+export function spellCounts(character, sheet) {
+  return sheet.casting.map((e) => {
+    const elsewhere = spellsKnownElsewhere(sheet, e.classIndex)
+    const mine = character.spells.list?.filter((s) => s.class === e.classIndex && !elsewhere.has(s.index)) || []
+    const cantrips = mine.filter((s) => s.level === 0).length
+    const leveled = mine.filter((s) => s.level > 0).length
+    const level = sheet.classes.find((k) => k.index === e.classIndex)?.level || 1
+    const need = e.spellbook ? 6 + 2 * (level - 1) : e.known ?? e.prepared
+    return { entry: e, cantrips: { have: cantrips, need: e.cantrips }, spells: { have: leveled, need, label: e.spellbook ? 'In your spellbook' : e.known !== null ? 'Spells known' : 'Prepared each day' } }
+  })
+}
+
+function SpellsStep({ character, sheet, update }) {
+  const { openDetails } = useUi()
+  const spells = useSpellList()
+  const counts = spellCounts(character, sheet)
+  const list = character.spells.list || []
+  // Clerics, druids and paladins pick their prepared spells here; a wizard's spellbook spells start unprepared.
+  const spellbookOf = (classIndex) => sheet.casting.find((e) => e.classIndex === classIndex)?.spellbook
+  const toggle = (spell, classIndex, limit, have) => {
+    const has = list.some((s) => s.index === spell.index && s.class === classIndex)
+    if (!has && have >= limit) return
+    const elsewhere = spellsKnownElsewhere(sheet, classIndex)
+    update((c) => {
+      // A replacement pick also drops the duplicate it replaces (same level, known elsewhere).
+      const current = (c.spells.list || []).filter((s) => has || !(s.class === classIndex && elsewhere.has(s.index) && (s.level === 0) === (spell.level === 0)))
+      const next = has ? current.filter((s) => !(s.index === spell.index && s.class === classIndex)) : [...current, { index: spell.index, name: spell.name, level: spell.level, class: classIndex, prepared: spell.level > 0 && !spellbookOf(classIndex) }]
+      return { ...c, spells: { ...c.spells, list: next } }
+    })
+  }
+  if (!sheet.casting.length) return <p className="muted">Your class doesn’t cast spells{sheet.classes.some((k) => k.def.spellcasting) ? ' yet at this level' : ''}. Spells from your race are chosen in the Race step.</p>
+  if (spells.loading) return <LoadingState label="Loading spells…" />
+  return (
+    <div className="build-step">
+      {counts.map(({ entry, cantrips, spells: leveled }) => {
+        const k = sheet.classes.find((x) => x.index === entry.classIndex)
+        const pool = (spells.data || []).filter((s) => s.classes.includes(entry.className))
+        const domain = (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => s.spell.name)
+        const elsewhere = spellsKnownElsewhere(sheet, entry.classIndex)
+        const section = (title, items, count, limit) => {
+          const duplicates = list.filter((x) => x.class === entry.classIndex && elsewhere.has(x.index) && items.some((s) => s.index === x.index))
+          return (
+          <div className="build-choice">
+            <div className="build-choice__head">
+              <span className="build-choice__label">{title}</span>
+              <span className={cx('build-choice__count', count >= limit && 'is-done')}>
+                {count} of {limit}
+              </span>
+            </div>
+            {duplicates.map((x) => (
+              <p key={x.index} className="build-choice__overlap">
+                <Sparkles size={13} aria-hidden="true" /> You already know {x.name} from {elsewhere.get(x.index)}, so choose another from this list.
+              </p>
+            ))}
+            <div className="build-choice__options">
+              {items.map((s) => {
+                const active = list.some((x) => x.index === s.index && x.class === entry.classIndex) && !elsewhere.has(s.index)
+                const known = elsewhere.has(s.index)
+                return (
+                  <span key={s.index} className={cx('build-pill', active && 'is-active', known && 'is-taken')}>
+                    <button type="button" className="build-pill__pick" aria-pressed={active} disabled={known} title={known ? `You already know this from ${elsewhere.get(s.index)}` : undefined} onClick={() => toggle(s, entry.classIndex, limit, count)}>
+                      {s.name}
+                      {s.level > 0 && <span className="build-pill__level">{s.level}</span>}
+                    </button>
+                    <button type="button" className="build-pill__eye" title={`Read ${s.name}`} aria-label={`Read ${s.name}`} onClick={() => openDetails({ type: 'spell', index: s.index, name: s.name })}>
+                      <Eye size={13} />
+                    </button>
+                  </span>
+                )
+              })}
+            </div>
+          </div>
+          )
+        }
+        return (
+          <section key={entry.classIndex} className="build-class card card--pad">
+            <header className="build-class__head">
+              <h3 className="build-subtitle">{entry.className} spells</h3>
+              <span className="muted">
+                Save DC {entry.dc} · attack {signed(entry.attack)} · {ABILITY_NAMES[entry.ability]}
+              </span>
+            </header>
+            {cantrips.need > 0 && section('Cantrips', pool.filter((s) => s.level === 0), cantrips.have, cantrips.need)}
+            {leveled.need !== null && section(`${leveled.label} (up to level ${entry.maxLevel})`, pool.filter((s) => s.level > 0 && s.level <= entry.maxLevel), leveled.have, leveled.need)}
+            {domain.length > 0 && <p className="muted">Always prepared from your {k.def.subclassFlavor.toLowerCase()}: {domain.join(', ')}.</p>}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ---------- details ---------- */
+
+function DetailsStep({ character, sheet, update }) {
+  const d = character.details
+  const set = (field, value) => update((c) => ({ ...c, details: { ...c.details, [field]: value } }))
+  const bg = sheet.background && !sheet.background.custom ? sheet.background : null
+  const suggestions = {
+    personality: bg?.personality?.options || [],
+    ideals: (bg?.ideals?.options || []).map((o) => o.desc),
+    bonds: bg?.bonds?.options || [],
+    flaws: bg?.flaws?.options || [],
+  }
+  const text = (field, label, rows = 3) => (
+    <Field label={label} className="build-grid__wide">
+      <textarea className="input textarea" rows={rows} value={d[field] || ''} onChange={(e) => set(field, e.target.value)} />
+      {suggestions[field]?.length > 0 && (
+        <details className="build-suggest">
+          <summary>Ideas from {bg.name} (roll a d{suggestions[field].length} or pick one)</summary>
+          <ol>
+            {suggestions[field].map((s) => (
+              <li key={s}>
+                <button type="button" className="build-suggest__use" onClick={() => set(field, d[field] ? `${d[field]}\n${s}` : s)}>
+                  {s}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </Field>
+  )
+  return (
+    <div className="build-step">
+      <div className="build-grid">
+        <Field label="Alignment">
+          <Autocomplete label="Alignment" value={d.alignment} placeholder="Choose" options={ALIGNMENTS} onChange={(v) => set('alignment', v)} />
+        </Field>
+        {['age', 'height', 'weight', 'eyes', 'hair', 'skin'].map((f) => (
+          <Field key={f} label={f[0].toUpperCase() + f.slice(1)}>
+            <input className="input" value={d[f] || ''} onChange={(e) => set(f, e.target.value)} />
+          </Field>
+        ))}
+        {text('personality', 'Personality traits')}
+        {text('ideals', 'Ideals')}
+        {text('bonds', 'Bonds')}
+        {text('flaws', 'Flaws')}
+        {text('appearance', 'Appearance')}
+        {text('backstory', 'Backstory', 6)}
+        {text('allies', 'Allies and organizations')}
+      </div>
+    </div>
+  )
+}
+
+/* ---------- the builder ---------- */
+
+/** One step on its own (the sheet opens these in a dialog). */
+export function BuildStep({ step, character, sheet, rules, update }) {
+  const setChoice = (id, value) => update((c) => ({ ...c, choices: { ...c.choices, [id]: value } }))
+  const props = { character, sheet, rules, update, setChoice }
+  return (
+    <>
+      {step === 'race' && <RaceStep {...props} />}
+      {step === 'class' && <ClassStep {...props} />}
+      {step === 'abilities' && <AbilitiesStep {...props} />}
+      {step === 'background' && <BackgroundStep {...props} />}
+      {step === 'equipment' && <EquipmentStep {...props} />}
+      {step === 'spells' && <SpellsStep {...props} />}
+      {step === 'details' && <DetailsStep {...props} />}
+    </>
+  )
+}
+
+/** What a step still needs, in a few words ("Roguish Archetype", "Skill proficiencies"), or '' when the step is untouched. */
+export function stepNeed(step, character, sheet) {
+  if (step === 'race' && !sheet.race) return ''
+  if (step === 'race' && sheet.race.subraces?.length && !sheet.subrace) return 'Subrace'
+  if (step === 'class') {
+    if (!sheet.classes.length) return ''
+    const k = sheet.classes.find((x) => x.def.subclassLevel && x.level >= x.def.subclassLevel && !x.subclass)
+    if (k) return k.def.subclassFlavor
+  }
+  if (step === 'abilities' && ABILITIES.some((a) => sheet.abilities[a].base === null)) return 'Set scores'
+  if (step === 'background' && !sheet.background) return ''
+  if (step === 'equipment') return 'Starting equipment'
+  if (step === 'details') return 'Alignment'
+  const open = sheet.todo.find((t) => t.step === step)
+  if (open) return open.label
+  return step === 'spells' ? 'Choose spells' : ''
+}
+
+/** The first step with something still to choose, after `from` (wrapping), or null. */
+export function nextOpenStep(character, sheet, from = null) {
+  const start = from ? STEPS.findIndex((s) => s.id === from) + 1 : 0
+  for (let n = 0; n < STEPS.length; n++) {
+    const s = STEPS[(start + n) % STEPS.length]
+    if (s.id !== from && !stepDone(s.id, character, sheet)) return s
+  }
+  return null
+}
+
+export default function Builder({ character, sheet, rules, update, step, setStep, onDone }) {
+  const props = { character, sheet, rules, update }
+  const i = STEPS.findIndex((s) => s.id === step)
+  return (
+    <div className="builder">
+      <nav className="builder__steps" aria-label="Build steps">
+        {STEPS.map((s, n) => {
+          const done = stepDone(s.id, character, sheet)
+          return (
+            <button key={s.id} type="button" className={cx('builder__step', s.id === step && 'is-active', done && 'is-done')} onClick={() => setStep(s.id)} aria-current={s.id === step ? 'step' : undefined}>
+              <span className="builder__step-mark" aria-hidden="true">
+                {done ? <Check size={13} /> : n + 1}
+              </span>
+              {s.label}
+            </button>
+          )
+        })}
+      </nav>
+      <div className="builder__body card card--pad">
+        <h2 className="section-title">{STEPS[i].label}</h2>
+        <BuildStep step={step} {...props} />
+        <footer className="builder__nav">
+          <button type="button" className="btn btn--ghost" disabled={i === 0} onClick={() => setStep(STEPS[i - 1].id)}>
+            <ArrowLeft size={16} /> Back
+          </button>
+          {i < STEPS.length - 1 ? (
+            <button type="button" className="btn btn--primary" onClick={() => setStep(STEPS[i + 1].id)}>
+              Next: {STEPS[i + 1].label} <ArrowRight size={16} />
+            </button>
+          ) : (
+            <button type="button" className="btn btn--primary" onClick={onDone}>
+              <Check size={16} /> See the sheet
+            </button>
+          )}
+        </footer>
+      </div>
+    </div>
+  )
+}
+

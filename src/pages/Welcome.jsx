@@ -1,6 +1,7 @@
 /**
  * First-run screen, shown whenever there are no campaigns: create one by name
- * or import a backup. Nothing is created until the DM asks for it.
+ * or import a backup. Nothing is created until the DM asks for it. Its DM / Player
+ * switch takes players to their side (their characters) instead.
  */
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -9,6 +10,7 @@ import { readBackup } from '../lib/backup'
 import { useCampaign } from '../state/CampaignContext'
 import { useNewCampaign } from '../state/useNewCampaign'
 import { useUi } from '../state/UiContext'
+import SideSwitch from '../components/SideSwitch'
 import Toasts from '../components/Toasts'
 import { Ornaments } from '../components/ui'
 import '../styles/welcome.css'
@@ -73,6 +75,7 @@ export default function Welcome() {
         </section>
 
         <section className="welcome__body">
+          <SideSwitch side="dm" className="welcome__side" />
           <h2 className="section-title">Begin your first campaign</h2>
           <p className="muted">Everything you create — party, encounters, NPCs, loot and journal — lives inside a campaign. You can run as many as you like.</p>
 

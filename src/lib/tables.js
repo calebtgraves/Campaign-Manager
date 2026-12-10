@@ -24,3 +24,5 @@ export const getNpcTables = () => loadJson('npc-tables.json')
 export const getTreasureTables = () => loadJson('treasure-tables.json')
 export const getLocationTables = () => loadJson('location-tables.json')
 export const getFactionTables = () => loadJson('faction-tables.json')
+/** The SRD's character-building rules (scripts/build-character-srd.mjs; lib/characterRules.js). */
+export const getCharacterSrd = () => loadJson('character-srd.json')
