@@ -180,8 +180,42 @@ export function featDetails(f) {
     type: 'text',
     name: f.name,
     subtitle: f.homebrew ? 'Homebrew feat' : 'Feat',
-    ...(f.homebrew && { homebrew: { kind: 'feats', index: f.index } }), // the details panel offers to edit it
+    ...(f.homebrew && !f.shared && { homebrew: { kind: 'feats', index: f.index } }), // the details panel offers to edit it
     facts: [...(featPrerequisite(f) ? [['Prerequisite', featPrerequisite(f)]] : []), ...(featEffects(f).summary.length ? [['On your sheet', featEffects(f).summary.join(' · ')]] : [])],
     desc: f.desc,
+  }
+}
+
+/**
+ * The details panel target for one homebrew library entry of any section (a player's homebrew
+ * up for review, say). rules: indexRules with that entry in it, so its parent race or class and
+ * the traits and features it brings resolve.
+ */
+export function homebrewEntryDetails(section, entry, rules) {
+  switch (section) {
+    case 'races':
+      return raceDetails(rules?.races[entry.index] || entry, rules)
+    case 'subraces': {
+      const race = rules?.races[entry.race]
+      return subraceDetails(race?.subraces?.find((s) => s.index === entry.index) || entry, race || { name: 'a race that isn’t available' }, rules)
+    }
+    case 'classes':
+      return classDetails(rules?.classes[entry.index] || entry, rules)
+    case 'subclasses': {
+      const k = rules?.classes[entry.class]
+      return subclassDetails(k?.subclasses?.find((s) => s.index === entry.index) || entry, k || { name: 'a class that isn’t available' }, rules)
+    }
+    case 'backgrounds':
+      return backgroundDetails(entry)
+    case 'feats':
+      return featDetails(entry)
+    case 'spells':
+      return { type: 'spell', index: entry.index, spell: entry }
+    case 'items':
+      return { type: 'item', item: { ...entry, source: 'custom' } }
+    case 'spellLists':
+      return { type: 'text', name: `${entry.className} expanded spells`, subtitle: 'Spells added to a class’s list', desc: (entry.spells || []).map((s) => `- ${s.name}`).join('\n') || 'No spells.' }
+    default:
+      return { type: 'text', name: entry.name || 'Homebrew', desc: entry.desc || '' }
   }
 }

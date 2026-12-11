@@ -94,3 +94,62 @@ export async function deleteCharacter(db, userId, id) {
   await ownedRow(db, userId, id)
   await db.prepare('DELETE FROM "character" WHERE "id" = ? AND "ownerId" = ?').bind(id, userId).run()
 }
+
+/* ---------- characters playing in a campaign (see worker/domain/players.js) ---------- */
+
+/**
+ * What a campaign's DM sees of a character playing in it: enough for the party and combat
+ * (lib/party.js), not the whole sheet. playerName is the player's account name.
+ */
+function toLinked(row) {
+  const d = migrateCharacterData(JSON.parse(row.data))
+  return {
+    id: row.id,
+    name: row.name,
+    version: row.version,
+    userId: row.ownerId,
+    playerName: row.playerName || '',
+    race: d.race,
+    classes: d.classes,
+    summary: d.summary,
+    hp: d.hp,
+    conditions: d.conditions,
+    deathSaves: d.deathSaves,
+  }
+}
+
+const LINKED_SELECT = 'SELECT ch.*, u."name" AS "playerName" FROM "character" ch LEFT JOIN "user" u ON u."id" = ch."ownerId"'
+
+/** The characters playing in a campaign, as its DM sees them. No access check (callers have done it). */
+export async function campaignCharacters(db, campaignId) {
+  const { results } = await db.prepare(`${LINKED_SELECT} WHERE ch."campaignId" = ? ORDER BY ch."createdAt"`).bind(campaignId).all()
+  return results.map(toLinked)
+}
+
+/** One character as a DM sees it, whoever owns it (no access check). */
+export async function linkedCharacter(db, id) {
+  const row = await db.prepare(`${LINKED_SELECT} WHERE ch."id" = ?`).bind(id).first()
+  return row ? toLinked(row) : null
+}
+
+/** { [id]: version } of the characters playing in a campaign: polled by the DM's open app. */
+export async function campaignCharacterVersions(db, campaignId) {
+  const { results } = await db.prepare('SELECT "id", "version" FROM "character" WHERE "campaignId" = ?').bind(campaignId).all()
+  return Object.fromEntries(results.map((r) => [r.id, r.version]))
+}
+
+/** The player's characters in a campaign (normally one). */
+export async function charactersOfIn(db, userId, campaignId) {
+  const { results } = await db.prepare('SELECT * FROM "character" WHERE "ownerId" = ? AND "campaignId" = ?').bind(userId, campaignId).all()
+  return results.map(toCharacter)
+}
+
+/**
+ * Sets the campaign a character plays in (null: none). Bumps its version, so open apps on
+ * both sides notice. Only worker/domain/players.js calls this; it checks what's allowed.
+ */
+export async function setCharacterCampaign(db, id, campaignId) {
+  await db.prepare('UPDATE "character" SET "campaignId" = ?, "version" = "version" + 1, "updatedAt" = ? WHERE "id" = ?').bind(campaignId, Date.now(), id).run()
+}
+
+export { ownedRow as ownedCharacterRow, toCharacter }

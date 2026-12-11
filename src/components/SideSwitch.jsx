@@ -1,14 +1,15 @@
 /**
  * Switches between the DM's side of the app and the player's (state/useSide.js).
  * Each side opens on its start page. Used at the top of the sidebar and on the
- * Welcome screen (which the DM side shows when there are no campaigns).
+ * Welcome screen (which the DM side shows when there are no campaigns), where onChange
+ * replaces navigating so the screen can show the player's first steps in place.
  */
 import { useNavigate } from 'react-router-dom'
 import { ScrollText, Swords } from 'lucide-react'
 import { PLAYER_HOME } from '../state/useSide'
 import { Segmented } from './ui'
 
-export default function SideSwitch({ side, onNavigate, className }) {
+export default function SideSwitch({ side, onNavigate, onChange, className }) {
   const navigate = useNavigate()
   return (
     <div className={className ? `side-switch ${className}` : 'side-switch'}>
@@ -21,6 +22,7 @@ export default function SideSwitch({ side, onNavigate, className }) {
         ]}
         onChange={(next) => {
           if (next === side) return
+          if (onChange) return onChange(next)
           navigate(next === 'player' ? PLAYER_HOME : '/')
           onNavigate?.()
         }}

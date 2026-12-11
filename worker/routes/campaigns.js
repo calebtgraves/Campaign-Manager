@@ -9,10 +9,19 @@
  *   PATCH  /:id             save changed sections  { name?, sections: { [s]: { data, baseVersion } } }
  *   PUT    /:id/world       set it in another world  { worldId } (owner only; its date is kept)
  *   DELETE /:id             delete (owner only)
+ *   GET    /:id/invite      the invite { code, createdAt } or null (DM only)
+ *   POST   /:id/invite      a new invite code (the old one stops working)
+ *   DELETE /:id/invite      turn invites off
+ *   GET    /:id/players     its players [{ userId, name, joinedAt, characters }]
+ *   DELETE /:id/players/:u  remove a player (DM only)
+ *   GET    /:id/homebrew-requests   players' homebrew their characters use, for the DM to review: { requests }
+ *   POST   /:id/homebrew-requests   approve or decline one: { userId, section, key, decision: 'approve' | 'decline' }
  */
 import { Hono } from 'hono'
 import { createCampaign, deleteCampaign, DomainError, getCampaign, getCampaignVersions, listCampaigns, saveSections } from '../domain/campaigns'
 import { importHomebrew } from '../domain/library'
+import { getInvite, listPlayers, makeInvite, removePlayer, stopInvites } from '../domain/players'
+import { homebrewRequests, reviewHomebrew } from '../domain/homebrewReview'
 import { moveCampaignToWorld } from '../domain/worlds'
 
 const campaigns = new Hono()
@@ -37,6 +46,20 @@ campaigns.put('/:id/world', async (c) => {
   const body = await c.req.json()
   const world = await moveCampaignToWorld(c.env.DB, c.get('user').id, c.req.param('id'), body?.worldId)
   return c.json({ world })
+})
+
+campaigns.get('/:id/invite', async (c) => c.json({ invite: await getInvite(c.env.DB, c.get('user').id, c.req.param('id')) }))
+campaigns.post('/:id/invite', async (c) => c.json({ invite: await makeInvite(c.env.DB, c.get('user').id, c.req.param('id')) }))
+campaigns.delete('/:id/invite', async (c) => {
+  await stopInvites(c.env.DB, c.get('user').id, c.req.param('id'))
+  return c.body(null, 204)
+})
+campaigns.get('/:id/homebrew-requests', async (c) => c.json(await homebrewRequests(c.env.DB, c.get('user').id, c.req.param('id'))))
+campaigns.post('/:id/homebrew-requests', async (c) => c.json(await reviewHomebrew(c.env.DB, c.get('user').id, c.req.param('id'), await c.req.json())))
+campaigns.get('/:id/players', async (c) => c.json(await listPlayers(c.env.DB, c.get('user').id, c.req.param('id'))))
+campaigns.delete('/:id/players/:userId', async (c) => {
+  await removePlayer(c.env.DB, c.get('user').id, c.req.param('id'), c.req.param('userId'))
+  return c.body(null, 204)
 })
 
 campaigns.delete('/:id', async (c) => {

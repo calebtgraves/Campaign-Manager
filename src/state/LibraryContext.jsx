@@ -9,13 +9,28 @@
  * (another tab, device, or the MCP server), the server's copy wins. Changes made
  * elsewhere are pulled in on focus and every few seconds while the tab is visible.
  *
+ * On the player side (and unless the player turned it off in Player settings) `library` also has
+ * the homebrew their DMs share with them (lib/library.js withSharedHomebrew; each such entry has
+ * `shared`). update(fn) only ever sees and saves the user's own library (`own`).
+ *
  * Usually reached through useMonsterList / useHomebrewMonsters, useSpellList /
  * useHomebrewSpells and useHomebrewItems rather than directly.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import * as api from '../lib/campaignApi'
-import { emptyLibrary, LIBRARY_SECTIONS } from '../lib/library'
+import { emptyLibrary, LIBRARY_SECTIONS, withSharedHomebrew } from '../lib/library'
 import { useUi } from './UiContext'
+import { sideOf } from './useSide'
+
+const SHARED_KEY = 'codex:play:dm-homebrew' // "off" hides DMs' shared homebrew on the player side
+const readUseShared = () => {
+  try {
+    return localStorage.getItem(SHARED_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
 
 const SAVE_DELAY = 600
 const RETRY_DELAY = 5000
@@ -52,6 +67,9 @@ export function LibraryProvider({ children }) {
   const [loadError, setLoadError] = useState(null)
   const [library, setLibrary] = useState(null)
   const [saveState, setSaveState] = useState('saved') // saved | pending | saving | error
+  const [shared, setShared] = useState(null) // { sections, version }: homebrew DMs share with this user
+  const [useShared, setUseSharedState] = useState(readUseShared)
+  const side = sideOf(useLocation().pathname)
 
   const libraryRef = useRef(null)
   const synced = useRef(null)
@@ -66,8 +84,17 @@ export function LibraryProvider({ children }) {
     setLibrary(next.library)
   }, [])
 
+  const loadShared = useCallback(async () => {
+    try {
+      setShared(await api.fetchSharedHomebrew())
+    } catch {
+      // Not essential: the next poll tries again.
+    }
+  }, [])
+
   const load = useCallback(async () => {
     setStatus('loading')
+    loadShared()
     try {
       apply(await api.fetchLibrary())
       setStatus('ready')
@@ -75,11 +102,14 @@ export function LibraryProvider({ children }) {
       setLoadError(error)
       setStatus('error')
     }
-  }, [apply])
+  }, [apply, loadShared])
 
   useEffect(() => {
     load()
   }, [load])
+
+  const sharedVersion = useRef(null)
+  sharedVersion.current = shared?.version ?? null
 
   /* ---------- saving ---------- */
 
@@ -166,13 +196,17 @@ export function LibraryProvider({ children }) {
    */
   const refresh = useCallback(
     async ({ force = false } = {}) => {
-      if (!synced.current || refreshing.current || saving.current || isDirty(libraryRef.current, synced.current)) return
+      if (!synced.current || refreshing.current) return
       refreshing.current = true
       try {
         if (!force) {
-          const { versions } = await api.fetchLibraryVersions()
+          const { versions, shared: sharedNow } = await api.fetchLibraryVersions()
+          if (sharedNow !== undefined && sharedNow !== sharedVersion.current) await loadShared()
+          if (saving.current || isDirty(libraryRef.current, synced.current)) return
           if (LIBRARY_SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
         }
+        if (force) loadShared()
+        if (saving.current || isDirty(libraryRef.current, synced.current)) return
         const server = await api.fetchLibrary()
         if (saving.current || isDirty(libraryRef.current, synced.current)) return
         const changed = LIBRARY_SECTIONS.filter((key) => (server.sections[key]?.version ?? 0) !== synced.current.versions[key])
@@ -195,7 +229,7 @@ export function LibraryProvider({ children }) {
         refreshing.current = false
       }
     },
-    [],
+    [loadShared],
   )
 
   useEffect(() => {
@@ -218,9 +252,22 @@ export function LibraryProvider({ children }) {
     })
   }, [])
 
+  const setUseShared = useCallback((on) => {
+    setUseSharedState(on)
+    try {
+      localStorage.setItem(SHARED_KEY, on ? 'on' : 'off')
+    } catch {
+      // storage unavailable: just for this visit
+    }
+  }, [])
+
+  const own = library || emptyLibrary()
+  const showShared = side === 'player' && useShared && !!shared
+  const shown = useMemo(() => (showShared ? withSharedHomebrew(own, shared.sections) : own), [showShared, own, shared])
+
   const value = useMemo(
-    () => ({ library: library || emptyLibrary(), status, loadError, saveState, reload: load, refresh, update, flush }),
-    [library, status, loadError, saveState, load, refresh, update, flush],
+    () => ({ library: shown, own, shared, useShared, setUseShared, status, loadError, saveState, reload: load, refresh, update, flush }),
+    [shown, own, shared, useShared, setUseShared, status, loadError, saveState, load, refresh, update, flush],
   )
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>
 }

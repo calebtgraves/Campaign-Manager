@@ -211,6 +211,15 @@ export function CharacterProvider({ children }) {
     [toast],
   )
 
+  /** Takes the server's copy of a character (e.g. after joining a campaign changed it), unless it has unsaved edits here. */
+  const adopt = useCallback((server) => {
+    const local = listRef.current.find((c) => c.id === server.id)
+    if (local && synced.current[server.id] && synced.current[server.id].ref !== local) return
+    synced.current[server.id] = { ref: server, version: server.version }
+    listRef.current = local ? listRef.current.map((c) => (c.id === server.id ? server : c)) : [server, ...listRef.current]
+    setCharacters(listRef.current)
+  }, [])
+
   /** Deletes a character. Resolves true once it's gone. */
   const remove = useCallback(
     async (id) => {
@@ -231,8 +240,8 @@ export function CharacterProvider({ children }) {
   )
 
   const value = useMemo(
-    () => ({ characters, status, loadError, saveState, reload: load, refresh, update, create, remove, flush }),
-    [characters, status, loadError, saveState, load, refresh, update, create, remove, flush],
+    () => ({ characters, status, loadError, saveState, reload: load, refresh, update, create, remove, flush, adopt }),
+    [characters, status, loadError, saveState, load, refresh, update, create, remove, flush, adopt],
   )
   return <CharacterContext.Provider value={value}>{children}</CharacterContext.Provider>
 }

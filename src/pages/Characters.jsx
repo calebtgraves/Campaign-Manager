@@ -4,16 +4,18 @@
  */
 import { useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Trash2, Upload, UserRound } from 'lucide-react'
+import { Compass, Plus, Trash2, Upload, UserRound } from 'lucide-react'
 import { characterTagline, readCharacterFile } from '../lib/character'
 import { mergeIntoLibrary } from '../lib/library'
 import { useLibrary } from '../state/LibraryContext'
 import { timeAgo } from '../lib/util'
 import { useAuth } from '../state/AuthContext'
 import { useCharacters } from '../state/CharacterContext'
+import { usePlayerCampaigns } from '../state/usePlay'
 import { useUi } from '../state/UiContext'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui'
 import '../styles/characters.css'
+import '../styles/play.css'
 
 export default function Characters() {
   const { characters, status, loadError, reload, create, remove } = useCharacters()
@@ -22,6 +24,8 @@ export default function Characters() {
   const { user } = useAuth()
   const { update: updateLibrary } = useLibrary()
   const fileRef = useRef(null)
+  const { campaigns } = usePlayerCampaigns()
+  const campaignName = (id) => campaigns.find((c) => c.id === id)?.name
 
   // A character file exported from a sheet: becomes a new character (never replaces one), and
   // the homebrew it uses joins your library (entries you already have win).
@@ -56,7 +60,8 @@ export default function Characters() {
   }
 
   const del = async (c) => {
-    const ok = await confirm({ title: 'Delete this character?', message: `“${c.name}” and everything on their sheet will be deleted. This can’t be undone.`, confirmLabel: 'Delete character', tone: 'danger' })
+    const playing = c.campaignId && campaignName(c.campaignId)
+    const ok = await confirm({ title: 'Delete this character?', message: `“${c.name}” and everything on their sheet will be deleted${playing ? `, and they’ll leave “${playing}”` : ''}. This can’t be undone.`, confirmLabel: 'Delete character', tone: 'danger' })
     if (ok && (await remove(c.id))) toast(`Deleted “${c.name}”`)
   }
 
@@ -117,6 +122,11 @@ export default function Characters() {
                 <span className="character-card__text">
                   <span className="character-card__name">{c.name}</span>
                   <span className="character-card__meta">{characterTagline(c) || 'Not built yet'}</span>
+                  {c.campaignId && campaignName(c.campaignId) && (
+                    <span className="character-card__campaign">
+                      <Compass size={12} aria-hidden="true" /> {campaignName(c.campaignId)}
+                    </span>
+                  )}
                   <span className="character-card__time">Changed {timeAgo(c.updatedAt)}</span>
                 </span>
               </Link>

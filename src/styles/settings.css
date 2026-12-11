@@ -492,3 +492,35 @@ body.is-grabbing * {
 .moon-editor__phase {
   width: 11rem;
 }
+
+/* Players card (components/CampaignPlayers.jsx) */
+.settings-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.player-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.player-list__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Campaign settings › Players: which homebrew players can use */
+.share-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.6rem 1rem;
+  margin-top: 0.5rem;
+}

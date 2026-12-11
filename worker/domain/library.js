@@ -6,7 +6,7 @@
  * The first time a user's library is read it's built from the homebrew in the
  * campaigns they own, so nothing made before the library existed is lost.
  */
-import { emptyLibrary, homebrewOf, LIBRARY_SECTIONS, mergeIntoLibrary } from '../../src/lib/library'
+import { emptyLibrary, homebrewOf, LIBRARY_SECTIONS, mergeIntoLibrary, sharedSections } from '../../src/lib/library'
 import { DomainError } from './campaigns'
 
 const MAX_SECTION_BYTES = 1_900_000
@@ -31,6 +31,9 @@ async function readRows(db, userId, sections = LIBRARY_SECTIONS) {
   for (const row of results) out[row.section] = { data: JSON.parse(row.data), version: row.version }
   return out
 }
+
+/** Some sections of a user's library, no access check: { [section]: { data, version } } (missing: never saved). */
+export const readLibrarySections = (db, userId, sections) => readRows(db, userId, sections)
 
 /** First use: the library starts as the homebrew from every campaign the user owns. */
 async function buildLibrary(db, userId) {
@@ -68,12 +71,88 @@ export async function getLibrary(db, userId) {
   return { sections: rows }
 }
 
-/** Just the section versions: what the open app polls to notice changes made elsewhere. */
+/**
+ * Just the section versions: what the open app polls to notice changes made elsewhere.
+ * shared: a fingerprint of the homebrew the user's DMs share with them (see sharedHomebrew).
+ */
 export async function getLibraryVersions(db, userId) {
   const { results } = await db.prepare('SELECT "section", "version" FROM "library_section" WHERE "userId" = ?').bind(userId).all()
   const versions = {}
   for (const row of results) versions[row.section] = row.version
-  return { versions }
+  return { versions, shared: await sharedHomebrewVersion(db, userId) }
+}
+
+/* ---------- homebrew shared by DMs ---------- */
+
+/** The campaigns the user plays in, with their DM and the sections the DM shares. */
+async function playedCampaigns(db, userId) {
+  const { results } = await db
+    .prepare(
+      `SELECT c."id", c."name", c."ownerId", u."name" AS "dmName", s."data" AS "settings", s."version" AS "settingsVersion",
+              ph."data" AS "playerHomebrew", ph."version" AS "playerHomebrewVersion"
+         FROM "campaign_member" m JOIN "campaign" c ON c."id" = m."campaignId" LEFT JOIN "user" u ON u."id" = c."ownerId"
+         LEFT JOIN "campaign_section" s ON s."campaignId" = c."id" AND s."section" = 'settings'
+         LEFT JOIN "campaign_section" ph ON ph."campaignId" = c."id" AND ph."section" = 'playerHomebrew'
+        WHERE m."userId" = ? AND m."role" = 'player' ORDER BY c."createdAt"`,
+    )
+    .bind(userId)
+    .all()
+  return results.map((r) => {
+    const parse = (json, fallback) => {
+      try {
+        return JSON.parse(json || 'null') ?? fallback
+      } catch {
+        return fallback // unreadable: share the defaults
+      }
+    }
+    return {
+      id: r.id,
+      name: r.name,
+      ownerId: r.ownerId,
+      dmName: r.dmName || '',
+      settingsVersion: `${r.settingsVersion || 0}.${r.playerHomebrewVersion || 0}`,
+      sections: sharedSections(parse(r.settings, {})),
+      approved: parse(r.playerHomebrew, {}).approved || [], // players' homebrew the DM approved: shared whatever the switches say
+    }
+  })
+}
+
+/** Changes whenever what sharedHomebrew returns could: which campaigns, what they share, and the DMs' libraries. */
+async function sharedHomebrewVersion(db, userId) {
+  const campaigns = await playedCampaigns(db, userId)
+  if (!campaigns.length) return ''
+  const owners = [...new Set(campaigns.map((c) => c.ownerId))]
+  const { results } = await db
+    .prepare(`SELECT "userId", "section", "version" FROM "library_section" WHERE "userId" IN (${owners.map(() => '?').join(', ')})`)
+    .bind(...owners)
+    .all()
+  const versions = new Map(results.map((r) => [`${r.userId}:${r.section}`, r.version]))
+  return campaigns.map((c) => `${c.id}@${c.settingsVersion}:${c.sections.map((s) => versions.get(`${c.ownerId}:${s}`) ?? 0).join('.')}`).join('|')
+}
+
+/**
+ * The homebrew the user's DMs share with them, from every campaign they play in: { sections, version }.
+ * sections: { [section]: entries }, each entry tagged shared: { campaignId, campaign, dm }; the first
+ * campaign to share an index wins. Read-only: players never write to a DM's library.
+ */
+export async function sharedHomebrew(db, userId) {
+  const campaigns = await playedCampaigns(db, userId)
+  const sections = {}
+  const seen = new Set()
+  for (const c of campaigns) {
+    if (c.ownerId === userId) continue
+    const rows = c.sections.length ? await readRows(db, c.ownerId, c.sections) : {}
+    const shared = { campaignId: c.id, campaign: c.name, dm: c.dmName }
+    const add = (section, entry, tag) => {
+      const key = `${section}:${section === 'items' ? entry?.id : entry?.index}`
+      if (!entry || seen.has(key)) return
+      seen.add(key)
+      ;(sections[section] ||= []).push({ ...entry, shared: tag })
+    }
+    for (const section of c.sections) for (const entry of rows[section]?.data || []) add(section, entry, shared)
+    for (const a of c.approved) add(a.section, a.entry, { ...shared, from: a.from?.playerName || 'a player' })
+  }
+  return { sections, version: await sharedHomebrewVersion(db, userId) }
 }
 
 /**

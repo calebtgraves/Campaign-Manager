@@ -31,7 +31,8 @@ import { ItemPicker } from '../../components/Pickers'
 import HomebrewSpellEditor from '../../components/HomebrewSpellEditor'
 import HomebrewOptionEditor from '../../components/HomebrewOptionEditor'
 import { SpellListAdditions } from '../../components/SpellListEditor'
-import { useHomebrewOptions } from '../../state/LibraryContext'
+import { useHomebrewOptions, useLibrary } from '../../state/LibraryContext'
+import { DeclinedMark, useDeclined } from './declined'
 import { useCharacterRules } from '../../state/useCharacterRules'
 import { Field, LoadingState, SearchInput, Segmented, Stepper } from '../../components/ui'
 
@@ -58,12 +59,34 @@ export function stepDone(step, character, sheet) {
 
 /* ---------- small shared pieces ---------- */
 
-function OptionCard({ title, meta, selected, onSelect, onDetails }) {
+/**
+ * "Add a background" (race, class…): opens the homebrew editor for that kind, and the new
+ * entry is chosen at once (onSaved). Not on the list? Make it here, as with feats.
+ * defaults: what the editor starts with (a subrace's race, a subclass's class).
+ */
+function AddHomebrewOption({ kind, label, title, defaults = null, onSaved }) {
+  const [open, setOpen] = useState(false)
   return (
-    <div className={cx('build-option', selected && 'is-selected')}>
+    <>
+      <button type="button" className="btn btn--gold btn--sm build-add-homebrew" onClick={() => setOpen(true)} title={title}>
+        <Plus size={14} /> {label}
+      </button>
+      <HomebrewOptionEditor kind={kind} open={open} defaults={defaults} onClose={() => setOpen(false)} onSaved={onSaved} />
+    </>
+  )
+}
+
+function OptionCard({ title, meta, selected, onSelect, onDetails, declined = false }) {
+  const { dm } = useDeclined()
+  return (
+    <div className={cx('build-option', selected && 'is-selected', declined && 'is-declined')}>
       <button type="button" className="build-option__pick" onClick={onSelect} aria-pressed={selected}>
-        <span className="build-option__title">{title}</span>
+        <span className="build-option__title">
+          {title}
+          {declined && <DeclinedMark />}
+        </span>
         {meta && <span className="build-option__meta">{meta}</span>}
+        {declined && <span className="build-option__declined">{dm || 'Your DM'} didn’t approve this homebrew</span>}
         {selected && <Check size={16} className="build-option__check" aria-hidden="true" />}
       </button>
       {onDetails && (
@@ -157,13 +180,14 @@ function OverlapChoices({ step, sheet, setChoice }) {
 /* ---------- steps ---------- */
 
 function RaceStep({ character, sheet, rules, update, setChoice }) {
+  const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails } = useUi()
   const race = sheet.race
   const raceDetails = (r) => raceText(r, rules)
   const pick = (r) =>
     update((c) => ({
       ...c,
-      race: { index: r.index, name: r.name, subrace: r.subraces.length === 1 && needsSubrace(r) ? { index: r.subraces[0].index, name: r.subraces[0].name } : null },
+      race: { index: r.index, name: r.name, subrace: r.subraces?.length === 1 && needsSubrace(r) ? { index: r.subraces[0].index, name: r.subraces[0].name } : null },
     }))
   const detailsOf = (o) => {
     const t = rules.traits[o.index]
@@ -179,11 +203,13 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
             title={r.name}
             meta={`${bonusText(r.abilityBonuses) || 'Choose your bonuses'} · ${r.speed} ft`}
             selected={race?.index === r.index}
+            declined={declined.is(`races:${r.index}`)}
             onSelect={() => pick(r)}
             onDetails={() => openDetails(raceDetails(r))}
           />
         ))}
       </div>
+      <AddHomebrewOption kind="races" label="Add a race" title="Make a race in your homebrew and choose it" onSaved={(entry) => pick(entry)} />
       {race && race.subraces.length > 0 && (
         <>
           <h3 className="build-subtitle">Subrace</h3>
@@ -197,6 +223,7 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
                 title={s.name}
                 meta={bonusText(s.abilityBonuses)}
                 selected={sheet.subrace?.index === s.index}
+                declined={declined.is(`subraces:${s.index}`)}
                 onSelect={() => update((c) => ({ ...c, race: { ...c.race, subrace: { index: s.index, name: s.name } } }))}
                 onDetails={() =>
                   openDetails(subraceDetails(s, race, rules))
@@ -204,6 +231,13 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
               />
             ))}
           </div>
+          <AddHomebrewOption
+            kind="subraces"
+            label="Add a subrace"
+            title={`Make a ${race.name} subrace in your homebrew and choose it`}
+            defaults={{ race: race.index }}
+            onSaved={(entry) => update((c) => ({ ...c, race: { ...c.race, subrace: { index: entry.index, name: entry.name } } }))}
+          />
         </>
       )}
       {sheet.choices.race.length > 0 && <h3 className="build-subtitle">Choices</h3>}
@@ -282,6 +316,7 @@ function HitPointRolls({ character, entry, update, first }) {
 }
 
 function ClassStep({ character, sheet, rules, update, setChoice }) {
+  const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails, confirm } = useUi()
   const [adding, setAdding] = useState(character.classes.length === 0)
   const setClass = (i, patch) => update((c) => ({ ...c, classes: c.classes.map((k, j) => (j === i ? { ...k, ...patch } : k)) }))
@@ -351,15 +386,34 @@ function ClassStep({ character, sheet, rules, update, setChoice }) {
                       key={s.index}
                       title={s.name}
                       selected={chosenSub?.index === s.index}
+                      declined={declined.is(`subclasses:${s.index}`)}
                       onSelect={() => setClass(i, { subclass: { index: s.index, name: s.name } })}
                       onDetails={() => openDetails(subclassDetails(s, k, rules))}
                     />
                   ))}
                 </div>
+                <AddHomebrewOption
+                  kind="subclasses"
+                  label={`Add a ${k.subclassFlavor.toLowerCase()}`}
+                  title={`Make a ${k.name} ${k.subclassFlavor.toLowerCase()} in your homebrew and choose it`}
+                  defaults={{ class: k.index }}
+                  onSaved={(entry) => setClass(i, { subclass: { index: entry.index, name: entry.name } })}
+                />
               </div>
             )}
             {!reached && k.subclassLevel && <p className="muted">You choose your {k.subclassFlavor.toLowerCase()} at level {k.subclassLevel}.</p>}
-            {reached && !sub && <p className="muted">{k.name} has no {k.subclassFlavor.toLowerCase()} to choose yet. Add one on the Character Options page.</p>}
+            {reached && !sub && (
+              <div className="build-choice build-class__sub">
+                <p className="muted">{k.name} has no {k.subclassFlavor.toLowerCase()} to choose yet.</p>
+                <AddHomebrewOption
+                  kind="subclasses"
+                  label={`Add a ${k.subclassFlavor.toLowerCase()}`}
+                  title={`Make a ${k.name} ${k.subclassFlavor.toLowerCase()} in your homebrew and choose it`}
+                  defaults={{ class: k.index }}
+                  onSaved={(entry) => setClass(i, { subclass: { index: entry.index, name: entry.name } })}
+                />
+              </div>
+            )}
             {sheet.choices.class
               .filter((ch) => ch.owner === entry.index)
               .map((ch) => (
@@ -393,11 +447,13 @@ function ClassStep({ character, sheet, rules, update, setChoice }) {
                   title={k.name}
                   meta={prereqNote(k) || `d${k.hitDie} · ${k.savingThrows.map((a) => a.toUpperCase()).join(' & ')} saves${k.spellcasting ? ' · spells' : ''}`}
                   selected={false}
+                  declined={declined.is(`classes:${k.index}`)}
                   onSelect={() => addClass(k)}
                   onDetails={() => openDetails(classDetails(k, rules))}
                 />
               ))}
           </div>
+          <AddHomebrewOption kind="classes" label="Add a class" title="Make a class in your homebrew and take it" onSaved={(entry) => addClass(entry)} />
           {character.classes.length > 0 && (
             <button type="button" className="btn btn--ghost" onClick={() => setAdding(false)}>
               Cancel
@@ -551,6 +607,7 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
  * the choices it needs are asked under it).
  */
 function ExtraFeats({ character, sheet, rules, update, setChoice, standalone = false }) {
+  const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails } = useUi()
   const [newFeat, setNewFeat] = useState(false)
   const list = character.extraFeats || []
@@ -591,7 +648,7 @@ function ExtraFeats({ character, sheet, rules, update, setChoice, standalone = f
       })}
       <div className="build-asi">
         <Field label="Add a feat">
-          <Autocomplete label="Add a feat" value="" placeholder="Choose a feat" options={rules.list.feats.filter((f) => !taken.has(f.index)).map((f) => ({ value: f.index, label: f.name }))} onChange={(index) => add(rules.feats[index])} />
+          <Autocomplete label="Add a feat" value="" placeholder="Choose a feat" options={rules.list.feats.filter((f) => !taken.has(f.index)).map((f) => ({ value: f.index, label: f.name, ...(declined.is(`feats:${f.index}`) && { meta: `Not approved by ${declined.dm || 'your DM'}` }) }))} onChange={(index) => add(rules.feats[index])} />
         </Field>
         <button type="button" className="btn btn--gold btn--sm" onClick={() => setNewFeat(true)} title="Add a feat to your homebrew and give it to this character">
           <Plus size={14} /> Add a new feat
@@ -618,6 +675,7 @@ function AsiStep({ sheet, rules, setChoice }) {
 
 /** One Ability Score Improvement: +2 to one score, +1 to two, or a feat. */
 function AsiChoice({ choice, rules, sheet, onChange, setChoice }) {
+  const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails } = useUi()
   const v = choice.value || {}
   // Nothing chosen yet: ask first (raise scores or take a feat). Raising scores with nothing
@@ -701,7 +759,7 @@ function AsiChoice({ choice, rules, sheet, onChange, setChoice }) {
       ) : (
         <div className="build-asi">
           <Field label="Feat">
-            <Autocomplete label="Feat" value={v.feat || ''} placeholder="Choose a feat" options={rules.list.feats.filter((f) => f.index === v.feat || !featsElsewhere.has(f.index)).map((f) => ({ value: f.index, label: f.name }))} onChange={(feat) => onChange({ feat })} />
+            <Autocomplete label="Feat" value={v.feat || ''} placeholder="Choose a feat" options={rules.list.feats.filter((f) => f.index === v.feat || !featsElsewhere.has(f.index)).map((f) => ({ value: f.index, label: f.name, ...(declined.is(`feats:${f.index}`) && { meta: `Not approved by ${declined.dm || 'your DM'}` }) }))} onChange={(feat) => onChange({ feat })} />
           </Field>
           {v.feat && rules.feats[v.feat] && (
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDetails(featDetails(rules.feats[v.feat]))}>
@@ -756,6 +814,7 @@ function FeatEffects({ feat, choice, sheet, setChoice }) {
 }
 
 function BackgroundStep({ character, sheet, rules, update, setChoice }) {
+  const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails } = useUi()
   const bg = character.background
   const choose = (b) => update((c) => ({ ...c, background: { index: b.index, name: b.name } }))
@@ -770,12 +829,14 @@ function BackgroundStep({ character, sheet, rules, update, setChoice }) {
             title={b.name}
             meta={b.proficiencies.map((p) => shortName(p.name)).join(', ')}
             selected={bg?.index === b.index}
+            declined={declined.is(`backgrounds:${b.index}`)}
             onSelect={() => choose(b)}
             onDetails={() => openDetails(backgroundDetails(b))}
           />
         ))}
         <OptionCard title="Your own background" meta="Any two skills and two languages" selected={bg?.index === CUSTOM_BACKGROUND} onSelect={() => update((c) => ({ ...c, background: { index: CUSTOM_BACKGROUND, name: '', feature: '', featureDesc: '' } }))} />
       </div>
+      <AddHomebrewOption kind="backgrounds" label="Add a background" title="Make a background in your homebrew and choose it" onSaved={(entry) => choose(entry)} />
       {bg?.index === CUSTOM_BACKGROUND && (
         <div className="build-grid">
           <Field label="Background name">
@@ -883,6 +944,7 @@ const optionLabel = (option) => option.map((e) => (e.pick ? e.pick.label : `${e.
 
 function EquipmentStep({ character, sheet, update, setChoice }) {
   const { confirm, toast, openDetails, roll } = useUi()
+  const { library } = useLibrary() // homebrew items, the player's own and their DMs' shared ones
   const items = useAsync(getItemList, [])
   const mode = character.choices['equip:mode'] === 'custom' ? 'custom' : 'class'
   const gold = character.choices['equip:gold'] ?? null
@@ -1055,7 +1117,7 @@ function EquipmentStep({ character, sheet, update, setChoice }) {
           </li>
         ))}
       </ul>
-      <ItemPicker onSelect={addItem} placeholder={mode === 'custom' ? 'Buy an item…' : 'Add an item…'} />
+      <ItemPicker onSelect={addItem} customItems={library.items} placeholder={mode === 'custom' ? 'Buy an item…' : 'Add an item…'} />
     </div>
   )
 }
@@ -1089,6 +1151,7 @@ export function spellCounts(character, sheet) {
 }
 
 function SpellsStep({ character, sheet, update }) {
+  const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails } = useUi()
   const spells = useSpellList()
   const counts = spellCounts(character, sheet)
@@ -1160,11 +1223,13 @@ function SpellsStep({ character, sheet, update }) {
                 const active = list.some((x) => x.index === s.index && x.class === entry.classIndex) && !elsewhere.has(s.index)
                 const known = elsewhere.has(s.index)
                 const expandedSpell = isExpanded(s)
-                const tip = known ? `You already know this from ${elsewhere.get(s.index)}` : expandedSpell ? `${s.name}: an expanded ${listName} spell, not on the SRD list. Check with your DM.` : undefined
+                const refused = declined.spell({ index: s.index, name: s.name, class: entry.classIndex })
+                const tip = refused ? `Homebrew ${declined.dm || 'your DM'} didn’t approve` : known ? `You already know this from ${elsewhere.get(s.index)}` : expandedSpell ? `${s.name}: an expanded ${listName} spell, not on the SRD list. Check with your DM.` : undefined
                 return (
-                  <span key={s.index} className={cx('build-pill', active && 'is-active', known && 'is-taken', expandedSpell && 'is-expanded')}>
+                  <span key={s.index} className={cx('build-pill', active && 'is-active', known && 'is-taken', expandedSpell && 'is-expanded', refused && 'is-declined')}>
                     <button type="button" className="build-pill__pick" aria-pressed={active} disabled={known} title={tip} onClick={() => toggle(s, entry.classIndex, limit, count)}>
                       {s.name}
+                      {refused && <DeclinedMark />}
                       {s.level > 0 && <span className="build-pill__level">{s.level}</span>}
                     </button>
                     <button type="button" className="build-pill__eye" title={`Read ${s.name}`} aria-label={`Read ${s.name}`} onClick={() => openDetails({ type: 'spell', index: s.index, name: s.name })}>
@@ -1235,7 +1300,7 @@ function SpellsStep({ character, sheet, update }) {
             {(() => {
               // A homebrew class with no pasted spell list only offers spells that name it.
               const own = homebrewClasses.find(entry.listIndex)
-              if (!own || own.spellList?.length) return null
+              if (!own || own.shared || own.spellList?.length) return null
               return (
                 <div className="build-nolist">
                   <p>

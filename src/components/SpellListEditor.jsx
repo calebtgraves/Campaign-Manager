@@ -199,7 +199,7 @@ export function SpellListEditor({ names, onChange, className = '', label = 'Spel
 export function SpellListAdditions({ classDef, open, onClose }) {
   const { toast } = useUi()
   const store = useHomebrewOptions('spellLists')
-  const entry = classDef ? store.list.find((l) => l.class === classDef.index) : null
+  const entry = classDef ? store.list.find((l) => l.class === classDef.index && !l.shared) : null // the player's own; a DM's shared list still applies
   const [names, setNames] = useState([])
   const spells = useSpellList({ raw: true })
 

@@ -3,16 +3,21 @@
  *  - "app": the DM tracks AC, HP, passives, etc. here (and in combat), or
  *  - "player": the player uses a physical sheet or another app, so the Codex
  *    only keeps what the DM needs (name, level). Players always roll their own initiative.
- * A future player-side app will be able to link a character here.
+ *  - "linked": the player joined the campaign with a character from the Player side; its
+ *    name, level and numbers come from their sheet (lib/party.js) and only the player changes
+ *    them. Removing one removes the player from the campaign. A member whose character left
+ *    becomes "player" with `left: true`.
  */
 import { useMemo, useState } from 'react'
-import { BedDouble, Coffee, Eye, Footprints, Heart, Link2, Minus, Pencil, Plus, Search, Shield, Star, Trash2, Users, Brain, NotebookPen } from 'lucide-react'
+import { BedDouble, Coffee, Eye, Footprints, Heart, Link2, Minus, Pencil, Plus, Search, Shield, Star, Trash2, Users, Brain, NotebookPen, UserCheck, UserPlus } from 'lucide-react'
 import { getCharacterOptions } from '../lib/api'
+import { removePlayer } from '../lib/campaignApi'
 import { useAsync } from '../lib/hooks'
 import { clamp, cx, uid } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
 import ComboField from '../components/ComboField'
+import InviteControls from '../components/InviteControls'
 import { EmptyState, Field, Modal, PageHeader, Segmented, Toggle } from '../components/ui'
 import '../styles/party.css'
 
@@ -63,6 +68,45 @@ function initials(name) {
       .slice(0, 2)
       .map((w) => w[0].toUpperCase())
       .join('') || '?'
+  )
+}
+
+/** A linked member's edit dialog: everything but the DM's notes comes from the player's sheet. */
+function LinkedMemberModal({ member, onClose, onSave }) {
+  const [notes, setNotes] = useState(member.notes || '')
+  const submit = (e) => {
+    e.preventDefault()
+    onSave({ ...member, notes })
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Edit ${member.name}`}
+      footer={
+        <>
+          <button className="btn btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn--primary" onClick={submit}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <form className="stack" onSubmit={submit}>
+        <div className="link-teaser">
+          <UserCheck size={16} />
+          <span>
+            <strong>Played by {member.playerName || 'a player'}</strong>: their name, level, AC, hit points and passives come from their own sheet in the Codex, and update as they play.
+          </span>
+        </div>
+        <Field label="DM notes">
+          <textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Backstory hooks, secrets, things to remember…" />
+        </Field>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
   )
 }
 
@@ -188,7 +232,7 @@ function MemberModal({ open, member, onClose, onSave }) {
         <div className="link-teaser">
           <Link2 size={16} />
           <span>
-            <strong>Player app link</strong> — coming soon: players will be able to link their own character sheet here, and their HP and conditions will sync automatically.
+            <strong>Playing in the Codex?</strong> Players can join with their own character from an invite in Campaign settings; it shows up here with numbers from their sheet.
           </span>
         </div>
         <button type="submit" hidden />
@@ -197,7 +241,7 @@ function MemberModal({ open, member, onClose, onSave }) {
   )
 }
 
-function HpControl({ member, onChange }) {
+function HpControl({ member, onChange, readOnly }) {
   const [amount, setAmount] = useState('')
   const value = Number(amount) || 0
   const pct = member.maxHp ? (member.hp / member.maxHp) * 100 : 0
@@ -212,6 +256,9 @@ function HpControl({ member, onChange }) {
       <div className="hp-bar">
         <div className={cx('hp-bar__fill', `hp--${state}`)} style={{ width: `${pct}%` }} />
       </div>
+      {readOnly ? (
+        <span className="faint small">From their sheet</span>
+      ) : (
       <div className="hp-control__adjust">
         <button className="btn btn--ghost btn--icon btn--sm" onClick={() => value && onChange(clamp(member.hp - value, 0, member.maxHp))} title="Damage" aria-label="Damage">
           <Minus size={14} />
@@ -234,12 +281,14 @@ function HpControl({ member, onChange }) {
           <Plus size={14} />
         </button>
       </div>
+      )}
     </div>
   )
 }
 
 export default function Party() {
-  const { campaign, update, addLog, advanceTime } = useCampaign()
+  const { campaign, campaigns, update, addLog, advanceTime, refresh } = useCampaign()
+  const isOwner = campaigns.find((c) => c.id === campaign.id)?.role === 'owner'
   const { toast, confirm } = useUi()
   const [editing, setEditing] = useState(null)
   const { party } = campaign
@@ -255,6 +304,23 @@ export default function Party() {
   const patch = (id, changes) => update((c) => ({ ...c, party: c.party.map((m) => (m.id === id ? { ...m, ...changes } : m)) }))
 
   const remove = async (member) => {
+    if (member.tracking === 'linked') {
+      const ok = await confirm({
+        title: `Remove ${member.playerName || 'this player'} from the campaign?`,
+        message: `${member.name} is played by ${member.playerName || 'a player'} from their own sheet. Removing them takes ${member.playerName || 'the player'} out of “${campaign.name}”; ${member.name} stays here as a player-tracked character you can delete. They can join again with an invite.`,
+        confirmLabel: 'Remove player',
+        tone: 'danger',
+      })
+      if (!ok) return
+      try {
+        await removePlayer(campaign.id, member.userId)
+        toast(`${member.playerName || 'The player'} was removed from the campaign`)
+        refresh()
+      } catch (error) {
+        toast(`Couldn’t remove them: ${error.message}`, { tone: 'danger' })
+      }
+      return
+    }
     const ok = await confirm({
       title: 'Remove character?',
       message: `${member.name} will be removed from the party. To keep them but skip a session, use the “At the table” switch instead.`,
@@ -278,7 +344,7 @@ export default function Party() {
   }
 
   const active = party.filter((m) => m.active !== false)
-  const tracked = active.filter((m) => m.tracking === 'app')
+  const tracked = active.filter((m) => m.tracking === 'app' || m.tracking === 'linked')
   const avgLevel = active.length ? (active.reduce((s, m) => s + Number(m.level), 0) / active.length).toFixed(1).replace('.0', '') : '—'
 
   const passives = useMemo(
@@ -321,6 +387,16 @@ export default function Party() {
           </>
         }
       />
+
+      {isOwner && (
+        <section className="card card--pad party-invite">
+          <h2 className="card__title">
+            <UserPlus size={18} /> Invite players
+          </h2>
+          <p className="muted small">Players open the link, or type the code on the Player side, and join with their own character. They show up here.</p>
+          <InviteControls inline />
+        </section>
+      )}
 
       {party.length === 0 ? (
         <EmptyState
@@ -368,7 +444,8 @@ export default function Party() {
           <div className="party-grid">
             {party.map((m) => {
               const color = CLASS_COLORS[m.className] || 'var(--gold)'
-              const isTracked = m.tracking === 'app'
+              const isLinked = m.tracking === 'linked'
+              const isTracked = m.tracking === 'app' || (isLinked && m.maxHp)
               return (
                 <article key={m.id} className={cx('member-card card', m.active === false && 'is-away')} style={{ '--class-color': color }}>
                   <header className="member-card__header">
@@ -398,7 +475,7 @@ export default function Party() {
                     </div>
                     {isTracked ? (
                       <>
-                        <HpControl member={m} onChange={(hp) => patch(m.id, { hp })} />
+                        <HpControl member={m} onChange={(hp) => patch(m.id, { hp })} readOnly={isLinked} />
                         <div className="member-card__minis">
                           <span title="Speed">
                             <Footprints size={13} /> {m.speed} ft
@@ -409,12 +486,20 @@ export default function Party() {
                           {m.spellDc && <span title="Spell save DC">DC {m.spellDc}</span>}
                         </div>
                       </>
+                    ) : isLinked ? (
+                      <div className="member-card__external">
+                        <UserCheck size={16} />
+                        <span>
+                          Played in the Codex
+                          <small>AC and hit points show once their sheet is built</small>
+                        </span>
+                      </div>
                     ) : (
                       <div className="member-card__external">
                         <Users size={16} />
                         <span>
                           Player-tracked
-                          <small>Uses their own sheet or app</small>
+                          <small>{m.left ? 'Left the campaign: this is their last known sheet' : 'Uses their own sheet or app'}</small>
                         </span>
                       </div>
                     )}
@@ -440,7 +525,8 @@ export default function Party() {
         </>
       )}
 
-      {editing && <MemberModal open member={editing} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && editing.tracking === 'linked' && <LinkedMemberModal member={editing} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && editing.tracking !== 'linked' && <MemberModal open member={editing} onClose={() => setEditing(null)} onSave={save} />}
     </div>
   )
 }

@@ -1,18 +1,22 @@
 /**
  * Player settings (/play/settings): preferences for the player side, kept per browser.
  */
-import { Monitor, Moon, Palette, ScrollText, Settings as SettingsIcon, Sun } from 'lucide-react'
+import { FlaskConical, Monitor, Moon, Palette, ScrollText, Settings as SettingsIcon, Sun } from 'lucide-react'
+import { useLibrary } from '../state/LibraryContext'
 import { useUi } from '../state/UiContext'
 import { useBigNumber } from '../state/usePlayerSettings'
-import { Field, PageHeader, Segmented } from '../components/ui'
+import { Field, PageHeader, Segmented, Toggle } from '../components/ui'
 import '../styles/settings.css'
 
 export default function PlayerSettings() {
   const { themePreference, setThemePreference } = useUi()
   const [big, setBig] = useBigNumber()
+  const { shared, useShared, setUseShared } = useLibrary()
+  const sharedCount = Object.values(shared?.sections || {}).reduce((n, list) => n + list.length, 0)
+  const dms = [...new Set(Object.values(shared?.sections || {}).flatMap((list) => list.map((e) => e.shared?.dm || 'your DM')))]
   return (
     <div className="settings">
-      <PageHeader icon={SettingsIcon} title="Player settings" subtitle="How your character sheets look. Saved for this browser." />
+      <PageHeader icon={SettingsIcon} title="Player settings" subtitle="How the player side looks and what it offers. Saved for this browser." />
       <div className="settings__grid">
         <section className="card card--pad settings-section">
           <h2 className="card__title">
@@ -29,6 +33,22 @@ export default function PlayerSettings() {
               ]}
             />
           </Field>
+        </section>
+        <section className="card card--pad settings-section">
+          <h2 className="card__title">
+            <FlaskConical size={18} /> Homebrew
+          </h2>
+          <Toggle
+            checked={useShared}
+            onChange={setUseShared}
+            label="Use my DMs’ homebrew"
+            description={
+              sharedCount
+                ? `${sharedCount} homebrew ${sharedCount === 1 ? 'entry' : 'entries'} shared by ${dms.join(' and ')}, in your builder and lists, marked “DM homebrew”.`
+                : 'Homebrew your DMs share shows in your builder and lists, marked “DM homebrew”. None is shared with you yet.'
+            }
+          />
+          <p className="faint small">Turned off, characters built with your DMs’ homebrew can’t work out what it gave them.</p>
         </section>
         <section className="card card--pad settings-section">
           <h2 className="card__title">

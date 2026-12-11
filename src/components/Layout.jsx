@@ -10,6 +10,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   Castle,
+  Compass,
   ChevronDown,
   CloudOff,
   Coins,
@@ -52,6 +53,7 @@ import Toasts from './Toasts'
 import { WeatherChip } from './Weather'
 import ErrorBoundary from './ErrorBoundary'
 import SideSwitch from './SideSwitch'
+import { HomebrewReviewPill } from './HomebrewReview'
 
 // The details panel (stat blocks, items, spells…) loads the first time it's opened.
 const DetailsHost = lazy(() => import('./Details'))
@@ -90,7 +92,10 @@ const NAV = [
 const PLAYER_NAV = [
   {
     group: 'Your table',
-    items: [{ to: PLAYER_HOME, label: 'Characters', icon: UserRound }],
+    items: [
+      { to: PLAYER_HOME, label: 'Characters', icon: UserRound },
+      { to: '/play/campaigns', label: 'Campaigns', icon: Compass },
+    ],
   },
   {
     group: 'Compendium',
@@ -312,6 +317,8 @@ function CampaignBar() {
           {current && <span className="combat-pill__turn">· {current.name}</span>}
         </button>
       )}
+
+      <HomebrewReviewPill />
     </>
   )
 }

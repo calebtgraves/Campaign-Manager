@@ -1,0 +1,442 @@
+/* The player side's campaign: the panel beside a character's sheet (components/PlayCampaignPanel.jsx),
+   the Campaigns page and the join page (pages/PlayCampaigns.jsx, pages/JoinCampaign.jsx). */
+
+.play-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.play-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.play-panel__header .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.play-panel__title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--gold);
+  margin: 0;
+}
+
+.play-panel__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.play-panel__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.play-panel__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* initiative order */
+.play-init {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.play-init__row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.play-init__row.is-turn {
+  border-color: rgba(242, 207, 114, 0.55);
+  background: var(--gold-soft);
+}
+
+.play-init__row.is-mine .play-init__name {
+  color: var(--gold);
+}
+
+.play-init__row.is-down {
+  opacity: 0.5;
+}
+
+.play-init__score {
+  min-width: 2rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.play-init__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.play-init__name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.play-init__you {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.05rem 0.4rem;
+  border-radius: 99px;
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.play-init__conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.play-init__conditions .chip {
+  min-height: 22px;
+  font-size: 0.72rem;
+  padding: 0 0.45rem;
+}
+
+.play-init__health {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-init__health.is-healthy {
+  color: var(--success);
+}
+
+.play-init__health.is-bloodied {
+  color: var(--warning);
+}
+
+.play-init__health.is-critical {
+  color: var(--crimson-bright);
+}
+
+.play-init__health.is-down {
+  color: var(--text-faint);
+}
+
+/* the party list (outside combat) */
+.play-party {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.play-party li {
+  display: flex;
+  flex-direction: column;
+}
+
+.play-party li.is-mine strong {
+  color: var(--gold);
+}
+
+.play-panel__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* The sheet with its campaign beside it (a slim rail when closed). Follows the page's own
+   width: with too little room the campaign goes above the sheet instead. */
+.sheet-page {
+  container: sheet-page / inline-size;
+}
+
+.sheet-with-campaign {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* Closed: the sheet takes the width (leaving room for the tab), and the campaign is a tab on
+   the window's right edge. The same two tracks as open, so the change can animate. */
+.sheet-with-campaign.is-closed {
+  grid-template-columns: minmax(0, 1fr) 0px;
+  column-gap: 0;
+  padding-right: 1.75rem;
+}
+
+/* The page's own padding shrinks from 2rem to 1rem here (styles/layout.css): make up for it */
+@media (max-width: 860px) {
+  .sheet-with-campaign.is-closed {
+    padding-right: 2.75rem;
+  }
+}
+
+/* Opening and closing (only after a click: .is-animated) */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-with-campaign.is-animated {
+    transition:
+      grid-template-columns 0.3s var(--ease),
+      column-gap 0.3s var(--ease),
+      padding-right 0.3s var(--ease);
+  }
+
+  .sheet-with-campaign.is-animated > .sheet-with-campaign__side:not(.sheet-with-campaign__side--closed) {
+    overflow: hidden;
+    animation: sheet-side-in 0.34s var(--ease) both;
+  }
+
+  .sheet-with-campaign.is-animated .sheet-with-campaign__side--closed .sheet-rail {
+    animation: sheet-rail-in 0.3s var(--ease) 0.08s both;
+  }
+}
+
+@keyframes sheet-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes sheet-rail-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* The panel keeps its width while its column grows, so its text doesn't reflow as it opens */
+.sheet-with-campaign__side .play-panel {
+  min-width: 250px;
+}
+
+.sheet-with-campaign__side.sheet-with-campaign__side--closed {
+  position: fixed;
+  top: calc(var(--topbar-height) + 1rem);
+  right: 0;
+  z-index: 6;
+}
+
+.sheet-with-campaign__side--closed .sheet-rail {
+  border-right: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.sheet-with-campaign__side {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+}
+
+.sheet-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 44px;
+  padding: 0.7rem 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  box-shadow: var(--shadow);
+  transition: all 0.15s var(--ease);
+}
+
+.sheet-rail:hover {
+  color: var(--gold);
+  border-color: rgba(242, 207, 114, 0.45);
+}
+
+.sheet-rail__label {
+  writing-mode: vertical-rl;
+  max-height: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sheet-rail.is-fighting {
+  color: var(--crimson-bright);
+  border-color: rgba(226, 82, 90, 0.45);
+}
+
+.sheet-rail__pulse {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--crimson-bright);
+  animation: sheet-rail-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes sheet-rail-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(226, 82, 90, 0);
+    opacity: 0.6;
+  }
+}
+
+/* Too narrow for the open campaign column: it goes above the sheet. */
+@container sheet-page (max-width: 980px) {
+  .sheet-with-campaign {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sheet-with-campaign__side {
+    position: static;
+    order: -1;
+  }
+}
+
+/* Phone-sized: the closed tab is a bar above the sheet rather than on the window's edge. */
+@container sheet-page (max-width: 600px) {
+  .sheet-with-campaign.is-closed {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 0;
+  }
+  .sheet-with-campaign__side.sheet-with-campaign__side--closed {
+    position: static;
+  }
+  .sheet-rail,
+  .sheet-with-campaign__side--closed .sheet-rail {
+    flex-direction: row;
+    width: 100%;
+    padding: 0.55rem 0.9rem;
+    border-right: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+  }
+  .sheet-rail__label {
+    writing-mode: horizontal-tb;
+    max-height: none;
+  }
+}
+
+/* Campaigns page */
+.play-campaigns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.play-campaign {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.play-campaign__character {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Join page */
+.join {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.join__pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.join__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: all 0.15s var(--ease);
+}
+
+.join__option:hover:not(:disabled) {
+  border-color: rgba(242, 207, 114, 0.45);
+  background: var(--surface-hover);
+}
+
+.join__option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.join__option-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.join__option-name {
+  font-weight: 600;
+}
+
+.join__code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+/* Character roster badge: the campaign a character plays in */
+.character-card__campaign {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--gold);
+}
+

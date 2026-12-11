@@ -148,6 +148,7 @@ export function toMonsterSummary(m) {
     vulnerabilities: m.damage_vulnerabilities || [],
     conditionImmunities: (m.condition_immunities || []).map((c) => c.index),
     homebrew: m.homebrew === true,
+    ...(m.shared && { shared: m.shared }),
   }
 }
 
@@ -281,6 +282,7 @@ export function toSpellSummary(s) {
     range: s.range,
     duration: s.duration,
     homebrew: s.homebrew === true,
+    ...(s.shared && { shared: s.shared }),
   }
 }
 

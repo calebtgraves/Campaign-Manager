@@ -12,6 +12,7 @@ import { uid } from '../../src/lib/util'
 import { sameCalendar, storedCalendar, withWorld } from '../../src/lib/world'
 import { DomainError, forbidden, invalid, NotFoundError } from './errors'
 import { ensureWorlds, worldForNewCampaign, worldOfCampaign } from './worlds'
+import { campaignCharacters, campaignCharacterVersions } from './characters'
 
 export { DomainError, NotFoundError }
 
@@ -50,13 +51,13 @@ function serializeSection(section, data) {
 }
 
 /** The user's role in a campaign, or null if they can't see it. */
-async function roleIn(db, userId, campaignId) {
+export async function roleIn(db, userId, campaignId) {
   return db.prepare('SELECT "role" FROM "campaign_member" WHERE "campaignId" = ? AND "userId" = ?').bind(campaignId, userId).first('role')
 }
 
 async function requireRole(db, userId, campaignId, allowed) {
   const role = await roleIn(db, userId, campaignId)
-  if (!role) throw new NotFoundError()
+  if (!role || role === 'player') throw new NotFoundError()
   if (allowed && !allowed.includes(role)) throw forbidden('You can’t change this campaign')
   return role
 }
@@ -72,7 +73,7 @@ export async function listCampaigns(db, userId) {
               (SELECT json_array_length(s."data") FROM "campaign_section" s WHERE s."campaignId" = c."id" AND s."section" = 'party') AS "partyCount",
               (SELECT json_array_length(s."data", '$.entries') FROM "campaign_section" s WHERE s."campaignId" = c."id" AND s."section" = 'journal') AS "journalCount"
          FROM "campaign" c JOIN "campaign_member" m ON m."campaignId" = c."id"
-        WHERE m."userId" = ?
+        WHERE m."userId" = ? AND m."role" != 'player'
         ORDER BY c."createdAt"`,
     )
     .bind(userId)
@@ -83,17 +84,26 @@ export async function listCampaigns(db, userId) {
 /**
  * One campaign with every section, and the world it's set in: { id, name, createdAt,
  * updatedAt, role, worldId, world: { id, name, version, calendar },
- * sections: { [section]: { data, version } } }.
+ * sections: { [section]: { data, version } }, characters: [linked character] }.
+ * characters: the players' characters playing in it (worker/domain/characters.js campaignCharacters).
  */
 export async function getCampaign(db, userId, campaignId) {
   const row = await db
     .prepare(
       `SELECT c."id", c."name", c."createdAt", c."updatedAt", m."role"
          FROM "campaign" c JOIN "campaign_member" m ON m."campaignId" = c."id"
-        WHERE c."id" = ? AND m."userId" = ?`,
+        WHERE c."id" = ? AND m."userId" = ? AND m."role" != 'player'`,
     )
     .bind(campaignId, userId)
     .first()
+  if (!row) throw new NotFoundError()
+  const [campaign, characters] = await Promise.all([readCampaign(db, campaignId), campaignCharacters(db, campaignId)])
+  return { ...campaign, ...row, characters }
+}
+
+/** A campaign's sections and world, with no access check (callers have done it). */
+async function readCampaign(db, campaignId) {
+  const row = await db.prepare('SELECT "id", "name", "createdAt", "updatedAt" FROM "campaign" WHERE "id" = ?').bind(campaignId).first()
   if (!row) throw new NotFoundError()
   const { results } = await db.prepare('SELECT "section", "data", "version" FROM "campaign_section" WHERE "campaignId" = ?').bind(campaignId).all()
   const sections = {}
@@ -106,7 +116,8 @@ export async function getCampaign(db, userId, campaignId) {
 /**
  * Just the name, section versions and world of a campaign, in one small query: what
  * the open app polls to notice changes made elsewhere.
- * { name, versions: { [section]: n }, world: { id, version } | null }
+ * { name, versions: { [section]: n }, world: { id, version } | null, characters: { [id]: version }, review }
+ * review: changes when the players' homebrew awaiting the DM's review might (their characters, their libraries and the DM's).
  */
 export async function getCampaignVersions(db, userId, campaignId) {
   const { results } = await db
@@ -115,7 +126,7 @@ export async function getCampaignVersions(db, userId, campaignId) {
          FROM "campaign" c JOIN "campaign_member" m ON m."campaignId" = c."id"
          LEFT JOIN "campaign_section" s ON s."campaignId" = c."id"
          LEFT JOIN "world" w ON w."id" = c."worldId"
-        WHERE c."id" = ? AND m."userId" = ?`,
+        WHERE c."id" = ? AND m."userId" = ? AND m."role" != 'player'`,
     )
     .bind(campaignId, userId)
     .all()
@@ -123,7 +134,17 @@ export async function getCampaignVersions(db, userId, campaignId) {
   const versions = {}
   for (const row of results) if (row.section) versions[row.section] = row.version
   const { worldId, worldVersion } = results[0]
-  return { name: results[0].name, versions, world: worldId ? { id: worldId, version: worldVersion } : null }
+  const [characters, review] = await Promise.all([
+    campaignCharacterVersions(db, campaignId),
+    db
+      .prepare(
+        `SELECT COALESCE((SELECT group_concat(ch."id" || ':' || ch."version") FROM "character" ch WHERE ch."campaignId" = ?1), '') || '|' || COALESCE((SELECT group_concat(l."userId" || ':' || l."section" || ':' || l."version") FROM "library_section" l
+          WHERE l."userId" IN (SELECT "ownerId" FROM "character" WHERE "campaignId" = ?1 UNION SELECT "ownerId" FROM "campaign" WHERE "id" = ?1)), '') AS "v"`,
+      )
+      .bind(campaignId)
+      .first('v'),
+  ])
+  return { name: results[0].name, versions, world: worldId ? { id: worldId, version: worldVersion } : null, characters, review: review || '' }
 }
 
 /** Current data and version for some sections of a campaign (no access check; callers have done it). */
@@ -214,10 +235,13 @@ export async function createCampaign(db, userId, input, { replace = false, world
  * With { atomic: true } it's all or nothing: if any section conflicts, nothing
  * is saved and every section comes back as a conflict.
  *
+ * With { system: true } (server code acting for no one in particular, e.g. a player joining
+ * adds their party member) there's no access check; userId is ignored.
+ *
  * Returns { saved: { [section]: newVersion }, conflicts: { [section]: { data, version } } }.
  */
-export async function saveSections(db, userId, campaignId, changes, { atomic = false } = {}) {
-  await requireRole(db, userId, campaignId, CAN_EDIT)
+export async function saveSections(db, userId, campaignId, changes, { atomic = false, system = false } = {}) {
+  if (!system) await requireRole(db, userId, campaignId, CAN_EDIT)
   const now = Date.now()
   const entries = Object.entries(changes?.sections || {}).map(([section, change]) =>
     section === 'calendar' && change?.data ? [section, { ...change, data: storedCalendar(change.data) }] : [section, change],
@@ -300,9 +324,12 @@ export async function deleteCampaign(db, userId, campaignId) {
 
 /* ---------- read-modify-write, for the MCP tools ---------- */
 
-/** A campaign as the app sees it (migrated, with its world's calendar), plus the role, section versions and world. */
+/**
+ * A campaign as the app sees it (migrated, with its world's calendar), plus the role, section versions and world.
+ * userId null: no access check (server code acting on its own; role is then 'system').
+ */
 export async function loadCampaign(db, userId, campaignId) {
-  const server = await getCampaign(db, userId, campaignId)
+  const server = userId === null ? { ...(await readCampaign(db, campaignId)), role: 'system' } : await getCampaign(db, userId, campaignId)
   const raw = { id: server.id, name: server.name, createdAt: server.createdAt }
   for (const [key, section] of Object.entries(server.sections)) raw[key] = section.data
   const versions = {}
@@ -324,11 +351,24 @@ export async function loadCampaign(db, userId, campaignId) {
 const MAX_ATTEMPTS = 8
 
 export async function mutateCampaign(db, userId, campaignId, fn) {
+  return mutate(db, userId, campaignId, fn)
+}
+
+/**
+ * mutateCampaign for server code acting on its own rather than for a DM (a player joining or
+ * leaving changes the party). No access check: the caller must have checked what's allowed.
+ */
+export async function mutateCampaignAsSystem(db, campaignId, fn) {
+  return mutate(db, null, campaignId, fn)
+}
+
+async function mutate(db, userId, campaignId, fn) {
+  const system = userId === null
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     // Back off a little more each time, with jitter so parallel callers spread out.
     if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * (15 + Math.random() * 35)))
     const { campaign, role, versions } = await loadCampaign(db, userId, campaignId)
-    if (!CAN_EDIT.includes(role)) throw forbidden('You can’t change this campaign')
+    if (!system && !CAN_EDIT.includes(role)) throw forbidden('You can’t change this campaign')
     const out = await fn(campaign)
     const next = out && out.campaign && 'result' in out ? out.campaign : out
     const result = out && out.campaign && 'result' in out ? out.result : undefined
@@ -340,7 +380,7 @@ export async function mutateCampaign(db, userId, campaignId, fn) {
       // The calendar's layout belongs to the world (worker/domain/worlds.js saveWorld); only the date is the campaign's.
       if (next[key] !== campaign[key]) changes.sections[key] = { data: key === 'calendar' ? storedCalendar(next[key]) : next[key], baseVersion: versions[key] }
     }
-    const { conflicts } = await saveSections(db, userId, campaignId, changes, { atomic: true })
+    const { conflicts } = await saveSections(db, userId, campaignId, changes, { atomic: true, system })
     if (!Object.keys(conflicts).length) return { campaign: next, result }
     // Another write landed first. Nothing was saved (atomic), so fn runs again on fresh data.
   }

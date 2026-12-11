@@ -7,10 +7,11 @@
  *   POST   /           a new character  { name, ...data }
  *   GET    /:id        one character
  *   PATCH  /:id        save it  { name?, data?, baseVersion } -> { saved, character }
- *   DELETE /:id        delete it
+ *   DELETE /:id        delete it (it leaves its campaign first)
  */
 import { Hono } from 'hono'
 import { DomainError } from '../domain/errors'
+import { beforeCharacterDeleted } from '../domain/players'
 import { createCharacter, deleteCharacter, getCharacter, getCharacterVersions, listCharacters, saveCharacter } from '../domain/characters'
 
 const characters = new Hono()
@@ -26,6 +27,7 @@ characters.get('/:id', async (c) => c.json(await getCharacter(c.env.DB, c.get('u
 characters.patch('/:id', async (c) => c.json(await saveCharacter(c.env.DB, c.get('user').id, c.req.param('id'), await c.req.json())))
 
 characters.delete('/:id', async (c) => {
+  await beforeCharacterDeleted(c.env.DB, c.get('user').id, c.req.param('id'))
   await deleteCharacter(c.env.DB, c.get('user').id, c.req.param('id'))
   return c.body(null, 204)
 })

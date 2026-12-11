@@ -48,6 +48,8 @@ export const deleteWorld = (id) => request(`/${encodeURIComponent(id)}`, { base:
 /** The homebrew library: { sections: { monsters|spells|items: { data, version } } } */
 export const fetchLibrary = () => request('', { base: '/api/library' })
 export const fetchLibraryVersions = () => request('/versions', { base: '/api/library' })
+/** Homebrew the user's DMs share with them: { sections: { [section]: entries }, version } */
+export const fetchSharedHomebrew = () => request('/shared', { base: '/api/library' })
 /** changes: { sections: { [section]: { data, baseVersion } } } */
 export const saveLibrary = (changes) => request('', { base: '/api/library', method: 'PATCH', body: changes })
 
@@ -58,3 +60,28 @@ export const createCharacter = (character) => request('', { base: '/api/characte
 /** changes: { name?, data?, baseVersion } -> { saved, character } */
 export const saveCharacter = (id, changes, options = {}) => request(`/${encodeURIComponent(id)}`, { base: '/api/characters', method: 'PATCH', body: changes, ...options })
 export const deleteCharacter = (id) => request(`/${encodeURIComponent(id)}`, { base: '/api/characters', method: 'DELETE' })
+
+/** A campaign's players, for its DM (worker/domain/players.js). */
+export const fetchInvite = (id) => request(`/${encodeURIComponent(id)}/invite`) // { invite: { code, createdAt } | null }
+export const makeInvite = (id) => request(`/${encodeURIComponent(id)}/invite`, { method: 'POST' })
+export const stopInvites = (id) => request(`/${encodeURIComponent(id)}/invite`, { method: 'DELETE' })
+export const listPlayers = (id) => request(`/${encodeURIComponent(id)}/players`)
+/** Players' homebrew their characters use, for the DM: { requests } (worker/domain/homebrewReview.js). */
+export const fetchHomebrewRequests = (id) => request(`/${encodeURIComponent(id)}/homebrew-requests`)
+/** review: { userId, section, key, decision: 'approve' | 'decline' } */
+export const reviewHomebrew = (id, review) => request(`/${encodeURIComponent(id)}/homebrew-requests`, { method: 'POST', body: review })
+export const removePlayer = (id, userId) => request(`/${encodeURIComponent(id)}/players/${encodeURIComponent(userId)}`, { method: 'DELETE' })
+
+/** Playing in campaigns (/api/play). */
+export const listPlayerCampaigns = () => request('/campaigns', { base: '/api/play' })
+export const previewInvite = (code) => request(`/invites/${encodeURIComponent(code)}`, { base: '/api/play' })
+/** -> { campaignId, character } */
+export const joinCampaign = (code, characterId) => request('/join', { base: '/api/play', method: 'POST', body: { code, characterId } })
+export const fetchPlayerView = (id) => request(`/campaigns/${encodeURIComponent(id)}`, { base: '/api/play' })
+export const fetchPlayerViewVersion = (id) => request(`/campaigns/${encodeURIComponent(id)}/version`, { base: '/api/play' })
+export const leaveCampaign = (id) => request(`/campaigns/${encodeURIComponent(id)}`, { base: '/api/play', method: 'DELETE' })
+
+/** How an invite code is shown and read out: ABCD-EFGH. */
+export const formatInviteCode = (code) => (code && code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code || '')
+/** The link that opens the invite in the app (the player side's join page). */
+export const inviteLink = (code) => `${window.location.origin}/#/play/join/${code}`

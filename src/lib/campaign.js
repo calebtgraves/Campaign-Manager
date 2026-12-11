@@ -10,11 +10,12 @@
  */
 import { defaultStartMinutes } from './calendar'
 import { emptyCombat } from './combat'
+import { SHARE_DEFAULTS } from './library'
 import { defaultLootConfig } from './loot'
 import { uid } from './util'
 
 /** The parts of a campaign saved separately on the server. */
-export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations', 'factions']
+export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations', 'factions', 'playerHomebrew']
 
 export function newCampaign(name = 'My Campaign') {
   return {
@@ -28,6 +29,8 @@ export function newCampaign(name = 'My Campaign') {
       advanceClockAfterCombat: true,
       useXp: true, // off for milestone levelling: hides XP totals and awards
       temperatureUnit: 'F', // weather temperatures: "F" | "C"
+      playerHpView: 'condition', // what players see of creatures' HP in combat: "hidden" | "condition" | "exact"
+      shareHomebrew: { ...SHARE_DEFAULTS }, // which of the DM's homebrew players can use (lib/library.js SHARE_GROUPS)
     },
     party: [],
     encounters: [],
@@ -39,6 +42,10 @@ export function newCampaign(name = 'My Campaign') {
     locations: { places: [], partyAt: null, weather: {} }, // countries, regions, cities, towns; where the party is; the DM's weather changes (lib/location.js, lib/weather.js)
     factions: [], // guilds, cults, houses and their subfactions, with the party's standing (lib/faction.js)
     homebrew: { monsters: [], spells: [] }, // stat blocks and spells pasted in or written by the DM (same shapes as the SRD API)
+    // Players' own homebrew their characters use, as the DM reviewed it (worker/domain/homebrewReview.js):
+    // approved: [{ section, key, hash, entry, from: { userId, playerName, characterName }, at }], shared with everyone in the campaign;
+    // declined: [{ userId, section, key, hash, at }]. Either one is for that version (hash) of the entry.
+    playerHomebrew: { approved: [], declined: [] },
   }
 }
 
@@ -46,6 +53,7 @@ export function newCampaign(name = 'My Campaign') {
 function migrateSettings(defaults, saved = {}) {
   const { diceMode, ...rest } = saved
   const settings = { ...defaults, ...rest }
+  settings.shareHomebrew = { ...defaults.shareHomebrew, ...(rest.shareHomebrew && typeof rest.shareHomebrew === 'object' ? rest.shareHomebrew : {}) }
   if (diceMode && saved.autoRollInitiative === undefined) settings.autoRollInitiative = diceMode !== 'physical'
   return settings
 }
@@ -66,6 +74,7 @@ export function migrate(campaign) {
     homebrew: { ...base.homebrew, ...campaign.homebrew },
     locations: migrateLocations({ ...base.locations, ...campaign.locations }),
     factions: campaign.factions || [],
+    playerHomebrew: { ...base.playerHomebrew, ...campaign.playerHomebrew },
   }
 }
 

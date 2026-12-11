@@ -288,3 +288,16 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Invite players card (components/InviteControls.jsx) */
+.party-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.party-invite .card__title,
+.party-invite p {
+  margin: 0;
+}

@@ -13,7 +13,7 @@ import { backgroundDetails, backgroundSummary, classDetails, classSummary, featD
 import { OPTION_KINDS } from '../lib/characterOptionForms'
 import HomebrewOptionEditor from '../components/HomebrewOptionEditor'
 import Masonry from '../components/Masonry'
-import { ChipGroup, EmptyState, ErrorState, LoadingState, OpenTarget, PageHeader, SearchInput, Segmented } from '../components/ui'
+import { ChipGroup, EmptyState, ErrorState, HomebrewBadge, LoadingState, OpenTarget, PageHeader, SearchInput, Segmented } from '../components/ui'
 import '../styles/compendium.css'
 import '../styles/character-options.css'
 
@@ -39,7 +39,7 @@ function HomebrewTools({ name, onEdit, onDelete }) {
 }
 
 /** One option: the card opens its rules text; its subraces or subclasses open theirs. */
-function OptionCard({ title, summary, homebrew, onOpen, onEdit, onDelete, subs, subLabel }) {
+function OptionCard({ title, summary, homebrew, shared, onOpen, onEdit, onDelete, subs, subLabel }) {
   return (
     <article className="co-card card">
       <div className="co-card__head">
@@ -47,23 +47,23 @@ function OptionCard({ title, summary, homebrew, onOpen, onEdit, onDelete, subs, 
           <span className="grow">
             <span className="open-target__title co-card__title">
               {title}
-              {homebrew && <span className="badge badge--gold">Homebrew</span>}
+              {homebrew && <HomebrewBadge shared={shared} />}
             </span>
             <span className="open-target__meta">{summary}</span>
           </span>
         </OpenTarget>
-        {homebrew && <HomebrewTools name={title} onEdit={onEdit} onDelete={onDelete} />}
+        {homebrew && onEdit && <HomebrewTools name={title} onEdit={onEdit} onDelete={onDelete} />}
       </div>
       {subs?.length > 0 && (
         <div className="co-card__subs">
           <span className="co-card__sub-label">{subLabel}</span>
           {subs.map((s) => (
             <span key={s.key} className={['co-sub', s.homebrew && 'co-sub--homebrew', s.empty && 'co-sub--empty'].filter(Boolean).join(' ')}>
-              <button type="button" className="chip chip--sm" onClick={s.empty ? s.onEdit : s.onOpen} title={s.empty ? `${s.name} has nothing in it yet: click to fill it in` : `Read about ${s.name}${s.homebrew ? ' (homebrew)' : ''}`}>
+              <button type="button" className="chip chip--sm" onClick={s.empty ? s.onEdit : s.onOpen} title={s.empty ? `${s.name} has nothing in it yet: click to fill it in` : `Read about ${s.name}${s.shared ? ` (shared by ${s.shared.dm || 'your DM'})` : s.homebrew ? ' (homebrew)' : ''}`}>
                 {s.name}
                 {s.empty && <span className="co-sub__todo">to fill in</span>}
               </button>
-              {s.homebrew && <HomebrewTools name={s.name} onEdit={s.onEdit} onDelete={s.onDelete} />}
+              {s.homebrew && s.onEdit && <HomebrewTools name={s.name} onEdit={s.onEdit} onDelete={s.onDelete} />}
             </span>
           ))}
         </div>
@@ -109,7 +109,7 @@ export default function CharacterOptions() {
     if (!rules) return []
     const hit = (...texts) => !q || texts.some((t) => String(t || '').toLowerCase().includes(q))
     const shown = (entry, subs = []) => !only.length || entry.homebrew || subs.some((s) => s.homebrew)
-    const tools = (kind, entry) => ({ onEdit: () => edit(kind, entry), onDelete: () => remove(kind, entry) })
+    const tools = (kind, entry) => (entry.shared ? { shared: entry.shared } : { onEdit: () => edit(kind, entry), onDelete: () => remove(kind, entry) })
     if (tab.value === 'races')
       return rules.list.races
         .filter((r) => hit(r.name, ...(r.subraces || []).map((s) => s.name)) && shown(r, r.subraces))
@@ -134,7 +134,7 @@ export default function CharacterOptions() {
           onOpen: () => openDetails(classDetails(k, rules)),
           ...tools('classes', k),
           subLabel: k.subclassFlavor || 'Subclasses',
-          subs: (k.subclasses || []).map((s) => ({ key: s.index, name: s.name, homebrew: s.homebrew, empty: s.homebrew && !(s.levels || []).length && !s.desc, onOpen: () => openDetails(subclassDetails(s, k, rules)), ...tools('subclasses', s) })),
+          subs: (k.subclasses || []).map((s) => ({ key: s.index, name: s.name, homebrew: s.homebrew, empty: s.homebrew && !s.shared && !(s.levels || []).length && !s.desc, onOpen: () => openDetails(subclassDetails(s, k, rules)), ...tools('subclasses', s) })),
         }))
     if (tab.value === 'backgrounds')
       return rules.list.backgrounds

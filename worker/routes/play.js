@@ -1,0 +1,40 @@
+/**
+ * REST API for playing in campaigns, mounted at /api/play (signed-in users only).
+ * Thin wrapper over worker/domain/players.js.
+ *
+ *   GET    /campaigns              the campaigns the user plays in  [{ id, name, dmName, characterIds }]
+ *   GET    /invites/:code          what an invite is for  { campaignId, campaignName, dmName, role, characterIds }
+ *   POST   /join                   join with a character  { code, characterId } -> { campaignId, character }
+ *   GET    /campaigns/:id          the player view of a campaign
+ *   GET    /campaigns/:id/version  { version }: changes whenever the player view might (polled)
+ *   DELETE /campaigns/:id          leave the campaign
+ */
+import { Hono } from 'hono'
+import { DomainError } from '../domain/errors'
+import { joinCampaign, leaveCampaign, listPlayerCampaigns, playerView, playerViewVersion, previewInvite } from '../domain/players'
+
+const play = new Hono()
+
+play.get('/campaigns', async (c) => c.json(await listPlayerCampaigns(c.env.DB, c.get('user').id)))
+
+play.get('/invites/:code', async (c) => c.json(await previewInvite(c.env.DB, c.get('user').id, c.req.param('code'))))
+
+play.post('/join', async (c) => c.json(await joinCampaign(c.env.DB, c.get('user').id, await c.req.json())))
+
+play.get('/campaigns/:id/version', async (c) => c.json(await playerViewVersion(c.env.DB, c.get('user').id, c.req.param('id'))))
+
+play.get('/campaigns/:id', async (c) => c.json(await playerView(c.env.DB, c.get('user').id, c.req.param('id'))))
+
+play.delete('/campaigns/:id', async (c) => {
+  await leaveCampaign(c.env.DB, c.get('user').id, c.req.param('id'))
+  return c.body(null, 204)
+})
+
+play.onError((error, c) => {
+  if (error instanceof DomainError) return c.json({ error: error.message }, error.status)
+  if (error instanceof SyntaxError) return c.json({ error: 'The request body isn’t valid JSON' }, 400)
+  console.error(error)
+  return c.json({ error: 'Something went wrong on the server' }, 500)
+})
+
+export default play

@@ -5,7 +5,7 @@
  * this code runs. Only the paths listed in `run_worker_first` in
  * wrangler.jsonc reach it:
  *
- *   /api/*          the app's API (Hono): auth, campaigns, worlds, homebrew library, characters
+ *   /api/*          the app's API (Hono): auth, campaigns, worlds, homebrew library, characters, playing in campaigns
  *   /mcp            the MCP server for AI assistants (OAuth bearer token required)
  *   /authorize      the consent page MCP clients send the DM to
  *   /oauth/*        OAuth token and client registration endpoints
@@ -23,6 +23,7 @@ import { getAuthorize, postAuthorize } from './oauth/authorize'
 import campaigns from './routes/campaigns'
 import characters from './routes/characters'
 import library from './routes/library'
+import play from './routes/play'
 import worlds from './routes/worlds'
 
 /* ---------- the app's API ---------- */
@@ -55,6 +56,7 @@ api.route('/campaigns', campaigns)
 api.route('/library', library)
 api.route('/worlds', worlds)
 api.route('/characters', characters)
+api.route('/play', play)
 
 api.all('*', (c) => c.json({ error: 'Not found' }, 404))
 

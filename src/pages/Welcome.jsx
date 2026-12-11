@@ -1,12 +1,16 @@
 /**
  * First-run screen, shown whenever there are no campaigns: create one by name
  * or import a backup. Nothing is created until the DM asks for it. Its DM / Player
- * switch takes players to their side (their characters) instead.
+ * switch shows a player's first steps in place instead: create a character, or join a
+ * campaign with an invite code (or open the characters they already have).
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Castle, Feather, Moon, ScrollText, Sun, Swords, Upload, UserRound } from 'lucide-react'
+import { Castle, Compass, Feather, Moon, ScrollText, Sun, Swords, Upload, UserRound } from 'lucide-react'
 import { readBackup } from '../lib/backup'
+import * as api from '../lib/campaignApi'
+import { PLAYER_HOME } from '../state/useSide'
+import { useAuth } from '../state/AuthContext'
 import { useCampaign } from '../state/CampaignContext'
 import { useNewCampaign } from '../state/useNewCampaign'
 import { useUi } from '../state/UiContext'
@@ -16,11 +20,147 @@ import { Ornaments } from '../components/ui'
 import '../styles/welcome.css'
 
 const HIGHLIGHTS = [
-  { icon: Swords, title: 'Run combat', text: 'Initiative, HP, conditions and stat blocks in one tracker.' },
-  { icon: Castle, title: 'Plan encounters', text: 'Balanced against your real party with live difficulty.' },
-  { icon: UserRound, title: 'Roll NPCs & loot', text: 'Table-driven generators you can edit by hand.' },
-  { icon: Feather, title: 'Keep the story', text: 'A session journal with an in-world calendar.' },
+  {
+    icon: Swords,
+    title: 'Run combat',
+    text: 'Initiative, HP, conditions and stat blocks in one tracker.',
+  },
+  {
+    icon: Castle,
+    title: 'Plan encounters',
+    text: 'Balanced against your real party with live difficulty.',
+  },
+  {
+    icon: UserRound,
+    title: 'Roll NPCs & loot',
+    text: 'Table-driven generators you can edit by hand.',
+  },
+  {
+    icon: Feather,
+    title: 'Keep the story',
+    text: 'A session journal with an in-world calendar.',
+  },
 ]
+
+const PLAYER_HIGHLIGHTS = [
+  {
+    icon: UserRound,
+    title: 'Build a character',
+    text: 'A guided builder that works the whole sheet out for you.',
+  },
+  {
+    icon: Compass,
+    title: 'Join your DM’s game',
+    text: 'Bring a character to their campaign with an invite.',
+  },
+  {
+    icon: Swords,
+    title: 'Play from the sheet',
+    text: 'Roll from it, track HP and see the initiative order.',
+  },
+]
+
+function Highlights({ items }) {
+  return (
+    <ul className="welcome__highlights">
+      {items.map(({ icon: Icon, title, text }) => (
+        <li key={title}>
+          <span className="welcome__highlight-icon">
+            <Icon size={16} />
+          </span>
+          <div>
+            <strong>{title}</strong>
+            <span>{text}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A player's first steps: make a character, or join a campaign with an invite code. */
+function PlayerStart() {
+  const { user } = useAuth()
+  const { toast } = useUi()
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [count, setCount] = useState(0) // characters already made (then they can just open them)
+
+  useEffect(() => {
+    api.listCharacters().then(
+      (list) => setCount(list.length),
+      () => {},
+    )
+  }, [])
+
+  const create = async (event) => {
+    event.preventDefault()
+    if (!name.trim() || busy) return
+    setBusy(true)
+    try {
+      const made = await api.createCharacter({
+        name: name.trim(),
+        details: { playerName: user?.name || '' },
+      })
+      navigate(`/play/characters/${made.id}`) // built on their sheet
+    } catch (error) {
+      toast(`Couldn’t create the character: ${error.message}`, {
+        tone: 'danger',
+      })
+      setBusy(false)
+    }
+  }
+
+  const join = (event) => {
+    event.preventDefault()
+    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (clean) navigate(`/play/join/${clean}`)
+  }
+
+  return (
+    <>
+      <h2 className="section-title">Start playing</h2>
+      <p className="muted">
+        Make a character and build them on their sheet, or join your DM’s campaign with the invite code they gave you. Opened their invite link? It brings you straight to the
+        campaign.
+      </p>
+
+      <form className="welcome__form" onSubmit={create}>
+        <label className="field">
+          <span className="field__label">Character name</span>
+          <input className="input welcome__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bree Underbough" autoFocus />
+        </label>
+        <button className="btn btn--primary btn--lg" type="submit" disabled={!name.trim() || busy}>
+          Create character
+        </button>
+      </form>
+
+      <div className="welcome__divider">
+        <span>or</span>
+      </div>
+
+      <form className="welcome__form" onSubmit={join}>
+        <label className="field">
+          <span className="field__label">Invite code</span>
+          <input className="input welcome__input welcome__code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. ABCD-EFGH" />
+        </label>
+        <button className="btn btn--subtle btn--block" type="submit" disabled={!code.trim()}>
+          <Compass size={16} /> Join a campaign
+        </button>
+      </form>
+
+      {count > 0 && (
+        <button className="btn btn--ghost btn--block" onClick={() => navigate(PLAYER_HOME)}>
+          <UserRound size={16} /> Open your {count === 1 ? 'character' : `${count} characters`}
+        </button>
+      )}
+
+      <Highlights items={PLAYER_HIGHLIGHTS} />
+    </>
+  )
+}
 
 export default function Welcome() {
   const { importCampaign } = useCampaign()
@@ -31,6 +171,7 @@ export default function Welcome() {
   const navigate = useNavigate()
 
   const [busy, setBusy] = useState(false)
+  const [side, setSide] = useState('dm')
 
   const create = async (event) => {
     event.preventDefault()
@@ -71,46 +212,40 @@ export default function Welcome() {
             <ScrollText size={28} />
           </div>
           <h1 className="welcome__title">Campaign Codex</h1>
-          <p className="welcome__tag">A Dungeon Master’s toolkit for D&amp;D 5e</p>
+          <p className="welcome__tag">{side === 'player' ? 'A player’s companion for D&D 5e' : 'A Dungeon Master’s toolkit for D&D 5e'}</p>
         </section>
 
         <section className="welcome__body">
-          <SideSwitch side="dm" className="welcome__side" />
-          <h2 className="section-title">Begin your first campaign</h2>
-          <p className="muted">Everything you create — party, encounters, NPCs, loot and journal — lives inside a campaign. You can run as many as you like.</p>
+          <SideSwitch side={side} onChange={setSide} className="welcome__side" />
+          {side === 'player' ? (
+            <PlayerStart />
+          ) : (
+            <>
+              <h2 className="section-title">Begin your first campaign</h2>
+              <p className="muted">Everything you create — party, encounters, NPCs, loot and journal — lives inside a campaign. You can run as many as you like.</p>
 
-          <form className="welcome__form" onSubmit={create}>
-            <label className="field">
-              <span className="field__label">Campaign name</span>
-              <input className="input welcome__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. The Sunken Crown" autoFocus />
-            </label>
-            <button className="btn btn--primary btn--lg" type="submit" disabled={!name.trim() || busy}>
-              Create campaign
-            </button>
-          </form>
+              <form className="welcome__form" onSubmit={create}>
+                <label className="field">
+                  <span className="field__label">Campaign name</span>
+                  <input className="input welcome__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. The Sunken Crown" autoFocus />
+                </label>
+                <button className="btn btn--primary btn--lg" type="submit" disabled={!name.trim() || busy}>
+                  Create campaign
+                </button>
+              </form>
 
-          <div className="welcome__divider">
-            <span>or</span>
-          </div>
+              <div className="welcome__divider">
+                <span>or</span>
+              </div>
 
-          <button className="btn btn--subtle btn--block" onClick={() => fileRef.current?.click()}>
-            <Upload size={16} /> Import a backup
-          </button>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
+              <button className="btn btn--subtle btn--block" onClick={() => fileRef.current?.click()}>
+                <Upload size={16} /> Import a backup
+              </button>
+              <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
 
-          <ul className="welcome__highlights">
-            {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
-              <li key={title}>
-                <span className="welcome__highlight-icon">
-                  <Icon size={16} />
-                </span>
-                <div>
-                  <strong>{title}</strong>
-                  <span>{text}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+              <Highlights items={HIGHLIGHTS} />
+            </>
+          )}
         </section>
       </main>
       <Toasts />

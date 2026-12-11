@@ -18,10 +18,15 @@
  * layout and seasons. The campaign stores only its date; the campaign given to pages
  * has the world's calendar put back in (withWorld), so they read campaign.calendar.config
  * as before. The world is edited with updateWorld() and saved the same debounced way.
+ *
+ * Players: characters playing in the campaign come with it (`characters`, polled like the
+ * sections). Their party members are linked (lib/party.js), and the party given to pages has
+ * each one's live numbers laid over it (withLinkedParty); they're the player's to change.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { migrate, newCampaign, SECTIONS } from '../lib/campaign'
 import * as api from '../lib/campaignApi'
+import { withLinkedParty } from '../lib/party'
 import { uid } from '../lib/util'
 import { storedCalendar, withWorld } from '../lib/world'
 import { useAuth } from './AuthContext'
@@ -60,6 +65,10 @@ function fromServer(server) {
   }
   return { campaign, synced }
 }
+
+/** The linked characters' { id: version }. */
+const versionsOf = (list) => Object.fromEntries((list || []).map((ch) => [ch.id, ch.version]))
+const sameVersions = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, v]) => b[id] === v)
 
 const worldDirty = (world, synced) =>
   !!world && !!synced && world.id === synced.id && (world.name !== synced.name || world.calendar !== synced.calendar || world.moons !== synced.moons)
@@ -116,6 +125,26 @@ export function CampaignProvider({ children }) {
   const worldSaving = useRef(null)
   const worldTimer = useRef(null)
   const refreshRef = useRef(null)
+  const [reviewVersion, setReviewVersion] = useState('') // changes when players' homebrew awaiting review might (components/HomebrewReview.jsx)
+  const [linked, setLinked] = useState([]) // the players' characters in the active campaign (worker/domain/characters.js toLinked)
+  const linkedRef = useRef([])
+  const partyCache = useRef({ party: null, linked: null, shown: null })
+
+  /** Takes the server's list of linked characters, keeping the same array when nothing moved. */
+  const takeLinked = useCallback((list = []) => {
+    if (sameVersions(versionsOf(list), versionsOf(linkedRef.current)) && list.length === linkedRef.current.length) return
+    linkedRef.current = list
+    setLinked(list)
+  }, [])
+
+  /** The party as pages see it: linked members with their character's live numbers. Same array for the same inputs. */
+  const shownParty = useCallback((party) => {
+    const cache = partyCache.current
+    if (cache.party === party && cache.linked === linkedRef.current) return cache.shown
+    const shown = withLinkedParty(party, linkedRef.current)
+    partyCache.current = { party, linked: linkedRef.current, shown }
+    return shown
+  }, [])
 
   const takeWorld = useCallback((next) => {
     worldSynced.current = next && { id: next.id, name: next.name, calendar: next.calendar, moons: next.moons, version: next.version }
@@ -133,11 +162,12 @@ export function CampaignProvider({ children }) {
       synced.current = next.synced
       campaignRef.current = next.campaign
       setCampaign(next.campaign)
+      takeLinked(server.characters)
       if (server.world && (server.world.id !== worldSynced.current?.id || !worldDirty(worldRef.current, worldSynced.current))) takeWorld(server.world)
       setSaveState('saved')
       localStorage.setItem(activeKey, server.id)
     },
-    [activeKey, takeWorld],
+    [activeKey, takeWorld, takeLinked],
   )
 
   const deactivate = useCallback(() => {
@@ -347,10 +377,12 @@ export function CampaignProvider({ children }) {
         api.listCampaigns().then(setSummaries, () => {})
         reloadWorlds()
       }
-      const { name, versions, world: worldVersion } = await api.fetchCampaignVersions(current.id)
+      const { name, versions, world: worldVersion, characters = {}, review = '' } = await api.fetchCampaignVersions(current.id)
       if (campaignRef.current?.id !== current.id || !synced.current) return
+      setReviewVersion(review)
       const worldMoved = !worldVersion || worldVersion.id !== worldSynced.current?.id || worldVersion.version !== worldSynced.current?.version
-      if (!worldMoved && name === synced.current.name && SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
+      const charactersMoved = !sameVersions(characters, versionsOf(linkedRef.current))
+      if (!worldMoved && !charactersMoved && name === synced.current.name && SECTIONS.every((key) => (versions[key] ?? 0) === synced.current.versions[key])) return
       const [list, server] = await Promise.all([api.listCampaigns(), api.fetchCampaign(current.id)])
       setSummaries(list)
       // The world (its calendar) changed elsewhere: take it, unless it's being edited here.
@@ -359,6 +391,8 @@ export function CampaignProvider({ children }) {
         if (server.worldId !== campaignRef.current.worldId) setCampaign((prev) => (prev?.id === current.id ? { ...prev, worldId: server.worldId } : prev))
         reloadWorlds()
       }
+      // The players' characters are theirs to change, so they're always taken.
+      if (campaignRef.current?.id === current.id) takeLinked(server.characters)
       // Skip if anything changed locally while we were fetching.
       if (campaignRef.current?.id !== current.id || saving.current || isDirty(campaignRef.current, synced.current)) return
       const changed = SECTIONS.filter((key) => (server.sections[key]?.version ?? 0) !== synced.current.versions[key])
@@ -384,7 +418,7 @@ export function CampaignProvider({ children }) {
     } finally {
       refreshing.current = false
     }
-  }, [load, toast, takeWorld, reloadWorlds])
+  }, [load, toast, takeWorld, reloadWorlds, takeLinked])
   refreshRef.current = refresh
 
   // Check straight away when the tab comes back, and every few seconds while it's visible
@@ -445,18 +479,23 @@ export function CampaignProvider({ children }) {
   /* ---------- editing ---------- */
 
   /**
-   * fn gets the campaign as pages see it (with the world's calendar). Only the date of
-   * the calendar it returns is kept: the layout belongs to the world (updateWorld).
+   * fn gets the campaign as pages see it (with the world's calendar and linked characters'
+   * numbers). Only the date of the calendar it returns is kept: the layout belongs to the
+   * world (updateWorld). An untouched party stays the stored one.
    */
-  const update = useCallback((fn) => {
-    setCampaign((current) => {
-      if (!current) return current
-      const shown = withWorld(current, worldRef.current)
-      const next = fn(shown)
-      if (next === shown) return current
-      return { ...next, calendar: next.calendar === shown.calendar ? current.calendar : storedCalendar(next.calendar) }
-    })
-  }, [])
+  const update = useCallback(
+    (fn) => {
+      setCampaign((current) => {
+        if (!current) return current
+        const party = shownParty(current.party)
+        const shown = { ...withWorld(current, worldRef.current), party }
+        const next = fn(shown)
+        if (next === shown) return current
+        return { ...next, calendar: next.calendar === shown.calendar ? current.calendar : storedCalendar(next.calendar), party: next.party === party ? current.party : next.party }
+      })
+    },
+    [shownParty],
+  )
 
   /** Adds a journal entry stamped with real and in-game time. */
   const addLog = useCallback(
@@ -490,8 +529,15 @@ export function CampaignProvider({ children }) {
     return false
   }, [flush, flushWorld, toast])
 
-  // The campaign as pages see it: the world's calendar put in.
-  const shownCampaign = useMemo(() => withWorld(campaign, world), [campaign, world])
+  // The campaign as pages see it: the world's calendar put in, and linked party members' live numbers.
+  const shownCampaign = useMemo(() => {
+    const withCalendar = withWorld(campaign, world)
+    if (!withCalendar) return withCalendar
+    const party = shownParty(campaign.party)
+    return party === campaign.party ? withCalendar : { ...withCalendar, party }
+    // linked: shownParty reads it from its ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaign, world, linked, shownParty])
 
   // The campaign list, with the active campaign's live name and counts.
   const campaigns = useMemo(
@@ -505,6 +551,10 @@ export function CampaignProvider({ children }) {
   const value = useMemo(
     () => ({
       campaign: shownCampaign,
+      characters: linked,
+      reviewVersion,
+      /** Checks for changes made elsewhere now (e.g. after removing a player). */
+      refresh,
       campaigns,
       world,
       worlds,
@@ -617,7 +667,7 @@ export function CampaignProvider({ children }) {
         }
       },
     }),
-    [shownCampaign, campaigns, world, worlds, updateWorld, worldSaveState, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary, reloadWorlds],
+    [shownCampaign, linked, reviewVersion, refresh, campaigns, world, worlds, updateWorld, worldSaveState, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary, reloadWorlds],
   )
 
   return <CampaignContext.Provider value={value}>{children}</CampaignContext.Provider>

@@ -174,6 +174,18 @@ export function healthState(combatant) {
   return 'healthy'
 }
 
+/** How a creature looks hurt, in a word, for players who see only that (settings.playerHpView 'condition'). Null when its HP isn't tracked. */
+export function healthWord(combatant) {
+  if (combatant.defeated) return 'Down'
+  if (combatant.hp === null || combatant.hp === undefined || !combatant.maxHp) return null
+  const ratio = combatant.hp / combatant.maxHp
+  if (combatant.hp <= 0) return 'Down'
+  if (ratio >= 1) return 'Unhurt'
+  if (ratio > 0.5) return 'Wounded'
+  if (ratio > 0.25) return 'Bloodied'
+  return 'Near death'
+}
+
 /** Next living combatant's id after the current one; wraps around and reports new rounds. */
 export function nextTurn(combat) {
   const order = combat.combatants.filter((c) => !c.defeated)

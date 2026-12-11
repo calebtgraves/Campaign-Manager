@@ -249,12 +249,12 @@ export function derive(character, rules) {
       ask('class', { ...ch, label }, k.def.name, k.index, desc && asA(k.first ? k.def.name : `${k.def.name} (multiclassing)`, desc))
     }
     const indexes = []
-    for (const lv of k.def.levels) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level]))
-    for (const lv of k.subclass?.levels || []) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level]))
-    for (const [index, lv] of indexes) {
+    for (const lv of k.def.levels) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level, `classes:${k.index}`]))
+    for (const lv of k.subclass?.levels || []) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level, `subclasses:${k.subclass.index}`]))
+    for (const [index, lv, from] of indexes) {
       const f = rules.features[index]
       if (!f) continue
-      classFeatures.push({ ...f, level: lv, source: k.def.name, classIndex: k.index })
+      classFeatures.push({ ...f, level: lv, source: k.def.name, classIndex: k.index, from })
       if (f.choice) ask('class', f.choice, `${f.name} (${k.def.name} ${lv})`, k.index, firstParagraph(f.desc))
     }
     for (const lv of k.def.levels) {
@@ -530,14 +530,18 @@ export function derive(character, rules) {
 
   /* ---------- features ---------- */
 
+  // from: the library entry (section:index) each one comes from, so the sheet can mark homebrew its DM declined.
   const features = [
-    ...raceTraits.map((t) => ({ index: t.index, name: t.name, desc: t.desc, source: subrace && subrace.traits.includes(t.index) ? subrace.name : race.name, kind: 'trait' })),
-    ...chosenTraits.map((t) => ({ index: t.index, name: t.name, desc: t.desc, source: race?.name || 'Race', kind: 'trait' })),
-    ...classFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: `${f.source} ${f.level}`, kind: 'feature' })),
-    ...chosenFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: rules.classes[f.class]?.name || 'Class', kind: 'feature' })),
-    ...(background?.feature ? [{ index: `background:${background.index}`, name: background.feature.name, desc: background.feature.desc, source: background.name, kind: 'background' }] : []),
+    ...raceTraits.map((t) => {
+      const sub = subrace && subrace.traits.includes(t.index)
+      return { index: t.index, name: t.name, desc: t.desc, source: sub ? subrace.name : race.name, kind: 'trait', from: sub ? `subraces:${subrace.index}` : `races:${race.index}` }
+    }),
+    ...chosenTraits.map((t) => ({ index: t.index, name: t.name, desc: t.desc, source: race?.name || 'Race', kind: 'trait', from: race && `races:${race.index}` })),
+    ...classFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: `${f.source} ${f.level}`, kind: 'feature', from: f.from })),
+    ...chosenFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: rules.classes[f.class]?.name || 'Class', kind: 'feature', from: `classes:${f.class}` })),
+    ...(background?.feature ? [{ index: `background:${background.index}`, name: background.feature.name, desc: background.feature.desc, source: background.name, kind: 'background', from: `backgrounds:${background.index}` }] : []),
     ...(background?.custom && c.background.feature ? [{ index: 'background:custom', name: c.background.feature, desc: c.background.featureDesc || '', source: background.name, kind: 'background' }] : []),
-    ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: f.givenBy ? `Feat · ${f.givenBy}` : 'Feat', kind: 'feat', ...(f.uses && { uses: f.uses }), ...(f.homebrew && { homebrewFeat: f.index }), featHost: f.host, ...(f.asiLabel && { asiLabel: f.asiLabel }) })),
+    ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: f.givenBy ? `Feat · ${f.givenBy}` : 'Feat', kind: 'feat', from: `feats:${f.index}`, ...(f.uses && { uses: f.uses }), ...(f.homebrew && !f.shared && { homebrewFeat: f.index }), featHost: f.host, ...(f.asiLabel && { asiLabel: f.asiLabel }) })),
   ]
 
   /* ---------- spellcasting ---------- */

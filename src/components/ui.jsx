@@ -364,3 +364,23 @@ export function Ornaments() {
     </div>
   )
 }
+
+/**
+ * "Homebrew"; "DM homebrew" for an entry a DM shares with the player (lib/library.js withSharedHomebrew);
+ * "Approved homebrew" for another player's that the DM approved (worker/domain/homebrewReview.js).
+ */
+export function HomebrewBadge({ shared }) {
+  if (shared?.from)
+    return (
+      <span className="badge badge--gold" title={`${shared.from}’s homebrew, approved by ${shared.dm || 'your DM'} for “${shared.campaign}”`}>
+        Approved homebrew
+      </span>
+    )
+  if (shared)
+    return (
+      <span className="badge badge--gold" title={`Shared by ${shared.dm || 'your DM'} in “${shared.campaign}”`}>
+        DM homebrew
+      </span>
+    )
+  return <span className="badge badge--gold">Homebrew</span>
+}

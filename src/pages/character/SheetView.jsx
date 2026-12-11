@@ -14,8 +14,8 @@
  * The sheet is also the builder: each part opens its build step in a dialog (race, class,
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
-import { useState } from 'react'
-import { ArrowRight, ArrowUpCircle, Check, Download, Eye, Hammer, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, characterFile, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
@@ -31,6 +31,9 @@ import LevelUp, { canLevelUp } from './LevelUp'
 import { useLibrary } from '../../state/LibraryContext'
 import { useBigNumber } from '../../state/usePlayerSettings'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
+import { SECTION_NOUNS } from '../../lib/library'
+
+import { DeclinedContext, DeclinedMark, useDeclined } from './declined'
 
 const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
 const d20 = (n) => `1d20${n >= 0 ? '+' : ''}${n}`
@@ -197,13 +200,15 @@ function NameBox({ character, update }) {
 function Header({ character, sheet, update, build }) {
   const classLevel = sheet.classes.map((k) => `${k.def.name}${k.subclass ? ` (${k.subclass.name})` : ''} ${k.level}`).join(' / ')
   /** A header field filled in by a build step: click it to open that step. */
-  const field = (label, value, step, empty) => {
+  const declined = useDeclined()
+  const field = (label, value, step, empty, isDeclined = false) => {
     const todo = build.todo(step)
     return (
       <div className="ps-header__field">
-        <button type="button" className={cx('ps-header__value ps-header__pick', todo && 'is-todo')} onClick={() => build.open(step)} title={`Choose your ${label.toLowerCase()}`}>
+        <button type="button" className={cx('ps-header__value ps-header__pick', todo && 'is-todo', isDeclined && 'is-declined')} onClick={() => build.open(step)} title={isDeclined ? `Homebrew ${declined.dm || 'your DM'} didn’t approve` : `Choose your ${label.toLowerCase()}`}>
           {value || (todo ? <span className="ps-header__empty"><Sparkles size={12} /> {empty}</span> : ' ')}
           {value && todo && <Sparkles size={12} className="ps-header__flag" aria-label="Something left to choose" />}
+          {isDeclined && <DeclinedMark />}
         </button>
         <span className="ps-header__label">{label}</span>
       </div>
@@ -214,13 +219,13 @@ function Header({ character, sheet, update, build }) {
     <header className="ps-header">
       <NameBox character={character} update={update} />
       <div className="ps-header__box">
-        {field('Class & level', classLevel, 'class', 'Choose a class')}
-        {field('Background', sheet.background?.name || (sheet.background ? 'Custom background' : ''), 'background', 'Choose a background')}
+        {field('Class & level', classLevel, 'class', 'Choose a class', sheet.classes.some((k) => declined.is(`classes:${k.index}`) || (k.subclass && declined.is(`subclasses:${k.subclass.index}`))))}
+        {field('Background', sheet.background?.name || (sheet.background ? 'Custom background' : ''), 'background', 'Choose a background', !!sheet.background && declined.is(`backgrounds:${sheet.background.index}`))}
         <div className="ps-header__field">
           <input className="ps-header__input" aria-label="Player name" value={character.details.playerName || user?.name || ''} onChange={(e) => update((c) => ({ ...c, details: { ...c.details, playerName: e.target.value } }))} />
           <span className="ps-header__label">Player name</span>
         </div>
-        {field('Race', sheet.subrace?.name || sheet.race?.name, 'race', 'Choose a race')}
+        {field('Race', sheet.subrace?.name || sheet.race?.name, 'race', 'Choose a race', (!!sheet.race && declined.is(`races:${sheet.race.index}`)) || (!!sheet.subrace && declined.is(`subraces:${sheet.subrace.index}`)))}
         {field('Alignment', character.details.alignment, 'details', 'Choose an alignment')}
         <div className="ps-header__field">
           <input className="ps-header__input" inputMode="numeric" aria-label="Experience points" value={character.xp || ''} placeholder="0" onChange={(e) => update((c) => ({ ...c, xp: Number(e.target.value.replace(/\D/g, '')) || 0 }))} />
@@ -482,6 +487,11 @@ function AmmoCounter({ weapon, character, update }) {
 }
 
 function Attacks({ character, sheet, update }) {
+  const declined = useDeclined()
+  const declinedItem = (id) => {
+    const it = character.inventory.find((x) => x.id === id)
+    return !!it && declined.is(`items:${it.index}`)
+  }
   return (
     <Box label="Attacks & spellcasting" className="ps-attacks">
       <table className="ps-table">
@@ -494,9 +504,10 @@ function Attacks({ character, sheet, update }) {
         </thead>
         <tbody>
           {sheet.attacks.map((at) => (
-            <tr key={at.id}>
+            <tr key={at.id} className={cx(declinedItem(at.id) && 'is-declined')}>
               <td>
                 {at.name}
+                {declinedItem(at.id) && <DeclinedMark />}
                 {at.properties.some((p) => /ammunition/i.test(p)) && <AmmoCounter weapon={character.inventory.find((it) => it.id === at.id) || at} character={character} update={update} />}
               </td>
               <td>
@@ -539,6 +550,8 @@ function Attacks({ character, sheet, update }) {
 
 function Equipment({ character, sheet, update, build }) {
   const { openDetails } = useUi()
+  const declined = useDeclined()
+  const { library } = useLibrary() // homebrew items, the player's own and their DMs' shared ones
   const c = character
   const setItem = (id, patch) => update((x) => ({ ...x, inventory: x.inventory.map((it) => (it.id === id ? { ...it, ...patch } : it)) }))
   return (
@@ -555,10 +568,11 @@ function Equipment({ character, sheet, update, build }) {
         <div className="ps-items">
           <ul className="ps-item-list">
             {c.inventory.map((it) => (
-              <li key={it.id} className="ps-item">
+              <li key={it.id} className={cx('ps-item', declined.is(`items:${it.index}`) && 'is-declined')}>
                 <input className="ps-item__count" inputMode="numeric" aria-label={`How many ${it.name}`} value={it.count} onChange={(e) => setItem(it.id, { count: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })} />
                 <button type="button" className="ps-item__name" title={`View ${it.name}`} onClick={() => openDetails({ type: 'item', source: it.source === 'magic' ? 'magic' : 'mundane', index: it.index, name: it.name })}>
                   {it.name}
+                  {declined.is(`items:${it.index}`) && <DeclinedMark />}
                   <Eye size={13} className="ps-item__eye" aria-hidden="true" />
                 </button>
                 {(it.armor || it.damage) && (
@@ -572,7 +586,7 @@ function Equipment({ character, sheet, update, build }) {
               </li>
             ))}
           </ul>
-          <ItemPicker onSelect={(item) => update((x) => ({ ...x, inventory: [...x.inventory, inventoryItem(item, 1, uid())] }))} placeholder="Add an item…" />
+          <ItemPicker customItems={library.items} onSelect={(item) => update((x) => ({ ...x, inventory: [...x.inventory, inventoryItem(item, 1, uid())] }))} placeholder="Add an item…" />
         </div>
       </div>
     </Box>
@@ -593,6 +607,7 @@ function Tracker({ r, used, setUsed }) {
 }
 
 function Features({ sheet, character, update, build }) {
+  const declined = useDeclined()
   const { openDetails, confirm } = useUi()
   // Taking a feat off: one given outside an improvement just goes; one taken at an Ability Score
   // Improvement leaves that improvement open again (the sheet then asks for scores or another feat).
@@ -638,9 +653,12 @@ function Features({ sheet, character, update, build }) {
         {sheet.features.map((f) => {
           const r = byFeature.get(`${f.kind}:${f.index}`)
           return (
-            <li key={`${f.kind}:${f.index}`} className={cx((r || f.featHost) && 'has-uses')}>
+            <li key={`${f.kind}:${f.index}`} className={cx((r || f.featHost) && 'has-uses', declined.is(f.from) && 'is-declined')}>
               <button type="button" className="ps-feature" onClick={() => openDetails({ type: 'text', name: f.name, subtitle: f.source, desc: f.desc, ...(f.homebrewFeat && { homebrew: { kind: 'feats', index: f.homebrewFeat } }) })}>
-                <span className="ps-feature__name">{f.name}</span>
+                <span className="ps-feature__name">
+                  {f.name}
+                  {declined.is(f.from) && <DeclinedMark />}
+                </span>
                 <span className="ps-feature__source">{f.source}</span>
                 <Eye size={13} className="ps-feature__eye" aria-hidden="true" />
               </button>
@@ -729,6 +747,7 @@ function raceSpellsOf(sheet) {
 }
 
 function SpellPage({ character, sheet, update, numProps, build }) {
+  const declined = useDeclined()
   const { openDetails } = useUi()
   const c = character
   const list = c.spells.list || []
@@ -783,7 +802,7 @@ function SpellPage({ character, sheet, update, numProps, build }) {
           {spells.map((s) => {
             const prepares = lv > 0 && !s.always && preparesFor(s.class)
             return (
-              <li key={`${s.class}:${s.index}`} className="ps-spell-line">
+              <li key={`${s.class}:${s.index}`} className={cx('ps-spell-line', declined.spell(s) && 'is-declined')}>
                 {lv > 0 &&
                   (prepares ? (
                     <button type="button" className={cx('ps-row__dot ps-row__dot--button', s.prepared && 'is-on')} aria-pressed={!!s.prepared} aria-label={`${s.name}: ${s.prepared ? 'prepared' : 'not prepared'}`} title={s.prepared ? 'Prepared' : 'Not prepared (click to prepare)'} onClick={() => togglePrepared(s)} />
@@ -792,6 +811,7 @@ function SpellPage({ character, sheet, update, numProps, build }) {
                   ))}
                 <button type="button" className="ps-spell-line__name" onClick={() => openDetails({ type: 'spell', index: s.index, name: s.name })}>
                   {s.name}
+                  {declined.spell(s) && <DeclinedMark />}
                   {s.from ? <span className="ps-spell-line__note"> {s.from}</span> : s.always && <span className="ps-spell-line__note"> always prepared</span>}
                   <Eye size={13} className="ps-item__eye" aria-hidden="true" />
                 </button>
@@ -853,12 +873,53 @@ const jump = (id) => (e) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-export default function SheetView({ character, sheet, rules, update }) {
+/**
+ * How many columns page 1 has room for (3, 2 or 1), from the sheet's own width. The same widths
+ * as the `sheet` container queries in styles/characters.css (1020px, 640px): with two
+ * columns the boxes are arranged differently (see SheetView), which CSS alone can't do without
+ * leaving gaps.
+ */
+function useSheetColumns(ref) {
+  const [columns, setColumns] = useState(3)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const measure = () => {
+      const width = el.getBoundingClientRect().width
+      setColumns(width > 1020 ? 3 : width > 640 ? 2 : 1)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return columns
+}
+
+export default function SheetView({ character, sheet, rules, update, declined: declinedList = [], dmName = '' }) {
+  const rootRef = useRef(null)
+  const columns = useSheetColumns(rootRef)
   const [editing, setEditing] = useState(null) // the build step open in the dialog
   const [big] = useBigNumber() // set on the Player settings page
   const [levelling, setLevelling] = useState(false)
   const { library } = useLibrary()
   const { toast } = useUi()
+  const declined = useMemo(() => {
+    const keys = new Set(declinedList.map((h) => `${h.section}:${h.key}`))
+    // Spells added to a class's list by a declined spell list addition: by class, then index or name.
+    const listed = new Map()
+    for (const h of declinedList) {
+      if (h.section !== 'spellLists') continue
+      const list = (library.spellLists || []).find((l) => l.index === h.key)
+      if (list) listed.set(list.class, new Set((list.spells || []).flatMap((x) => [x.index, String(x.name || '').toLowerCase()])))
+    }
+    return {
+      dm: dmName,
+      list: declinedList,
+      is: (key) => !!key && keys.has(key),
+      spell: (sp) => keys.has(`spells:${sp.index}`) || !!listed.get(sp.class)?.has(sp.index) || !!listed.get(sp.class)?.has(String(sp.name || '').toLowerCase()),
+    }
+  }, [declinedList, library.spellLists, dmName])
   // The character as a JSON file (with the homebrew it uses), for the Import button on Characters.
   const exportCharacter = () => {
     const blob = new Blob([JSON.stringify(characterFile(character, library), null, 2)], { type: 'application/json' })
@@ -883,7 +944,8 @@ export default function SheetView({ character, sheet, rules, update }) {
   const hasSpells = sheet.casting.length > 0 || (character.spells.list || []).length > 0 || raceSpellsOf(sheet).length > 0 || (sheet.featSpells || []).length > 0
 
   return (
-    <div className="ps">
+    <DeclinedContext.Provider value={declined}>
+    <div className="ps" ref={rootRef}>
       <div className="ps-toolbar">
         <nav className="ps-toolbar__pages" aria-label="Sheet pages">
           <a href="#sheet-main" onClick={jump('sheet-main')}>
@@ -911,6 +973,16 @@ export default function SheetView({ character, sheet, rules, update }) {
         </button>
       </div>
 
+      {declinedList.length > 0 && (
+        <div className="ps-declined" role="status">
+          <Ban size={18} className="ps-declined__icon" aria-hidden="true" />
+          <p className="grow">
+            <strong>{dmName || 'Your DM'} didn’t approve some of your homebrew:</strong> {declinedList.map((h) => `${h.name} (${SECTION_NOUNS[h.section]?.[0] || 'homebrew'})`).join(', ')}. Everything on the sheet that comes
+            from it is marked in red. Change it and it goes back to them to look at again.
+          </p>
+        </div>
+      )}
+
       {next && (
         <div className="ps-guide">
           <Sparkles size={18} className="ps-guide__icon" />
@@ -928,26 +1000,30 @@ export default function SheetView({ character, sheet, rules, update }) {
       {/* Page 1 */}
       <div className="ps-page" id="sheet-main">
         <Header {...props} />
-        <div className="ps-main">
-          <div className="ps-col ps-col--left">
-            <div className="ps-left-top">
-              <AbilityColumn {...props} bigScore={big === 'score'} />
-              <SavesAndSkills {...props} />
-            </div>
-            <div className="ps-pill ps-pill--wide">
-              <span className="ps-pill__mark ps-pill__mark--value">
-                <Num {...numProps} section="passive" label="Passive Wisdom (Perception)" value={sheet.passive.perception} overrideKey="passive.perception" />
-              </span>
-              <span className="ps-pill__label grow">Passive Wisdom (Perception)</span>
-            </div>
-            <OtherProficiencies {...props} />
-          </div>
-          <div className="ps-col ps-col--middle">
-            <Combat {...props} />
-            <Attacks {...props} />
-            <Equipment {...props} />
-          </div>
-          <div className="ps-col ps-col--right">
+        {(() => {
+          const left = (
+            <>
+              <div className="ps-left-top">
+                <AbilityColumn {...props} bigScore={big === 'score'} />
+                <SavesAndSkills {...props} />
+              </div>
+              <div className="ps-pill ps-pill--wide">
+                <span className="ps-pill__mark ps-pill__mark--value">
+                  <Num {...numProps} section="passive" label="Passive Wisdom (Perception)" value={sheet.passive.perception} overrideKey="passive.perception" />
+                </span>
+                <span className="ps-pill__label grow">Passive Wisdom (Perception)</span>
+              </div>
+              <OtherProficiencies {...props} />
+            </>
+          )
+          const middle = (
+            <>
+              <Combat {...props} />
+              <Attacks {...props} />
+              <Equipment {...props} />
+            </>
+          )
+          const personality = (
             <div className="ps-personality">
               <Box label="Personality traits">
                 <Write {...props} field="personality" label="Personality traits" rows={3} />
@@ -962,9 +1038,32 @@ export default function SheetView({ character, sheet, rules, update }) {
                 <Write {...props} field="flaws" label="Flaws" rows={2} />
               </Box>
             </div>
-            <Features {...props} />
-          </div>
-        </div>
+          )
+          // Two columns: personality goes under the left column, features under the middle one,
+          // so each side fills down on its own. Otherwise the paper sheet's three columns (one
+          // column stacks them).
+          return columns === 2 ? (
+            <div className="ps-main">
+              <div className="ps-col ps-col--left">
+                {left}
+                {personality}
+              </div>
+              <div className="ps-col ps-col--middle">
+                {middle}
+                <Features {...props} />
+              </div>
+            </div>
+          ) : (
+            <div className="ps-main">
+              <div className="ps-col ps-col--left">{left}</div>
+              <div className="ps-col ps-col--middle">{middle}</div>
+              <div className="ps-col ps-col--right">
+                {personality}
+                <Features {...props} />
+              </div>
+            </div>
+          )
+        })()}
       </div>
 
       {/* Page 2 */}
@@ -1059,5 +1158,6 @@ export default function SheetView({ character, sheet, rules, update }) {
       </Modal>
       <LevelUp open={levelling} onClose={() => setLevelling(false)} character={character} sheet={sheet} rules={rules} update={update} />
     </div>
+    </DeclinedContext.Provider>
   )
 }

@@ -95,3 +95,89 @@ export function mergeIntoLibrary(library, extra) {
 export function withLibrary(campaign, library) {
   return { ...campaign, homebrew: { ...campaign.homebrew, monsters: library.monsters, spells: library.spells }, loot: { ...campaign.loot, customItems: library.items } }
 }
+
+/**
+ * Homebrew a DM shares with their players: campaign setting `shareHomebrew`, one switch per group.
+ * Each group shares these library sections. Stat blocks stay private unless switched on.
+ */
+export const SHARE_GROUPS = [
+  { key: 'races', label: 'Races & subraces', sections: ['races', 'subraces'] },
+  { key: 'classes', label: 'Classes & subclasses', sections: ['classes', 'subclasses'] },
+  { key: 'backgrounds', label: 'Backgrounds', sections: ['backgrounds'] },
+  { key: 'feats', label: 'Feats', sections: ['feats'] },
+  { key: 'spells', label: 'Spells & expanded spell lists', sections: ['spells', 'spellLists'] },
+  { key: 'items', label: 'Items', sections: ['items'] },
+  { key: 'monsters', label: 'Stat blocks', sections: ['monsters'] },
+]
+export const SHARE_DEFAULTS = Object.fromEntries(SHARE_GROUPS.map((g) => [g.key, g.key !== 'monsters']))
+
+/** The library sections a campaign's settings share with its players. */
+export const sharedSections = (settings) => {
+  const share = { ...SHARE_DEFAULTS, ...(settings?.shareHomebrew || {}) }
+  return SHARE_GROUPS.filter((g) => share[g.key]).flatMap((g) => g.sections)
+}
+
+/**
+ * The library a player sees: their own plus homebrew shared by their DMs (each shared entry
+ * carries `shared: { campaignId, campaign, dm }`). Their own entries win on the same index / id.
+ */
+export function withSharedHomebrew(library, shared) {
+  if (!shared) return library
+  const next = { ...library }
+  for (const section of LIBRARY_SECTIONS) {
+    const extra = shared[section]
+    if (!extra?.length) continue
+    // Spell list additions all apply (the player's own and each DM's), so they never hide each other.
+    if (section === 'spellLists') {
+      next[section] = [...library[section], ...extra.map((l) => ({ ...l, index: `shared:${l.shared?.campaignId}:${l.index}` }))]
+      continue
+    }
+    const have = new Set(library[section].map(keyOf[section]))
+    const added = extra.filter((entry) => !have.has(keyOf[section](entry)))
+    if (added.length) next[section] = [...library[section], ...added]
+  }
+  return next
+}
+
+/** An entry without its `shared` tag, for copying into a library or a file. */
+export const unshared = (entry) => {
+  if (!entry?.shared) return entry
+  const { shared: _shared, ...rest } = entry
+  return rest
+}
+
+/* ---------- players' homebrew, reviewed by the DM ---------- */
+
+/** Library sections a character can use (stat blocks aren't on a sheet), so the ones a DM reviews. */
+export const REVIEW_SECTIONS = LIBRARY_SECTIONS.filter((section) => section !== 'monsters')
+
+/** An entry's key in its section: items by id, everything else by index. */
+export const entryKey = (section, entry) => (entry ? keyOf[section]?.(entry) : undefined)
+
+/**
+ * A short fingerprint of an entry's content (FNV-1a of its JSON, without the shared tag), so an
+ * approval or a decline is for one version of it: editing it afterwards asks the DM again.
+ */
+export function hashEntry(entry) {
+  const text = JSON.stringify(unshared(entry))
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(36)
+}
+
+/** What each section's entries are called, for review lists: [one, many]. */
+export const SECTION_NOUNS = {
+  races: ['race', 'races'],
+  subraces: ['subrace', 'subraces'],
+  classes: ['class', 'classes'],
+  subclasses: ['subclass', 'subclasses'],
+  backgrounds: ['background', 'backgrounds'],
+  feats: ['feat', 'feats'],
+  spells: ['spell', 'spells'],
+  spellLists: ['spell list addition', 'spell list additions'],
+  items: ['item', 'items'],
+  monsters: ['stat block', 'stat blocks'],
+}

@@ -837,7 +837,7 @@ function DetailBody({ target, onEditHomebrew }) {
     case 'item':
       return target.item ? <ItemDetail item={target.item} /> : <SrdItemDetail source={target.source} index={target.index} />
     case 'spell':
-      return <SpellDetail index={target.index} />
+      return <SpellDetail index={target.index} spell={target.spell || null} />
     case 'condition':
       return <ConditionDetail index={target.index} />
     case 'loot':
@@ -864,7 +864,7 @@ export default function DetailsHost() {
   const [editing, setEditing] = useState(null)
   const editHomebrew = ({ kind, index }) => {
     const entry = (library[kind] || []).find((e) => e.index === index)
-    if (!entry) return
+    if (!entry || entry.shared) return // a DM's shared homebrew is theirs to edit
     closeDetails()
     setEditing({ kind, entry })
   }

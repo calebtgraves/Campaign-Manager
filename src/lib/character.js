@@ -17,7 +17,10 @@
  *   hitDiceUsed, deathSaves, conditions, spells, inventory, coins, resources (uses of limited features)
  *   xp, details (alignment, personality, appearance, backstory…), notes
  *   extraFeats: [{ id, index, name, source }] feats given outside an Ability Score Improvement
+ *   summary:    the sheet's main numbers (characterSummary), kept up to date by the open sheet,
+ *               so a DM's party (lib/party.js) can show them without working the sheet out
  */
+import { unshared } from './library'
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 export const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }
@@ -52,6 +55,7 @@ export function newCharacterData() {
     extraLanguages: [],
     ammo: {}, // ammunition left for a weapon with no matching ammunition in the inventory: { [inventory id]: n }
     extraFeats: [], // feats not from an Ability Score Improvement (a variant race, a DM's gift): [{ id, index, name, source }]
+    summary: null, // characterSummary(sheet), written by the open sheet
   }
 }
 
@@ -87,6 +91,25 @@ export function migrateCharacterData(data) {
     extraLanguages: arr(d.extraLanguages).filter((x) => typeof x === 'string'),
     ammo: obj(d.ammo) || {},
     extraFeats: arr(d.extraFeats).filter((f) => f && typeof f === 'object' && typeof f.index === 'string' && f.id),
+    summary: obj(d.summary),
+  }
+}
+
+/**
+ * The numbers a DM's party and combat need, from a worked-out sheet (lib/characterRules.js
+ * derive). Saved on the character as `summary` whenever they change.
+ */
+export function characterSummary(sheet) {
+  return {
+    ac: sheet.ac ?? null,
+    maxHp: sheet.maxHp ?? null,
+    speed: sheet.speed ?? null,
+    initiative: sheet.initiative ?? null,
+    passivePerception: sheet.passive?.perception ?? null,
+    passiveInsight: sheet.passive?.insight ?? null,
+    passiveInvestigation: sheet.passive?.investigation ?? null,
+    spellDc: sheet.casting?.[0]?.dc ?? null,
+    languages: (sheet.languages || []).join(', '),
   }
 }
 
@@ -133,7 +156,7 @@ export function characterFile(character, library = {}) {
   const homebrew = {}
   for (const [section, entries] of Object.entries(library)) {
     if (section === 'items' || !Array.isArray(entries)) continue // inventory entries carry their own numbers
-    const used = entries.filter((e) => e?.index && text.includes(`"${e.index}"`))
+    const used = entries.filter((e) => e?.index && text.includes(`"${e.index}"`)).map(unshared) // a DM's shared homebrew travels as a plain copy
     if (used.length) homebrew[section] = used
   }
   return { kind: CHARACTER_FILE_KIND, version: 1, exportedAt: new Date().toISOString(), character: data, homebrew }

@@ -30,6 +30,8 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 const Characters = lazy(() => import('./pages/Characters'))
 const CharacterSheet = lazy(() => import('./pages/CharacterSheet'))
 const PlayerSettings = lazy(() => import('./pages/PlayerSettings'))
+const PlayCampaigns = lazy(() => import('./pages/PlayCampaigns'))
+const JoinCampaign = lazy(() => import('./pages/JoinCampaign'))
 
 const page = (Component) => (
   <Suspense fallback={<LoadingState label="Turning the page…" />}>
@@ -61,6 +63,8 @@ export default function App() {
             <Route index element={<Navigate to={PLAYER_HOME} replace />} />
             <Route path="characters" element={page(Characters)} />
             <Route path="characters/:id" element={page(CharacterSheet)} />
+            <Route path="campaigns" element={page(PlayCampaigns)} />
+            <Route path="join/:code" element={page(JoinCampaign)} />
             <Route path="character-options" element={page(CharacterOptions)} />
             <Route path="reference" element={page(Reference)} />
             <Route path="settings" element={page(PlayerSettings)} />

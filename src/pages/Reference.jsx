@@ -12,7 +12,7 @@ import { cx } from '../lib/util'
 import Markdown from '../components/Markdown'
 import Masonry from '../components/Masonry'
 import { SpellDetail } from '../components/Details'
-import { ChipGroup, Drawer, EmptyState, ErrorState, LoadingState, PageHeader, SearchInput, Segmented } from '../components/ui'
+import { ChipGroup, Drawer, EmptyState, HomebrewBadge, ErrorState, LoadingState, PageHeader, SearchInput, Segmented } from '../components/ui'
 import '../styles/compendium.css'
 import '../styles/reference.css'
 import Autocomplete from '../components/Autocomplete'
@@ -222,7 +222,7 @@ function Spells() {
               <div className="item-row__meta">
                 {s.concentration && <span className="badge badge--purple">Conc.</span>}
                 {s.ritual && <span className="badge badge--blue">Ritual</span>}
-                {s.homebrew && <span className="badge badge--gold">Homebrew</span>}
+                {s.homebrew && <HomebrewBadge shared={s.shared} />}
                 <span className="faint small">{s.classes.slice(0, 3).join(', ')}</span>
               </div>
             </div>
@@ -233,7 +233,7 @@ function Spells() {
       {visible < results.length && <div ref={sentinelRef} className="load-sentinel" />}
       <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected?.name || ''}>
         {selected && <SpellDetail index={selected.index} />}
-        {selected?.homebrew && (
+        {selected?.homebrew && !selected.shared && (
           <div className="row homebrew-actions">
             <button className="btn btn--subtle btn--sm" onClick={() => setEditor({ open: true, spell: homebrew.find(selected.index) })}>
               <Pencil size={14} /> Edit spell

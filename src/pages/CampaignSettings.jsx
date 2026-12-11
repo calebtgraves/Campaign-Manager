@@ -1,10 +1,10 @@
 /**
  * Campaign settings: options that belong to the current campaign only —
- * its name, the world it's set in, table rules, backup and deletion. The calendar
+ * its name, the world it's set in, its players (invites), table rules, backup and deletion. The calendar
  * and seasons belong to the world (pages/WorldSettings.jsx).
  */
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarDays, Coins, Dices, Download, Globe, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react'
+import { CalendarDays, Coins, Dices, Download, Globe, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert, UserPlus } from 'lucide-react'
 import { formatGameDate } from '../lib/calendar'
 import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
@@ -12,13 +12,15 @@ import { withLibrary } from '../lib/library'
 import { useUi } from '../state/UiContext'
 import { Field, PageHeader, Segmented, Toggle } from '../components/ui'
 import CoinTypes from '../components/CoinTypes'
+import CampaignPlayers from '../components/CampaignPlayers'
 import Autocomplete from '../components/Autocomplete'
 import '../styles/settings.css'
 
 const NEW_WORLD = '__new-world'
 
 export default function CampaignSettings() {
-  const { campaign, update, deleteCampaign, world, worlds, createWorld, moveToWorld } = useCampaign()
+  const { campaign, campaigns, update, deleteCampaign, world, worlds, createWorld, moveToWorld } = useCampaign()
+  const isOwner = campaigns.find((c) => c.id === campaign.id)?.role === 'owner'
   const { library } = useLibrary()
   const { toast, confirm, promptText } = useUi()
   const navigate = useNavigate()
@@ -125,6 +127,15 @@ export default function CampaignSettings() {
             </Link>
           </div>
         </section>
+
+        {isOwner && (
+          <section className="card card--pad settings-section">
+            <h2 className="card__title">
+              <UserPlus size={18} /> Players
+            </h2>
+            <CampaignPlayers />
+          </section>
+        )}
 
         <section className="card card--pad settings-section">
           <h2 className="card__title">
