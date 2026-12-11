@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Trash2, UserRound } from 'lucide-react'
 import { characterTagline } from '../lib/character'
 import { timeAgo } from '../lib/util'
+import { useAuth } from '../state/AuthContext'
 import { useCharacters } from '../state/CharacterContext'
 import { useUi } from '../state/UiContext'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui'
@@ -15,6 +16,7 @@ export default function Characters() {
   const { characters, status, loadError, reload, create, remove } = useCharacters()
   const { promptText, confirm, toast } = useUi()
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   const add = async () => {
     const name = await promptText({
@@ -25,7 +27,7 @@ export default function Characters() {
       confirmLabel: 'Create character',
     })
     if (!name?.trim()) return
-    const made = await create({ name: name.trim() })
+    const made = await create({ name: name.trim(), details: { playerName: user?.name || '' } }) // the player is the account's owner
     if (made) navigate(`/play/characters/${made.id}`)
   }
 

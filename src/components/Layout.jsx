@@ -18,6 +18,7 @@ import {
   Flag,
   Globe,
   LayoutDashboard,
+  Library,
   LogOut,
   Menu,
   ScrollText,
@@ -80,6 +81,7 @@ const NAV = [
     items: [
       { to: '/stat-blocks', label: 'Stat Blocks', icon: Skull },
       { to: '/items', label: 'Items', icon: Shield },
+      { to: '/character-options', label: 'Character Options', icon: Library },
       { to: '/reference', label: 'Reference', icon: BookOpen },
     ],
   },
@@ -89,6 +91,13 @@ const PLAYER_NAV = [
   {
     group: 'Your table',
     items: [{ to: PLAYER_HOME, label: 'Characters', icon: UserRound }],
+  },
+  {
+    group: 'Compendium',
+    items: [
+      { to: '/play/character-options', label: 'Character Options', icon: Library },
+      { to: '/play/reference', label: 'Reference', icon: BookOpen },
+    ],
   },
 ]
 
@@ -225,6 +234,12 @@ function Sidebar({ side, open, onNavigate }) {
           <span>App settings</span>
         </NavLink>
           </>
+        )}
+        {player && (
+          <NavLink to="/play/settings" className={({ isActive }) => cx('nav__link', isActive && 'is-active')} onClick={onNavigate}>
+            <Settings size={18} aria-hidden="true" />
+            <span>Player settings</span>
+          </NavLink>
         )}
         <AccountRow />
         <p className="sidebar__credit">SRD 5.1 content via dnd5eapi.co</p>

@@ -1,7 +1,7 @@
 /**
  * Quick rules reference: conditions, the SRD rules text and a spell finder.
  */
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { BookOpen, ChevronRight, ClipboardPaste, Pencil, Sparkles, Trash2, TriangleAlert, ScrollText } from 'lucide-react'
 import { useUi } from '../state/UiContext'
 import { getConditions, getRule, getRuleTree, toSpellSummary } from '../lib/api'
@@ -150,9 +150,12 @@ function Spells() {
           (!f.flags.includes('concentration') || s.concentration) &&
           (!f.flags.includes('ritual') || s.ritual) &&
           (!f.flags.includes('homebrew') || s.homebrew),
-      ),
+      )
+        // Filtered by a class: its expanded spells (added to its list, not official) come last, apart.
+        .sort((a, b) => (f.className ? !!a.expanded?.includes(f.className) - !!b.expanded?.includes(f.className) : 0)),
     [data, f, q],
   )
+  const isExpanded = (s) => !!f.className && !!s.expanded?.includes(f.className)
   const [visible, sentinelRef] = useInfiniteCount(results.length, 60, JSON.stringify({ ...f, q }))
 
   const deleteSpell = async (summary) => {
@@ -200,8 +203,15 @@ function Spells() {
         <EmptyState icon={Sparkles} title="No spells found" />
       ) : (
         <div className="item-list card">
-          {results.slice(0, visible).map((s) => (
-            <div key={s.index} className="item-row" role="button" tabIndex={0} onClick={() => setSelected(s)} onKeyDown={(e) => e.key === 'Enter' && setSelected(s)}>
+          {results.slice(0, visible).map((s, i) => (
+            <Fragment key={s.index}>
+            {isExpanded(s) && !isExpanded(results[i - 1] || {}) && (
+              <div className="item-list__section item-list__section--expanded">
+                <Sparkles size={13} aria-hidden="true" /> Expanded {f.className} spells
+                <span className="item-list__section-note">added to the {f.className} list, not in the SRD: check with your DM</span>
+              </div>
+            )}
+            <div className={cx('item-row', isExpanded(s) && 'item-row--expanded')} role="button" tabIndex={0} onClick={() => setSelected(s)} onKeyDown={(e) => e.key === 'Enter' && setSelected(s)}>
               <span className="item-row__icon is-magic spell-level">{s.level === 0 ? 'C' : s.level}</span>
               <div className="item-row__main">
                 <span className="item-row__name">{s.name}</span>
@@ -216,6 +226,7 @@ function Spells() {
                 <span className="faint small">{s.classes.slice(0, 3).join(', ')}</span>
               </div>
             </div>
+            </Fragment>
           ))}
         </div>
       )}

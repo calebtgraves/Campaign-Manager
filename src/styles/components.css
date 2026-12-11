@@ -1350,13 +1350,24 @@ input[type='number'] {
   color: var(--text-strong);
 }
 
+.prose-table {
+  /* Wide tables (class tables) scroll inside their box rather than widening the page or panel. */
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
 .prose table {
-  width: 100%;
+  /* At least the box's width; a table that needs more keeps its columns unwrapped and scrolls. */
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 0.88rem;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
+}
+
+.prose tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .prose th,
@@ -2945,4 +2956,298 @@ input[type='number'] {
   color: var(--text-faint);
   text-transform: none;
   letter-spacing: 0;
+}
+
+/* ---------- homebrew character option editor (HomebrewOptionEditor.jsx) ---------- */
+.ho-rows,
+.ho-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ho-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ho-row__grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ho-row__num {
+  width: 5rem;
+  flex: none;
+}
+
+.ho-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgb(var(--tint) / calc(0.015 * var(--tint-k)));
+}
+
+.ho-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ho-add {
+  align-self: flex-start;
+}
+
+.ho-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.ho-copy > svg {
+  flex: none;
+  color: var(--gold);
+}
+
+.ho-subtitle {
+  margin: 0.6rem 0 -0.2rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.ho-kept {
+  margin: -0.4rem 0 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.ho-kept button {
+  color: var(--gold);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.ho-table summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ho-level-table {
+  margin-top: 0.5rem;
+  width: auto;
+}
+
+.ho-level-table td,
+.ho-level-table th {
+  padding: 0.25rem 0.6rem;
+}
+
+.ho-level-table .input {
+  width: 4.5rem;
+}
+
+.ho-level-table tr.is-muted td {
+  opacity: 0.45;
+}
+
+/* Number boxes in the option editor stay small (the ability bonus grid keeps its own widths). */
+.homebrew-form .field > .input--number {
+  max-width: 7rem;
+}
+
+.ho-name-chip {
+  gap: 0.3rem;
+  padding-right: 0.35rem;
+  text-transform: none;
+}
+
+.ho-name-chip button {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-faint);
+}
+
+.ho-name-chip button:hover {
+  color: var(--red-text);
+}
+
+/* Homebrew class editor: pasted spells that aren't in the SRD or the homebrew library */
+.ho-missing {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px dashed var(--gold-deep);
+  border-radius: var(--radius, 10px);
+  background: var(--gold-soft);
+}
+
+.ho-missing__note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.ho-missing__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ho-missing__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--gold-deep);
+  border-radius: 99px;
+  background: var(--surface, transparent);
+  color: var(--gold-strong);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ho-missing__chip:hover {
+  background: var(--gold-soft);
+}
+
+.ho-missing__level {
+  margin-left: 0.15rem;
+  padding: 0 0.4rem;
+  border-radius: 99px;
+  background: var(--gold-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Homebrew class editor: the spell list as chips by level, and the paste box */
+.ho-spell-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ho-spell-group {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ho-spell-group__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ho-spell-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  font-size: 0.83rem;
+}
+
+.ho-spell-chip.is-missing {
+  border: 1px dashed var(--gold-deep);
+  background: var(--gold-soft);
+}
+
+.ho-spell-chip__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.3rem 0.22rem 0.65rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ho-spell-chip__name:hover {
+  color: var(--gold-strong);
+}
+
+.ho-spell-chip.is-missing .ho-spell-chip__name {
+  color: var(--gold-strong);
+  font-weight: 600;
+}
+
+.ho-spell-chip__remove {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.22rem 0.5rem 0.22rem 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ho-spell-chip__remove:hover {
+  color: var(--danger, #b3261e);
+}
+
+.ho-spell-paste {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ho-spell-paste__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ho-spell-more {
+  justify-self: start;
+}
+
+/* Expanded spells: added to a class's list (Tasha's expanded lists, a DM's own) */
+.ho-spell-chip.is-expanded {
+  border-color: var(--expanded-border);
+  background: var(--expanded-soft);
+}
+
+.ho-spell-chip.is-expanded .ho-spell-chip__name {
+  color: var(--expanded);
+}
+
+.ho-expanded-note {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--expanded-border);
+  background: var(--expanded-soft);
+  font-size: 0.88rem;
+}
+
+.ho-expanded-note svg {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--expanded);
+}
+
+.ho-spell-base > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.ho-spell-base[open] {
+  display: grid;
+  gap: 0.45rem;
 }

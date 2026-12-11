@@ -441,3 +441,34 @@
 .homebrew-actions {
   margin-top: 1rem;
 }
+
+/* Spells filtered by a class: its expanded spells (added to its list, not official), apart and teal */
+.item-list__section {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.7rem 1rem 0.5rem;
+  border-top: 1px dashed var(--border-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.item-list__section--expanded {
+  border-top-color: var(--expanded-border);
+  background: var(--expanded-soft);
+  color: var(--expanded);
+}
+
+.item-list__section-note {
+  color: var(--text-muted);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.item-row--expanded .item-row__name {
+  color: var(--expanded);
+}

@@ -11,7 +11,8 @@ import Autocomplete from './Autocomplete'
 import { SpellDetail } from './Details'
 import { Field, Modal, Toggle } from './ui'
 
-export default function HomebrewSpellEditor({ open, onClose, editing = null, onSaved }) {
+/** `initial`: fields a new spell starts with (the builder passes its class list, `{ classes: 'Wizard' }`). */
+export default function HomebrewSpellEditor({ open, onClose, editing = null, onSaved, initial = null }) {
   const { toast } = useUi()
   const { save } = useHomebrewSpells()
   const [step, setStep] = useState('edit')
@@ -23,8 +24,9 @@ export default function HomebrewSpellEditor({ open, onClose, editing = null, onS
     if (!open) return
     setPasted('')
     setWarnings([])
-    setForm(editing ? spellToForm(editing) : EMPTY_SPELL_FORM)
+    setForm(editing ? spellToForm(editing) : { ...EMPTY_SPELL_FORM, ...initial })
     setStep('edit') // new or not, start on the form; "Copy & paste" switches to the paste box
+    // `initial` is only read when the editor opens (a new object each render would reset the form).
   }, [open, editing])
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
@@ -32,7 +34,8 @@ export default function HomebrewSpellEditor({ open, onClose, editing = null, onS
 
   const readPaste = () => {
     const { form: parsed, warnings: found } = parseSpell(pasted)
-    setForm(parsed)
+    // A paste without a class list keeps the one it started with, so the spell shows in that list.
+    setForm(!parsed.classes && initial?.classes ? { ...parsed, classes: initial.classes } : parsed)
     setWarnings(found)
     setStep('edit')
   }

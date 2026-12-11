@@ -15,13 +15,10 @@ import {
   Dices,
   Eye,
   Flag,
-  Heart,
-  HeartCrack,
   Keyboard,
   Play,
   Plus,
   Shield,
-  ShieldPlus,
   Skull,
   Swords,
   Tombstone,
@@ -59,7 +56,7 @@ import { useUi } from '../state/UiContext'
 import { useActions } from '../state/useActions'
 import { MonsterPicker } from '../components/Pickers'
 import StatBlock from '../components/StatBlock'
-import NumberWheel from '../components/NumberWheel'
+import HpDialog from '../components/HpDialog'
 import { EmptyState, Field, Modal, OpenTarget, PageHeader, SearchInput, Segmented, Toggle } from '../components/ui'
 import '../styles/combat.css'
 
@@ -304,13 +301,11 @@ function CombatantRow({ c, isTurn, setup, conditions, onChange, onRemove, onHp, 
 /* ------------------------------------------------------------------ */
 
 function HpModal({ open, onClose, target, combatants, onApply }) {
-  const [amount, setAmount] = useState('')
   const [targets, setTargets] = useState([])
   const [half, setHalf] = useState([])
 
   useEffect(() => {
     if (open && target) {
-      setAmount('')
       setTargets([target.id])
       setHalf([])
     }
@@ -318,75 +313,44 @@ function HpModal({ open, onClose, target, combatants, onApply }) {
 
   if (!target) return null
   const others = combatants.filter((c) => c.hp !== null || c.concentrating)
-  const value = Math.max(0, Math.floor(Number(amount) || 0))
-
-  const apply = (mode) => {
-    if (!value && mode !== 'temp') return
-    onApply(mode, value, targets, half)
-    onClose()
-  }
 
   return (
-    <Modal
+    <HpDialog
       open={open}
       onClose={onClose}
       title={`Hit points · ${target.name}`}
-      size="sm"
       // Their stat block floats alongside, with damage vulnerabilities / resistances / immunities called out.
       aside={target.monsterIndex ? <StatBlock index={target.monsterIndex} compact highlightDefenses /> : null}
-      footer={
-        <>
-          <button className="btn btn--subtle" onClick={() => apply('temp')} title="Set temporary hit points">
-            <ShieldPlus size={16} /> Temp
-          </button>
-          <button className="btn btn--success" onClick={() => apply('heal')}>
-            <Heart size={16} /> Heal
-          </button>
-          <button className="btn btn--danger" onClick={() => apply('damage')}>
-            <HeartCrack size={16} /> Damage
-          </button>
-        </>
-      }
+      onApply={(mode, value) => onApply(mode, value, targets, half)}
     >
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          apply('damage')
-        }}
-      >
-        <NumberWheel value={amount} onChange={setAmount} label="Amount" max={999} autoFocus />
-        <p className="small faint">Scroll or drag the number (Shift for 10s), or type it. Enter applies damage. Temp HP replaces the current temp HP.</p>
-        {others.length > 1 && (
-          <div className="hp-targets">
-            <p className="field__label">Targets (area effects)</p>
-            {others.map((c) => (
-              <label key={c.id} className={cx('hp-target', targets.includes(c.id) && 'is-on')}>
-                <input
-                  type="checkbox"
-                  className="checkbox"
-                  checked={targets.includes(c.id)}
-                  onChange={() => setTargets((t) => (t.includes(c.id) ? t.filter((x) => x !== c.id) : [...t, c.id]))}
-                />
-                <span className="grow">{c.name}</span>
-                {targets.includes(c.id) && (
-                  <button
-                    type="button"
-                    className={cx('chip', half.includes(c.id) && 'is-active')}
-                    onClick={() => setHalf((h) => (h.includes(c.id) ? h.filter((x) => x !== c.id) : [...h, c.id]))}
-                    title="Saved — takes half damage"
-                  >
-                    ½
-                  </button>
-                )}
-                <span className="faint small mono">{c.hp !== null ? `${c.hp}/${c.maxHp}` : '—'}</span>
-              </label>
-            ))}
-          </div>
-        )}
-        <button type="submit" hidden />
-      </form>
-    </Modal>
+      {others.length > 1 && (
+        <div className="hp-targets">
+          <p className="field__label">Targets (area effects)</p>
+          {others.map((c) => (
+            <label key={c.id} className={cx('hp-target', targets.includes(c.id) && 'is-on')}>
+              <input
+                type="checkbox"
+                className="checkbox"
+                checked={targets.includes(c.id)}
+                onChange={() => setTargets((t) => (t.includes(c.id) ? t.filter((x) => x !== c.id) : [...t, c.id]))}
+              />
+              <span className="grow">{c.name}</span>
+              {targets.includes(c.id) && (
+                <button
+                  type="button"
+                  className={cx('chip', half.includes(c.id) && 'is-active')}
+                  onClick={() => setHalf((h) => (h.includes(c.id) ? h.filter((x) => x !== c.id) : [...h, c.id]))}
+                  title="Saved — takes half damage"
+                >
+                  ½
+                </button>
+              )}
+              <span className="faint small mono">{c.hp !== null ? `${c.hp}/${c.maxHp}` : '—'}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </HpDialog>
   )
 }
 

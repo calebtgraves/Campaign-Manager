@@ -64,6 +64,8 @@ export function ErrorState({ error, onRetry }) {
   )
 }
 
+const openModals = [] // open dialogs, oldest first
+
 /** Accessible modal dialog rendered in a portal. Closes on Escape or backdrop click. */
 // `aside`: an extra floating panel beside the dialog (e.g. the stat block while applying damage).
 export function Modal({ open, onClose, title, children, footer, size = 'md', aside = null }) {
@@ -75,12 +77,18 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', asi
 
   useEffect(() => {
     if (!open) return undefined
-    const onKey = (event) => event.key === 'Escape' && onCloseRef.current()
+    // Only the topmost dialog closes on Escape (a spell editor opened over the builder, say).
+    const me = {}
+    openModals.push(me)
+    const onKey = (event) => event.key === 'Escape' && openModals[openModals.length - 1] === me && onCloseRef.current()
     window.addEventListener('keydown', onKey)
     // Focus the first field so keyboard users can type right away.
     const first = panelRef.current?.querySelector('input, select, textarea, button:not(.modal__close)')
     first?.focus()
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      openModals.splice(openModals.indexOf(me), 1)
+    }
   }, [open])
 
   if (!open) return null

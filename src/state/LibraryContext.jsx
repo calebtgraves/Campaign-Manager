@@ -19,7 +19,18 @@ import { useUi } from './UiContext'
 
 const SAVE_DELAY = 600
 const RETRY_DELAY = 5000
-const LABELS = { monsters: 'homebrew stat blocks', spells: 'homebrew spells', items: 'homebrew items' }
+const LABELS = {
+  monsters: 'homebrew stat blocks',
+  spells: 'homebrew spells',
+  items: 'homebrew items',
+  races: 'homebrew races',
+  subraces: 'homebrew subraces',
+  classes: 'homebrew classes',
+  subclasses: 'homebrew subclasses',
+  backgrounds: 'homebrew backgrounds',
+  feats: 'homebrew feats',
+  spellLists: 'spell list additions',
+}
 
 function fromServer(server) {
   const library = emptyLibrary()
@@ -230,4 +241,16 @@ export function useHomebrewItems() {
   )
   const remove = useCallback((id) => update((l) => ({ ...l, items: l.items.filter((x) => x.id !== id) })), [update])
   return { items, save, remove, find: (id) => items.find((x) => x.id === id) }
+}
+
+/** Add, update and delete homebrew character options of one kind (races, subraces, classes, subclasses, backgrounds, feats), by index. */
+export function useHomebrewOptions(section) {
+  const { library, update } = useLibrary()
+  const list = library[section] || []
+  const save = useCallback(
+    (entry) => update((l) => ({ ...l, [section]: (l[section] || []).some((x) => x.index === entry.index) ? l[section].map((x) => (x.index === entry.index ? entry : x)) : [...(l[section] || []), entry] })),
+    [update, section],
+  )
+  const remove = useCallback((index) => update((l) => ({ ...l, [section]: (l[section] || []).filter((x) => x.index !== index) })), [update, section])
+  return { list, save, remove, find: (index) => list.find((x) => x.index === index) }
 }

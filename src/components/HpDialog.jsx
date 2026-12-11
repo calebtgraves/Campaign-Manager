@@ -1,0 +1,60 @@
+/**
+ * The damage / heal / temp HP dialog: a NumberWheel amount and Temp, Heal and Damage
+ * buttons (Enter applies damage). Used by the combat tracker and the player's sheet, so
+ * hit points change the same way on both sides. onApply(mode, value): mode is 'damage',
+ * 'heal' or 'temp'. children go under the wheel (combat's area-effect targets).
+ */
+import { useEffect, useState } from 'react'
+import { Heart, HeartCrack, ShieldPlus } from 'lucide-react'
+import { Modal } from './ui'
+import NumberWheel from './NumberWheel'
+
+export default function HpDialog({ open, onClose, title, aside, onApply, children }) {
+  const [amount, setAmount] = useState('')
+  useEffect(() => {
+    if (open) setAmount('')
+  }, [open])
+
+  const value = Math.max(0, Math.floor(Number(amount) || 0))
+  const apply = (mode) => {
+    if (!value && mode !== 'temp') return
+    onApply(mode, value)
+    onClose()
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      size="sm"
+      aside={aside}
+      footer={
+        <>
+          <button className="btn btn--subtle" onClick={() => apply('temp')} title="Set temporary hit points">
+            <ShieldPlus size={16} /> Temp
+          </button>
+          <button className="btn btn--success" onClick={() => apply('heal')}>
+            <Heart size={16} /> Heal
+          </button>
+          <button className="btn btn--danger" onClick={() => apply('damage')}>
+            <HeartCrack size={16} /> Damage
+          </button>
+        </>
+      }
+    >
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          apply('damage')
+        }}
+      >
+        <NumberWheel value={amount} onChange={setAmount} label="Amount" max={999} autoFocus />
+        <p className="small faint">Scroll or drag the number (Shift for 10s), or type it. Enter applies damage. Temp HP replaces the current temp HP.</p>
+        {children}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  )
+}

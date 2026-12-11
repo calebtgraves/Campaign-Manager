@@ -69,6 +69,10 @@
   --gold-strong: #f8d775;
   --gold-deep: #c9a24a;
   --gold-soft: rgba(242, 207, 114, 0.12);
+  /* Expanded spells (added to a class list, not official): teal, apart from gold */
+  --expanded: #5fd0c0;
+  --expanded-soft: rgba(95, 208, 192, 0.13);
+  --expanded-border: rgba(95, 208, 192, 0.55);
   --gold-glow: rgba(242, 207, 114, 0.25);
   --on-gold: #2a1a0c;
   --green-text: #8ee0b2;
@@ -119,6 +123,9 @@
   --gold-strong: #8a5a08;
   --gold-deep: #a5741c;
   --gold-soft: rgba(176, 124, 20, 0.12);
+  --expanded: #0f7d70;
+  --expanded-soft: rgba(20, 150, 132, 0.1);
+  --expanded-border: rgba(15, 125, 112, 0.5);
   --gold-glow: rgba(176, 124, 20, 0.25);
   --on-gold: #ffffff;
   --green-text: #1d7547;

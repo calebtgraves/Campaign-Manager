@@ -7,16 +7,23 @@
 import { useCallback, useMemo } from 'react'
 import { getSpellList, toSpellSummary } from '../lib/api'
 import { useAsync } from '../lib/hooks'
+import { withListedClasses } from '../lib/library'
 import { useLibrary } from './LibraryContext'
 
-export function useSpellList() {
+/**
+ * Each spell's `classes` also has the classes the library's spell lists add (a homebrew class's
+ * own list, additions such as Tasha's), and `expanded` names those it was added to. `raw`: without them.
+ */
+export function useSpellList({ raw = false } = {}) {
   const srd = useAsync(getSpellList, [])
-  const homebrew = useLibrary().library.spells
-  const data = useMemo(() => {
+  const { library } = useLibrary()
+  const homebrew = library.spells
+  const merged = useMemo(() => {
     if (!srd.data || !homebrew.length) return srd.data
     return [...srd.data, ...homebrew.map(toSpellSummary)].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
   }, [srd.data, homebrew])
-  return { ...srd, data }
+  const listed = useMemo(() => (raw ? merged : withListedClasses(merged, library)), [raw, merged, library])
+  return { ...srd, data: listed }
 }
 
 /** Add, update and delete homebrew spells. */

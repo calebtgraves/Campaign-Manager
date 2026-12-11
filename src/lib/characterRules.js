@@ -53,25 +53,50 @@ const FEATURE_PROFICIENCIES = {
 }
 
 /** Rules data by index, for derive(). Homebrew entries (same shapes) override SRD ones with the same index. */
+/**
+ * The rules data indexed for derive(): the SRD plus homebrew from the library
+ * ({ races, subraces, classes, subclasses, backgrounds, feats }). Homebrew subraces and
+ * subclasses join the race or class they name (SRD or homebrew); the traits and features
+ * homebrew carries (traitDefs, featureDefs) join the trait and feature indexes.
+ */
 export function indexRules(srd, homebrew = {}) {
-  const byIndex = (list = [], extra = []) => Object.fromEntries([...list, ...extra].map((x) => [x.index, x]))
+  const byIndex = (list) => Object.fromEntries(list.map((x) => [x.index, x]))
+  const hb = (key) => (Array.isArray(homebrew[key]) ? homebrew[key] : [])
+  const defs = (list, key) => list.flatMap((x) => x[key] || [])
+  const subraces = hb('subraces')
+  const subclasses = hb('subclasses')
+  const races = [...srd.races, ...hb('races')].map((r) => {
+    const extra = subraces.filter((s) => s.race === r.index)
+    return extra.length ? { ...r, subraces: [...(r.subraces || []), ...extra] } : r
+  })
+  const classes = [...srd.classes, ...hb('classes')].map((k) => {
+    const extra = subclasses.filter((s) => s.class === k.index)
+    return extra.length ? { ...k, subclasses: [...(k.subclasses || []), ...extra] } : k
+  })
+  const backgrounds = [...srd.backgrounds, ...hb('backgrounds')]
+  const feats = [...srd.feats, ...hb('feats')]
+  const traits = { ...srd.traits }
+  for (const t of defs([...hb('races'), ...subraces], 'traitDefs')) traits[t.index] = t
+  const features = { ...srd.features }
+  for (const f of defs([...hb('classes'), ...subclasses], 'featureDefs')) features[f.index] = f
   return {
-    races: byIndex(srd.races, homebrew.races),
-    classes: byIndex(srd.classes, homebrew.classes),
-    backgrounds: byIndex(srd.backgrounds, homebrew.backgrounds),
-    feats: byIndex(srd.feats, homebrew.feats),
-    features: { ...srd.features, ...homebrew.features },
-    traits: { ...srd.traits, ...homebrew.traits },
+    races: byIndex(races),
+    classes: byIndex(classes),
+    backgrounds: byIndex(backgrounds),
+    feats: byIndex(feats),
+    features,
+    traits,
     skills: srd.skills,
     languages: srd.languages,
-    list: {
-      races: [...srd.races, ...(homebrew.races || [])],
-      classes: [...srd.classes, ...(homebrew.classes || [])],
-      backgrounds: [...srd.backgrounds, ...(homebrew.backgrounds || [])],
-      feats: [...srd.feats, ...(homebrew.feats || [])],
-    },
+    list: { races, classes, backgrounds, feats },
   }
 }
+
+/**
+ * Whether a race needs a subrace picked. An SRD race that only has homebrew subraces
+ * (a homebrew variant human) can be played without one.
+ */
+export const needsSubrace = (race) => !!race && (race.subraces || []).some((s) => !s.homebrew || race.homebrew)
 
 /** The proficiency index of a skill ('stealth' -> 'skill-stealth'). */
 export const skillProficiency = (skillIndex) => `skill-${skillIndex}`
@@ -447,15 +472,25 @@ export function derive(character, rules) {
   let casterLevel = 0
   let pact = null
   for (const k of classes) {
-    const sc = k.def.spellcasting
-    const row = k.def.levels[k.level - 1]?.spellcasting
+    // A subclass can bring its own spellcasting (Arcane Trickster: a third caster on the wizard's list).
+    const own = !k.def.spellcasting && k.subclass?.spellcasting
+    const sc = k.def.spellcasting || own
+    const row = own ? (k.level >= own.level ? own.table?.[k.level - 1] : null) : k.def.levels[k.level - 1]?.spellcasting
     if (!sc || !row) continue
-    const type = k.def.casterType || CASTER_TYPE[k.index] || 'full'
+    const type = own ? 'third' : k.def.casterType || CASTER_TYPE[k.index] || 'full'
     const abilityModValue = mod(sc.ability)
-    const prepares = k.def.prepares || PREPARES[k.index]
+    const prepares = own ? null : k.def.prepares || PREPARES[k.index]
     const entry = {
       classIndex: k.index,
       className: k.def.name,
+      // The class whose spell list it picks from (a subclass may use another class's).
+      listName: own ? rules.classes[own.list]?.name || k.def.name : k.def.name,
+      listIndex: own ? own.list || k.index : k.index,
+      // A homebrew class's pasted spell list (lowercase names, so a spell added later as homebrew
+      // still matches), offered besides spells that name the class.
+      spellList: ((own ? rules.classes[own.list] : k.def)?.spellList || []).map((s) => s.name.toLowerCase()),
+      type,
+      ownSlots: nineSlots(row.slots),
       ability: sc.ability,
       dc: ov(`spellDc.${k.index}`, 8 + profBonus + abilityModValue),
       attack: ov(`spellAttack.${k.index}`, profBonus + abilityModValue),
@@ -463,17 +498,16 @@ export function derive(character, rules) {
       known: row.known ?? null,
       prepared: prepares ? Math.max(1, abilityModValue + (prepares === 'half' ? Math.floor(k.level / 2) : k.level)) : null,
       maxLevel: nineSlots(row.slots).reduce((m, n, i) => (n ? i + 1 : m), 0),
-      spellbook: k.index === 'wizard',
+      spellbook: own ? false : (k.def.spellbook ?? k.index === 'wizard'),
     }
     casting.push(entry)
     if (type === 'pact') pact = { level: entry.maxLevel, count: nineSlots(row.slots).reduce((a, b) => a + b, 0) }
-    else casterLevel += type === 'half' ? (classes.length > 1 ? Math.floor(k.level / 2) : k.level) : k.level
+    else casterLevel += type === 'half' ? (classes.length > 1 ? Math.floor(k.level / 2) : k.level) : type === 'third' ? Math.floor(k.level / 3) : k.level
   }
-  const nonPact = casting.filter((e) => (rules.classes[e.classIndex].casterType || CASTER_TYPE[e.classIndex]) !== 'pact')
+  const nonPact = casting.filter((e) => e.type !== 'pact')
   let slots = nineSlots([])
   if (nonPact.length === 1) {
-    const k = classes.find((x) => x.index === nonPact[0].classIndex)
-    slots = nineSlots(k.def.levels[k.level - 1].spellcasting.slots)
+    slots = nonPact[0].ownSlots
   } else if (nonPact.length > 1) {
     slots = nineSlots(MULTICLASS_SLOTS[Math.min(20, casterLevel)] || [])
   }
@@ -521,8 +555,9 @@ export function derive(character, rules) {
   const open = (list) => list.filter((ch) => (ch.kind === 'asi' ? !ch.value : ch.picks.length < Math.min(ch.choose, ch.from.length)))
   const abilitiesSet = ABILITIES.every((a) => abilities[a].base !== null)
   const progress = {
-    race: !!race && (!race.subraces.length || !!subrace) && open(choices.race).length === 0,
-    class: classes.length > 0 && classes.every((k) => !k.def.subclassLevel || k.level < k.def.subclassLevel || k.subclass) && open(choices.class).length === 0,
+    race: !!race && (!needsSubrace(race) || !!subrace) && open(choices.race).length === 0,
+    // A class with no subclasses yet (new homebrew) has none to pick.
+    class: classes.length > 0 && classes.every((k) => !k.def.subclassLevel || !k.def.subclasses?.length || k.level < k.def.subclassLevel || k.subclass) && open(choices.class).length === 0,
     abilities: abilitiesSet && open(choices.abilities).length === 0,
     background: !!background && open(choices.background).length === 0,
   }

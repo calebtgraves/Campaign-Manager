@@ -15,15 +15,19 @@
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
 import { useState } from 'react'
-import { ArrowRight, BedDouble, Check, Coffee, Eye, Hammer, Pencil, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowRight, Check, Eye, Hammer, Pencil, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
-import { signed } from '../../lib/characterRules'
+import { CASTER_TYPE, signed } from '../../lib/characterRules'
+import { useSpellList } from '../../state/useSpells'
 import { COINS } from '../../lib/loot'
 import { cx, uid } from '../../lib/util'
+import { useAuth } from '../../state/AuthContext'
 import { useUi } from '../../state/UiContext'
 import { RollChip } from '../../components/Rollable'
 import { ItemPicker } from '../../components/Pickers'
-import { Modal, Segmented } from '../../components/ui'
+import { Modal } from '../../components/ui'
+import HpDialog from '../../components/HpDialog'
+import { useBigNumber } from '../../state/usePlayerSettings'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
 
 const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
@@ -103,16 +107,6 @@ function Num({ value, format = (v) => v, overrideKey, sheet, update, edit, secti
     <span className={className} title={setBy.trim() || undefined}>
       {shown}
     </span>
-  )
-}
-
-/** The pencil that turns a whole section's numbers into inputs (a check while editing). */
-function EditToggle({ edit, section, label, className }) {
-  const on = edit.is(section)
-  return (
-    <button type="button" className={cx('ps-edit-toggle', on && 'is-on', className)} aria-pressed={on} aria-label={on ? `Done editing ${label}` : `Edit ${label}`} title={on ? 'Done' : `Edit ${label}`} onClick={() => edit.toggle(section)}>
-      {on ? <Check size={13} /> : <Pencil size={11} />}
-    </button>
   )
 }
 
@@ -213,6 +207,7 @@ function Header({ character, sheet, update, build }) {
       </div>
     )
   }
+  const { user } = useAuth() // an empty player name shows the account's name
   return (
     <header className="ps-header">
       <NameBox character={character} update={update} />
@@ -220,7 +215,7 @@ function Header({ character, sheet, update, build }) {
         {field('Class & level', classLevel, 'class', 'Choose a class')}
         {field('Background', sheet.background?.name || (sheet.background ? 'Custom background' : ''), 'background', 'Choose a background')}
         <div className="ps-header__field">
-          <input className="ps-header__input" aria-label="Player name" value={character.details.playerName || ''} onChange={(e) => update((c) => ({ ...c, details: { ...c.details, playerName: e.target.value } }))} />
+          <input className="ps-header__input" aria-label="Player name" value={character.details.playerName || user?.name || ''} onChange={(e) => update((c) => ({ ...c, details: { ...c.details, playerName: e.target.value } }))} />
           <span className="ps-header__label">Player name</span>
         </div>
         {field('Race', sheet.subrace?.name || sheet.race?.name, 'race', 'Choose a race')}
@@ -240,7 +235,6 @@ function AbilityColumn({ character, sheet, numProps, build, bigScore }) {
   const editing = edit.is('abilities')
   return (
     <div className={cx('ps-abilities', todo && 'is-todo', bigScore && 'ps-abilities--score')}>
-      <EditToggle edit={edit} section="abilities" label="ability scores" className="ps-edit-toggle--corner" />
       {ABILITIES.map((a) => {
         const ab = sheet.abilities[a]
         const check = ab.score === null ? null : d20(ab.mod)
@@ -309,9 +303,8 @@ function SavesAndSkills({ character, sheet, update, numProps, build }) {
           <Num {...numProps} section="prof" label="Proficiency bonus" value={sheet.profBonus} format={signed} overrideKey="profBonus" />
         </span>
         <span className="ps-pill__label grow">Proficiency bonus</span>
-        <EditToggle edit={edit} section="prof" label="proficiency bonus" />
       </div>
-      <Box label="Saving throws" tools={<EditToggle edit={edit} section="saves" label="saving throws" className="ps-edit-toggle--corner" />}>
+      <Box label="Saving throws">
         <ul className="ps-rows">
           {ABILITIES.map((a) => {
             const save = sheet.saves[a]
@@ -331,7 +324,7 @@ function SavesAndSkills({ character, sheet, update, numProps, build }) {
           })}
         </ul>
       </Box>
-      <Box label="Skills" onEdit={() => build.open(skillTodo?.step || 'class')} todo={skillTodo?.label} tools={<EditToggle edit={edit} section="skills" label="skills" className="ps-edit-toggle--corner" />}>
+      <Box label="Skills" onEdit={() => build.open(skillTodo?.step || 'class')} todo={skillTodo?.label}>
         <ul className="ps-rows">
           {sheet.skills.map((s) => {
             const rollLabel = `${character.name}: ${s.name}`
@@ -359,15 +352,35 @@ function SavesAndSkills({ character, sheet, update, numProps, build }) {
   )
 }
 
+/**
+ * Damage, healing or temp HP on a character, the way the combat tracker does it: damage
+ * comes off temp HP first; damage at 0 HP is a failed death save; healing from 0 clears
+ * the death saves; temp HP replaces what's there.
+ */
+function withHpChange(x, maxHp, mode, value) {
+  const current = x.hp.current ?? maxHp
+  if (mode === 'temp') return { ...x, hp: { ...x.hp, temp: value } }
+  if (mode === 'heal') {
+    const hp = Math.min(maxHp, current + value)
+    return { ...x, hp: { ...x.hp, current: hp }, deathSaves: current === 0 && hp > 0 ? { successes: 0, failures: 0 } : x.deathSaves }
+  }
+  const temp = x.hp.temp || 0
+  const absorbed = Math.min(temp, value)
+  const hp = Math.max(0, current - (value - absorbed))
+  const deathSaves = current === 0 && value > absorbed ? { ...x.deathSaves, failures: Math.min(3, (x.deathSaves.failures || 0) + 1) } : x.deathSaves
+  return { ...x, hp: { ...x.hp, current: hp, temp: temp - absorbed }, deathSaves }
+}
+
 function Combat({ character, sheet, update, numProps }) {
   const { edit } = numProps
   const c = character
   const current = c.hp.current ?? sheet.maxHp
   const setHp = (patch) => update((x) => ({ ...x, hp: { ...x.hp, ...patch } }))
+  const [hpOpen, setHpOpen] = useState(false)
+  const typing = edit.is('combat') // Edit numbers: the hit points are plain inputs, to set them outright
   const initLabel = `${c.name}: initiative`
   return (
     <div className="ps-combat">
-      <EditToggle edit={edit} section="combat" label="armor class, initiative, speed and hit point maximum" className="ps-edit-toggle--corner" />
       <div className="ps-trio">
         <Box label="Armor class" className="ps-stat ps-stat--shield">
           <Num {...numProps} section="combat" size="big" label="Armor class" value={sheet.ac} overrideKey="ac" />
@@ -386,11 +399,24 @@ function Combat({ character, sheet, update, numProps }) {
         <div className="ps-hp__max">
           Hit point maximum <Num {...numProps} section="combat" label="Hit point maximum" value={sheet.maxHp} overrideKey="maxHp" />
         </div>
-        <input className="ps-hp__current" inputMode="numeric" aria-label="Current hit points" value={current} onChange={(e) => setHp({ current: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })} />
+        {typing ? (
+          <input className="ps-hp__current" inputMode="numeric" aria-label="Current hit points" value={current} onChange={(e) => setHp({ current: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })} />
+        ) : (
+          <button type="button" className="ps-hp__current ps-hp__open" aria-label="Current hit points: damage or heal" title="Damage, heal or set temp HP" onClick={() => setHpOpen(true)}>
+            {current}
+          </button>
+        )}
       </Box>
       <Box label="Temporary hit points" className="ps-hp ps-hp--temp">
-        <input className="ps-hp__current" inputMode="numeric" aria-label="Temporary hit points" placeholder="0" value={c.hp.temp || ''} onChange={(e) => setHp({ temp: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
+        {typing ? (
+          <input className="ps-hp__current" inputMode="numeric" aria-label="Temporary hit points" placeholder="0" value={c.hp.temp || ''} onChange={(e) => setHp({ temp: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
+        ) : (
+          <button type="button" className={cx('ps-hp__current ps-hp__open', !c.hp.temp && 'is-zero')} aria-label="Temporary hit points: damage or heal" title="Damage, heal or set temp HP" onClick={() => setHpOpen(true)}>
+            {c.hp.temp || 0}
+          </button>
+        )}
       </Box>
+      <HpDialog open={hpOpen} onClose={() => setHpOpen(false)} title={`Hit points · ${c.name}`} onApply={(mode, value) => update((x) => withHpChange(x, sheet.maxHp, mode, value))} />
       <div className="ps-pair">
         <Box label="Hit dice" className="ps-small">
           <div className="ps-hp__max">Total {sheet.hitDice.map((h) => `${h.count}d${h.die}`).join(' + ') || '—'}</div>
@@ -614,7 +640,16 @@ function SpellPage({ character, sheet, update, numProps, build }) {
   const slotUsed = (lv) => Number(c.spells.slotsUsed?.[lv]) || 0
   const setSlot = (lv, n) => update((x) => ({ ...x, spells: { ...x.spells, slotsUsed: { ...x.spells.slotsUsed, [lv]: n } } }))
   const pactUsed = Number(c.resources?.pact) || 0
-  const domain = sheet.classes.flatMap((k) => (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => ({ index: s.spell.index, name: s.spell.name, level: s.level, class: k.index, always: true })))
+  // A subclass's bonus spells are listed by the class level that grants them; the spell's own
+  // level comes from the spell list (or, for a spell it doesn't know, from the class's pace).
+  const spellLevels = new Map((useSpellList().data || []).flatMap((s) => [[s.index, s.level], [s.name.toLowerCase(), s.level]]))
+  const spellLevelOf = (s, k) => {
+    const found = spellLevels.get(s.spell.index) ?? spellLevels.get(s.spell.name.toLowerCase())
+    if (found !== undefined) return found
+    const type = k.def.casterType || CASTER_TYPE[k.index] || 'full'
+    return Math.min(9, type === 'half' ? Math.ceil(s.level / 4) : Math.ceil(s.level / 2))
+  }
+  const domain = sheet.classes.flatMap((k) => (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => ({ index: s.spell.index, name: s.spell.name, level: spellLevelOf(s, k), class: k.index, always: true })))
   const race = raceSpellsOf(sheet)
   const preparesFor = (classIndex) => (sheet.casting.find((e) => e.classIndex === classIndex)?.prepared ?? null) !== null
   const togglePrepared = (s) => update((x) => ({ ...x, spells: { ...x.spells, list: x.spells.list.map((y) => (y.index === s.index && y.class === s.class ? { ...y, prepared: !y.prepared } : y)) } }))
@@ -682,7 +717,6 @@ function SpellPage({ character, sheet, update, numProps, build }) {
           </span>
         </button>
         <div className="ps-header__box ps-header__box--spells">
-          <EditToggle edit={numProps.edit} section="spells" label="spell save DC, attack bonus and slots" className="ps-edit-toggle--corner" />
           {sheet.casting.map((e) => (
             <div key={e.classIndex} className="ps-spell-stats">
               {sheet.casting.length > 1 && <span className="ps-spell-stats__class">{e.className}</span>}
@@ -722,51 +756,17 @@ const jump = (id) => (e) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-const BIG_KEY = 'codex:sheet:big-number'
-
 export default function SheetView({ character, sheet, rules, update }) {
-  const { confirm, toast } = useUi()
   const [editing, setEditing] = useState(null) // the build step open in the dialog
-  const [big, setBigState] = useState(() => localStorage.getItem(BIG_KEY) || 'score')
-  const setBig = (v) => {
-    setBigState(v)
-    localStorage.setItem(BIG_KEY, v)
-  }
+  const [big] = useBigNumber() // set on the Player settings page
   const build = { open: setEditing, todo: (step) => !stepDone(step, character, sheet) }
-  const [editingSection, setEditingSection] = useState(null) // the section whose numbers are inputs
-  const edit = { is: (id) => editingSection === id, toggle: (id) => setEditingSection((cur) => (cur === id ? null : id)) }
+  const [editingNumbers, setEditingNumbers] = useState(false) // every number on the sheet is an input
+  const edit = { is: () => editingNumbers }
   const numProps = { sheet, update, edit }
   const props = { character, sheet, update, numProps, build }
   const next = nextOpenStep(character, sheet)
   const nextAfter = editing && nextOpenStep(character, sheet, editing)
   const editingStep = STEPS.find((s) => s.id === editing)
-
-  const rest = async (kind) => {
-    const long = kind === 'long'
-    if (!(await confirm({ title: long ? 'Take a long rest?' : 'Take a short rest?', message: long ? 'You get all your hit points back, your spell slots and your long-rest abilities, and up to half your hit dice.' : 'Your short-rest abilities and pact magic slots come back. Spend hit dice from the tracker to heal.', confirmLabel: long ? 'Long rest' : 'Short rest' }))) return
-    update((x) => {
-      const resources = { ...x.resources }
-      for (const r of sheet.resources) if (long || r.reset === 'short') delete resources[r.id]
-      if (sheet.pact) delete resources.pact
-      const next = { ...x, resources }
-      if (long) {
-        next.hp = { ...x.hp, current: sheet.maxHp, temp: 0 }
-        next.spells = { ...x.spells, slotsUsed: {} }
-        next.deathSaves = { successes: 0, failures: 0 }
-        // Half your hit dice back (at least one), largest first.
-        let back = Math.max(1, Math.floor(sheet.level / 2))
-        const hitDiceUsed = { ...x.hitDiceUsed }
-        for (const { die } of sheet.hitDice) {
-          const take = Math.min(back, Number(hitDiceUsed[die]) || 0)
-          hitDiceUsed[die] = (Number(hitDiceUsed[die]) || 0) - take
-          back -= take
-        }
-        next.hitDiceUsed = hitDiceUsed
-      }
-      return next
-    })
-    toast(long ? 'Long rest taken' : 'Short rest taken', { tone: 'success' })
-  }
 
   const hasSpells = sheet.casting.length > 0 || (character.spells.list || []).length > 0 || raceSpellsOf(sheet).length > 0
 
@@ -786,20 +786,8 @@ export default function SheetView({ character, sheet, rules, update }) {
             </a>
           )}
         </nav>
-        <Segmented
-          label="Big number on ability scores"
-          value={big}
-          onChange={setBig}
-          options={[
-            { value: 'score', label: 'Big score' },
-            { value: 'mod', label: 'Big modifier' },
-          ]}
-        />
-        <button type="button" className="btn btn--subtle btn--sm" onClick={() => rest('short')}>
-          <Coffee size={15} /> Short rest
-        </button>
-        <button type="button" className="btn btn--subtle btn--sm" onClick={() => rest('long')}>
-          <BedDouble size={15} /> Long rest
+        <button type="button" className={cx('btn btn--sm', editingNumbers ? 'btn--primary' : 'btn--subtle')} aria-pressed={editingNumbers} title="Type over any worked-out number. Your numbers are kept and marked." onClick={() => setEditingNumbers((v) => !v)}>
+          {editingNumbers ? <Check size={15} /> : <Pencil size={15} />} {editingNumbers ? 'Done editing' : 'Edit numbers'}
         </button>
       </div>
 
@@ -831,7 +819,6 @@ export default function SheetView({ character, sheet, rules, update }) {
                 <Num {...numProps} section="passive" label="Passive Wisdom (Perception)" value={sheet.passive.perception} overrideKey="passive.perception" />
               </span>
               <span className="ps-pill__label grow">Passive Wisdom (Perception)</span>
-              <EditToggle edit={numProps.edit} section="passive" label="passive Perception" />
             </div>
             <OtherProficiencies {...props} />
           </div>

@@ -1,0 +1,90 @@
+/* Character Options page: a card per race, class, background or feat (in a Masonry layout) */
+.co-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.co-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.5rem;
+}
+
+.co-card__main {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 0;
+}
+
+.co-card__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.co-card .open-target__meta {
+  text-transform: none;
+}
+
+.co-card__subs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1rem 0.8rem;
+  border-top: 1px solid var(--border);
+}
+
+.co-card__sub-label {
+  width: 100%;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.co-card__subs .chip {
+  min-height: 26px;
+  text-transform: none;
+}
+
+.co-sub {
+  display: inline-flex;
+  align-items: center;
+}
+
+.co-sub--homebrew .chip {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.co-tools {
+  display: inline-flex;
+  flex: none;
+}
+
+.co-sub .co-tools .btn {
+  width: 26px;
+  height: 26px;
+}
+
+/* A homebrew subclass added by name only: still to fill in */
+.co-sub--empty .chip {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.co-sub__todo {
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+

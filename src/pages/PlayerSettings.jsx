@@ -1,0 +1,53 @@
+/**
+ * Player settings (/play/settings): preferences for the player side, kept per browser.
+ */
+import { Monitor, Moon, Palette, ScrollText, Settings as SettingsIcon, Sun } from 'lucide-react'
+import { useUi } from '../state/UiContext'
+import { useBigNumber } from '../state/usePlayerSettings'
+import { Field, PageHeader, Segmented } from '../components/ui'
+import '../styles/settings.css'
+
+export default function PlayerSettings() {
+  const { themePreference, setThemePreference } = useUi()
+  const [big, setBig] = useBigNumber()
+  return (
+    <div className="settings">
+      <PageHeader icon={SettingsIcon} title="Player settings" subtitle="How your character sheets look. Saved for this browser." />
+      <div className="settings__grid">
+        <section className="card card--pad settings-section">
+          <h2 className="card__title">
+            <ScrollText size={18} /> Character sheet
+          </h2>
+          <Field label="Ability scores" hint="Which number is shown big in each ability box: the score (as on the paper sheet) or its modifier.">
+            <Segmented
+              label="Big number on ability scores"
+              value={big}
+              onChange={setBig}
+              options={[
+                { value: 'score', label: 'Big score' },
+                { value: 'mod', label: 'Big modifier' },
+              ]}
+            />
+          </Field>
+        </section>
+        <section className="card card--pad settings-section">
+          <h2 className="card__title">
+            <Palette size={18} /> Appearance
+          </h2>
+          <Field label="Theme" hint="“System” follows your device’s light/dark setting.">
+            <Segmented
+              value={themePreference}
+              onChange={setThemePreference}
+              label="Theme"
+              options={[
+                { value: 'light', label: 'Light', icon: Sun },
+                { value: 'dark', label: 'Dark', icon: Moon },
+                { value: 'system', label: 'System', icon: Monitor },
+              ]}
+            />
+          </Field>
+        </section>
+      </div>
+    </div>
+  )
+}

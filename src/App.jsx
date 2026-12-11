@@ -21,6 +21,7 @@ const Loot = lazy(() => import('./pages/Loot'))
 const Monsters = lazy(() => import('./pages/Monsters'))
 const Items = lazy(() => import('./pages/Items'))
 const Reference = lazy(() => import('./pages/Reference'))
+const CharacterOptions = lazy(() => import('./pages/CharacterOptions'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 const CampaignSettings = lazy(() => import('./pages/CampaignSettings'))
 const WorldSettings = lazy(() => import('./pages/WorldSettings'))
@@ -28,6 +29,7 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 // The player side (/play/…)
 const Characters = lazy(() => import('./pages/Characters'))
 const CharacterSheet = lazy(() => import('./pages/CharacterSheet'))
+const PlayerSettings = lazy(() => import('./pages/PlayerSettings'))
 
 const page = (Component) => (
   <Suspense fallback={<LoadingState label="Turning the page…" />}>
@@ -59,6 +61,9 @@ export default function App() {
             <Route index element={<Navigate to={PLAYER_HOME} replace />} />
             <Route path="characters" element={page(Characters)} />
             <Route path="characters/:id" element={page(CharacterSheet)} />
+            <Route path="character-options" element={page(CharacterOptions)} />
+            <Route path="reference" element={page(Reference)} />
+            <Route path="settings" element={page(PlayerSettings)} />
             <Route path="*" element={page(NotFound)} />
           </Route>
         </Routes>
@@ -84,6 +89,7 @@ export default function App() {
         <Route path="stat-blocks" element={page(Monsters)} />
         <Route path="monsters" element={<Navigate to="/stat-blocks" replace />} />
         <Route path="items" element={page(Items)} />
+        <Route path="character-options" element={page(CharacterOptions)} />
         <Route path="reference" element={page(Reference)} />
         <Route path="campaign-settings" element={page(CampaignSettings)} />
         <Route path="world-settings" element={page(WorldSettings)} />

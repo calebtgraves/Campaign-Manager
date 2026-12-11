@@ -29,6 +29,7 @@ import { childFactions, FACTION_FIELDS, factionTagline, findFaction, leaderOf, s
 import { WeatherPanel } from './Weather'
 import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
+import { listedClasses, spellClassesOf } from '../lib/library'
 import { useUi } from '../state/UiContext'
 import Markdown from './Markdown'
 import StatBlock from './StatBlock'
@@ -134,6 +135,8 @@ export function SpellDetail({ index, spell = null }) {
     if (remote.error) return <ErrorState error={remote.error} onRetry={remote.reload} />
   }
   if (!data) return null
+  // Classes whose lists the library adds this spell to (Tasha's expanded lists) are named apart.
+  const { classes, expanded } = spellClassesOf(data, listedClasses(library))
   return (
     <div className="item-detail">
       {data.homebrew && <span className="badge badge--gold">Homebrew</span>}
@@ -144,7 +147,8 @@ export function SpellDetail({ index, spell = null }) {
           ['Range', data.range],
           ['Components', `${data.components.join(', ')}${data.material ? ` (${data.material})` : ''}`],
           ['Duration', `${data.concentration ? 'Concentration, ' : ''}${data.duration}`],
-          ['Classes', data.classes.map((c) => c.name).join(', ')],
+          ['Classes', classes.join(', ') || '—'],
+          ...(expanded.length ? [['Expanded spell for', expanded.join(', ')]] : []),
         ]}
       />
       <Markdown>{data.desc}</Markdown>
@@ -658,7 +662,7 @@ function FactionDetail({ id }) {
  * Plain rules text: a race, class, trait, feature, background or feat from the character
  * builder. target: { name, subtitle?, desc (markdown), facts?: [[label, value]], sections?: [{ name, meta?, desc }] }
  */
-function TextDetail({ target }) {
+export function TextDetail({ target }) {
   return (
     <div className="detail-stack">
       {target.subtitle && <p className="eyebrow">{target.subtitle}</p>}

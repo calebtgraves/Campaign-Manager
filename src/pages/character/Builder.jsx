@@ -5,12 +5,13 @@
  * player type over any of them.
  */
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Dices, Eye, Minus, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Check, Dices, Eye, Minus, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, inventoryItem } from '../../lib/character'
 import {
   averageHp,
   CUSTOM_BACKGROUND,
   MAX_LEVEL,
+  needsSubrace,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
   signed,
@@ -18,13 +19,19 @@ import {
   STANDARD_ARRAY,
 } from '../../lib/characterRules'
 import { getItemDetail, getItemList } from '../../lib/api'
+import { backgroundDetails, bonusText, classDetails, featDetails, raceDetails as raceText, shortName, subclassDetails, subraceDetails } from '../../lib/characterOptions'
 import { useAsync } from '../../lib/hooks'
 import { cx, uid } from '../../lib/util'
 import { useSpellList } from '../../state/useSpells'
 import { useUi } from '../../state/UiContext'
 import Autocomplete from '../../components/Autocomplete'
 import { ItemPicker } from '../../components/Pickers'
-import { Field, LoadingState, Segmented, Stepper } from '../../components/ui'
+import HomebrewSpellEditor from '../../components/HomebrewSpellEditor'
+import HomebrewOptionEditor from '../../components/HomebrewOptionEditor'
+import { SpellListAdditions } from '../../components/SpellListEditor'
+import { useHomebrewOptions } from '../../state/LibraryContext'
+import { useCharacterRules } from '../../state/useCharacterRules'
+import { Field, LoadingState, SearchInput, Segmented, Stepper } from '../../components/ui'
 
 export const STEPS = [
   { id: 'race', label: 'Race' },
@@ -37,14 +44,6 @@ export const STEPS = [
 ]
 
 const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutral', 'Neutral', 'Chaotic Neutral', 'Lawful Evil', 'Neutral Evil', 'Chaotic Evil', 'Unaligned']
-
-/** "Skill: Stealth" -> "Stealth", "Fighting Style: Defense" -> "Defense". */
-const shortName = (name) => String(name).replace(/^(Skill|Fighting Style|Metamagic|Draconic Ancestry|Dragon Ancestor|Pact of the|Saving Throw): ?/i, '').replace(/^\((.*)\)$/, '$1')
-
-const bonusText = (bonuses) =>
-  Object.entries(bonuses || {})
-    .map(([a, n]) => `${signed(n)} ${a.toUpperCase()}`)
-    .join(', ')
 
 /** Whether a step is done, for the step list. */
 export function stepDone(step, character, sheet) {
@@ -128,6 +127,13 @@ function ChoiceList({ choice, onChange, detailsOf, taken = new Set() }) {
  * Lists from other steps that this step's choices overlap (Acolyte gives Insight, which the
  * rogue's list had picked): shown here too, so the player re-picks right where it happened.
  */
+/**
+ * Picks to store for a list: the new picks plus the overlapping ones still waiting for a
+ * replacement. Derive drops overlaps from the list's picks; storing them keeps the overlap known
+ * (and its list reopened) until every one has been replaced, not just the first.
+ */
+const withOverlaps = (ch, picks) => [...picks, ...(ch.overlaps || []).slice(0, Math.max(0, ch.choose - picks.length)).map((o) => o.index)]
+
 function OverlapChoices({ step, sheet, setChoice }) {
   const reopened = Object.values(sheet.choices)
     .flat()
@@ -140,7 +146,7 @@ function OverlapChoices({ step, sheet, setChoice }) {
       <h3 className="build-subtitle">{languagesOnly ? 'Overlapping languages' : 'Overlapping proficiencies'}</h3>
       <p className="muted">This gives you {languagesOnly ? 'a language' : 'a proficiency'} you'd already chosen elsewhere. Choose a replacement from the list you picked it from.</p>
       {reopened.map((ch) => (
-        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, picks)} taken={taken} />
+        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))} taken={taken} />
       ))}
     </div>
   )
@@ -151,22 +157,11 @@ function OverlapChoices({ step, sheet, setChoice }) {
 function RaceStep({ character, sheet, rules, update, setChoice }) {
   const { openDetails } = useUi()
   const race = sheet.race
-  const raceDetails = (r) => ({
-    type: 'text',
-    name: r.name,
-    subtitle: 'Race',
-    facts: [
-      ['Speed', `${r.speed} ft`],
-      ['Size', r.size],
-      ['Ability scores', bonusText(r.abilityBonuses) || 'Your choice'],
-    ],
-    desc: [r.age, r.alignment, r.sizeDesc, r.languageDesc].filter(Boolean).join('\n\n'),
-    sections: r.traits.map((i) => rules.traits[i]).filter(Boolean).map((t) => ({ name: t.name, desc: t.desc })),
-  })
+  const raceDetails = (r) => raceText(r, rules)
   const pick = (r) =>
     update((c) => ({
       ...c,
-      race: { index: r.index, name: r.name, subrace: r.subraces.length === 1 ? { index: r.subraces[0].index, name: r.subraces[0].name } : null },
+      race: { index: r.index, name: r.name, subrace: r.subraces.length === 1 && needsSubrace(r) ? { index: r.subraces[0].index, name: r.subraces[0].name } : null },
     }))
   const detailsOf = (o) => {
     const t = rules.traits[o.index]
@@ -191,6 +186,9 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
         <>
           <h3 className="build-subtitle">Subrace</h3>
           <div className="build-options">
+            {!needsSubrace(race) && (
+              <OptionCard title={`Plain ${race.name}`} meta="No subrace" selected={!sheet.subrace} onSelect={() => update((c) => ({ ...c, race: { ...c.race, subrace: null } }))} />
+            )}
             {race.subraces.map((s) => (
               <OptionCard
                 key={s.index}
@@ -199,7 +197,7 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
                 selected={sheet.subrace?.index === s.index}
                 onSelect={() => update((c) => ({ ...c, race: { ...c.race, subrace: { index: s.index, name: s.name } } }))}
                 onDetails={() =>
-                  openDetails({ type: 'text', name: s.name, subtitle: `Subrace of ${race.name}`, facts: [['Ability scores', bonusText(s.abilityBonuses)]], desc: s.desc, sections: s.traits.map((i) => rules.traits[i]).filter(Boolean).map((t) => ({ name: t.name, desc: t.desc })) })
+                  openDetails(subraceDetails(s, race, rules))
                 }
               />
             ))}
@@ -211,7 +209,7 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
         <ChoiceList
           key={ch.id}
           choice={ch}
-          onChange={(picks) => setChoice(ch.id, picks)}
+          onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))}
           detailsOf={ch.kind === 'spell' ? (o) => ({ type: 'spell', index: o.index, name: o.name }) : ch.kind === 'trait' ? detailsOf : null}
           taken={ch.kind === 'spell' ? new Set((character.spells.list || []).map((s) => s.index)) : new Set(sheet.proficiencies.map((p) => p.index).concat(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)), sheet.languageIndexes))}
         />
@@ -240,23 +238,6 @@ function RaceStep({ character, sheet, rules, update, setChoice }) {
       {character.race && !race && <p className="muted">“{character.race.name}” isn’t in the rules any more. Pick a race above.</p>}
     </div>
   )
-}
-
-function classDetails(k, rules) {
-  const first = k.levels[0]
-  return {
-    type: 'text',
-    name: k.name,
-    subtitle: 'Class',
-    facts: [
-      ['Hit die', `d${k.hitDie}`],
-      ['Saves', k.savingThrows.map((a) => a.toUpperCase()).join(', ')],
-      ...(k.spellcasting ? [['Spellcasting', ABILITY_NAMES[k.spellcasting.ability]]] : []),
-      ...(k.subclassLevel ? [[k.subclassFlavor, `From level ${k.subclassLevel}`]] : []),
-    ],
-    desc: `**Proficiencies:** ${k.proficiencies.map((p) => p.name).join(', ') || 'none'}`,
-    sections: first.features.map((i) => rules.features[i]).filter(Boolean).map((f) => ({ name: f.name, meta: 'Level 1', desc: f.desc })),
-  }
 }
 
 function HitPointRolls({ character, entry, update, first }) {
@@ -331,7 +312,8 @@ function ClassStep({ character, sheet, rules, update, setChoice }) {
       <OverlapChoices step="class" sheet={sheet} setChoice={setChoice} />
       {sheet.classes.map((entry, i) => {
         const k = entry.def
-        const sub = k.subclassLevel && entry.level >= k.subclassLevel
+        const reached = k.subclassLevel && entry.level >= k.subclassLevel
+        const sub = reached && k.subclasses.length > 0
         const chosenSub = sheet.classes[i]?.subclass
         return (
           <section key={entry.index} className="build-class card card--pad">
@@ -368,28 +350,21 @@ function ClassStep({ character, sheet, rules, update, setChoice }) {
                       title={s.name}
                       selected={chosenSub?.index === s.index}
                       onSelect={() => setClass(i, { subclass: { index: s.index, name: s.name } })}
-                      onDetails={() =>
-                        openDetails({
-                          type: 'text',
-                          name: s.name,
-                          subtitle: `${k.name} · ${s.flavor}`,
-                          desc: s.desc,
-                          sections: s.levels.flatMap((lv) => lv.features.map((f) => rules.features[f]).filter(Boolean).map((f) => ({ name: f.name, meta: `Level ${lv.level}`, desc: f.desc }))),
-                        })
-                      }
+                      onDetails={() => openDetails(subclassDetails(s, k, rules))}
                     />
                   ))}
                 </div>
               </div>
             )}
-            {!sub && k.subclassLevel && <p className="muted">You choose your {k.subclassFlavor.toLowerCase()} at level {k.subclassLevel}.</p>}
+            {!reached && k.subclassLevel && <p className="muted">You choose your {k.subclassFlavor.toLowerCase()} at level {k.subclassLevel}.</p>}
+            {reached && !sub && <p className="muted">{k.name} has no {k.subclassFlavor.toLowerCase()} to choose yet. Add one on the Character Options page.</p>}
             {sheet.choices.class
               .filter((ch) => ch.owner === entry.index)
               .map((ch) => (
                 <ChoiceList
                   key={ch.id}
                   choice={ch}
-                  onChange={(picks) => setChoice(ch.id, picks)}
+                  onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))}
                   taken={ch.kind === 'expertise' ? new Set() : taken}
                   detailsOf={ch.kind === 'feature' ? (o) => (rules.features[o.index] ? { type: 'text', name: rules.features[o.index].name, subtitle: k.name, desc: rules.features[o.index].desc } : null) : null}
                 />
@@ -557,7 +532,7 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
       {sheet.choices.abilities
         .filter((ch) => ch.kind === 'ability')
         .map((ch) => (
-          <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, picks)} />
+          <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))} />
         ))}
       {sheet.choices.abilities
         .filter((ch) => ch.kind === 'asi')
@@ -618,7 +593,7 @@ function AsiChoice({ choice, rules, sheet, onChange }) {
             <Autocomplete label="Feat" value={v.feat || ''} placeholder="Choose a feat" options={rules.list.feats.filter((f) => f.index === v.feat || !featsElsewhere.has(f.index)).map((f) => ({ value: f.index, label: f.name }))} onChange={(feat) => onChange({ feat })} />
           </Field>
           {v.feat && rules.feats[v.feat] && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDetails({ type: 'text', name: rules.feats[v.feat].name, subtitle: 'Feat', desc: rules.feats[v.feat].desc })}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDetails(featDetails(rules.feats[v.feat]))}>
               <Eye size={14} /> Read it
             </button>
           )}
@@ -644,7 +619,7 @@ function BackgroundStep({ character, sheet, rules, update, setChoice }) {
             meta={b.proficiencies.map((p) => shortName(p.name)).join(', ')}
             selected={bg?.index === b.index}
             onSelect={() => choose(b)}
-            onDetails={() => openDetails({ type: 'text', name: b.name, subtitle: 'Background', facts: [['Skills', b.proficiencies.map((p) => shortName(p.name)).join(', ')]], desc: b.feature ? `**${b.feature.name}.** ${b.feature.desc}` : '' })}
+            onDetails={() => openDetails(backgroundDetails(b))}
           />
         ))}
         <OptionCard title="Your own background" meta="Any two skills and two languages" selected={bg?.index === CUSTOM_BACKGROUND} onSelect={() => update((c) => ({ ...c, background: { index: CUSTOM_BACKGROUND, name: '', feature: '', featureDesc: '' } }))} />
@@ -663,7 +638,7 @@ function BackgroundStep({ character, sheet, rules, update, setChoice }) {
         </div>
       )}
       {sheet.choices.background.map((ch) => (
-        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, picks)} taken={new Set(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)).concat(sheet.languageIndexes))} />
+        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))} taken={new Set(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)).concat(sheet.languageIndexes))} />
       ))}
       <OverlapChoices step="background" sheet={sheet} setChoice={setChoice} />
       <p className="muted">Personality traits, ideals, bonds and flaws are in Details.</p>
@@ -965,6 +940,12 @@ function SpellsStep({ character, sheet, update }) {
   const { openDetails } = useUi()
   const spells = useSpellList()
   const counts = spellCounts(character, sheet)
+  const [adding, setAdding] = useState(null) // { entry, cantrip }: the list a new homebrew spell is for
+  const homebrewClasses = useHomebrewOptions('classes')
+  const [listFor, setListFor] = useState(null) // the homebrew class whose spell list is being added
+  const [expandFor, setExpandFor] = useState(null) // the class whose expanded spells are being edited
+  const [query, setQuery] = useState('') // filters every list by spell name
+  const { rules } = useCharacterRules()
   const list = character.spells.list || []
   // Clerics, druids and paladins pick their prepared spells here; a wizard's spellbook spells start unprepared.
   const spellbookOf = (classIndex) => sheet.casting.find((e) => e.classIndex === classIndex)?.spellbook
@@ -979,17 +960,33 @@ function SpellsStep({ character, sheet, update }) {
       return { ...c, spells: { ...c.spells, list: next } }
     })
   }
-  if (!sheet.casting.length) return <p className="muted">Your class doesn’t cast spells{sheet.classes.some((k) => k.def.spellcasting) ? ' yet at this level' : ''}. Spells from your race are chosen in the Race step.</p>
+  // A new spell is picked straight away when it fits the list and there's room for it.
+  const addedSpell = (spell) => {
+    const row = counts.find((x) => x.entry.classIndex === adding.entry.classIndex)
+    if (!row) return
+    const listName = (row.entry.listName || row.entry.className).toLowerCase()
+    const onList = (spell.classes || []).some((c) => String(c.name || c).toLowerCase() === listName) || row.entry.spellList?.includes(spell.name.toLowerCase())
+    const fits = !onList ? false : spell.level === 0 ? row.cantrips.need > 0 && row.cantrips.have < row.cantrips.need : row.spells.need !== null && spell.level <= row.entry.maxLevel && row.spells.have < row.spells.need
+    if (fits) toggle(spell, row.entry.classIndex, Infinity, 0)
+  }
+  if (!sheet.casting.length) return <p className="muted">Your class doesn’t cast spells{sheet.classes.some((k) => k.def.spellcasting || k.subclass?.spellcasting) ? ' yet at this level' : ''}. Spells from your race are chosen in the Race step.</p>
   if (spells.loading) return <LoadingState label="Loading spells…" />
   return (
     <div className="build-step">
+      <SearchInput value={query} onChange={setQuery} placeholder="Search spells…" />
       {counts.map(({ entry, cantrips, spells: leveled }) => {
         const k = sheet.classes.find((x) => x.index === entry.classIndex)
-        const pool = (spells.data || []).filter((s) => s.classes.includes(entry.className))
+        const q = query.trim().toLowerCase()
+        const fullPool = (spells.data || []).filter((s) => s.classes.includes(entry.listName || entry.className) || entry.spellList?.includes(s.name.toLowerCase()))
+        const pool = q ? fullPool.filter((s) => s.name.toLowerCase().includes(q)) : fullPool
         const domain = (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => s.spell.name)
         const elsewhere = spellsKnownElsewhere(sheet, entry.classIndex)
-        const section = (title, items, count, limit) => {
+        const section = (title, items, count, limit, cantrip = false) => {
           const duplicates = list.filter((x) => x.class === entry.classIndex && elsewhere.has(x.index) && items.some((s) => s.index === x.index))
+          // Spells you have here that this list doesn't offer (a deleted homebrew spell, one from
+          // another class's list, or one above your level now): shown so they can be removed.
+          // (Checked against the whole list, not the search's.)
+          const stray = list.filter((x) => x.class === entry.classIndex && (cantrip ? x.level === 0 : x.level > 0) && !fullPool.some((s) => s.index === x.index && (cantrip ? s.level === 0 : s.level > 0 && s.level <= entry.maxLevel)))
           return (
           <div className="build-choice">
             <div className="build-choice__head">
@@ -1003,13 +1000,18 @@ function SpellsStep({ character, sheet, update }) {
                 <Sparkles size={13} aria-hidden="true" /> You already know {x.name} from {elsewhere.get(x.index)}, so choose another from this list.
               </p>
             ))}
-            <div className="build-choice__options">
-              {items.map((s) => {
+            {(() => {
+              // Expanded spells (added to the list, not official) get their own group, in teal.
+              const listName = entry.listName || entry.className
+              const isExpanded = (s) => s.expanded?.includes(listName)
+              const pill = (s) => {
                 const active = list.some((x) => x.index === s.index && x.class === entry.classIndex) && !elsewhere.has(s.index)
                 const known = elsewhere.has(s.index)
+                const expandedSpell = isExpanded(s)
+                const tip = known ? `You already know this from ${elsewhere.get(s.index)}` : expandedSpell ? `${s.name}: an expanded ${listName} spell, not on the SRD list. Check with your DM.` : undefined
                 return (
-                  <span key={s.index} className={cx('build-pill', active && 'is-active', known && 'is-taken')}>
-                    <button type="button" className="build-pill__pick" aria-pressed={active} disabled={known} title={known ? `You already know this from ${elsewhere.get(s.index)}` : undefined} onClick={() => toggle(s, entry.classIndex, limit, count)}>
+                  <span key={s.index} className={cx('build-pill', active && 'is-active', known && 'is-taken', expandedSpell && 'is-expanded')}>
+                    <button type="button" className="build-pill__pick" aria-pressed={active} disabled={known} title={tip} onClick={() => toggle(s, entry.classIndex, limit, count)}>
                       {s.name}
                       {s.level > 0 && <span className="build-pill__level">{s.level}</span>}
                     </button>
@@ -1018,8 +1020,49 @@ function SpellsStep({ character, sheet, update }) {
                     </button>
                   </span>
                 )
-              })}
-            </div>
+              }
+              const official = items.filter((s) => !isExpanded(s))
+              const extra = items.filter(isExpanded)
+              return (
+                <>
+                  <div className="build-choice__options">
+                    {official.map(pill)}
+                    <button type="button" className="build-pill build-pill--new" onClick={() => setAdding({ entry, cantrip })}>
+                      <Plus size={13} aria-hidden="true" /> New {cantrip ? 'cantrip' : 'spell'}
+                    </button>
+                  </div>
+                  {extra.length > 0 && (
+                    <div className="build-expanded">
+                      <span className="build-expanded__label">
+                        <Sparkles size={12} aria-hidden="true" /> Expanded {cantrip ? 'cantrips' : 'spells'}
+                        <span className="build-expanded__note">added to the {listName} list, not in the SRD: check with your DM</span>
+                      </span>
+                      <div className="build-choice__options">{extra.map(pill)}</div>
+                    </div>
+                  )}
+                </>
+              )
+            })()}
+            {stray.length > 0 && (
+              <div className="build-stray">
+                <p className="build-choice__overlap">
+                  <Sparkles size={13} aria-hidden="true" /> {stray.length === 1 ? 'This spell isn’t' : 'These spells aren’t'} on your {entry.listName || entry.className} list (deleted, from another list, or above your level). Remove {stray.length === 1 ? 'it' : 'them'} to free the slot.
+                </p>
+                <div className="build-choice__options">
+                  {stray.map((x) => (
+                    <span key={x.index} className="build-pill is-active is-stray">
+                      <span className="build-pill__pick">
+                        {x.name}
+                        {x.level > 0 && <span className="build-pill__level">{x.level}</span>}
+                      </span>
+                      <button type="button" className="build-pill__eye" title={`Remove ${x.name}`} aria-label={`Remove ${x.name}`} onClick={() => toggle(x, entry.classIndex, limit, count)}>
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           )
         }
@@ -1030,13 +1073,37 @@ function SpellsStep({ character, sheet, update }) {
               <span className="muted">
                 Save DC {entry.dc} · attack {signed(entry.attack)} · {ABILITY_NAMES[entry.ability]}
               </span>
+              <button type="button" className="btn btn--subtle btn--sm build-class__add" title={`Spells added to the ${entry.listName || entry.className} list, like Tasha’s expanded spells`} onClick={() => setExpandFor(rules?.classes[entry.listIndex] || null)}>
+                <Sparkles size={14} /> Expanded spells
+              </button>
+              <button type="button" className="btn btn--gold btn--sm" onClick={() => setAdding({ entry, cantrip: false })}>
+                <Plus size={14} /> Add a spell
+              </button>
             </header>
-            {cantrips.need > 0 && section('Cantrips', pool.filter((s) => s.level === 0), cantrips.have, cantrips.need)}
+            {(() => {
+              // A homebrew class with no pasted spell list only offers spells that name it.
+              const own = homebrewClasses.find(entry.listIndex)
+              if (!own || own.spellList?.length) return null
+              return (
+                <div className="build-nolist">
+                  <p>
+                    You haven’t added a spell list for {own.name}, so only spells that name {own.name} in their class list are offered.
+                  </p>
+                  <button type="button" className="btn btn--gold btn--sm" onClick={() => setListFor(own)}>
+                    <Plus size={14} /> Add spell list
+                  </button>
+                </div>
+              )
+            })()}
+            {cantrips.need > 0 && section('Cantrips', pool.filter((s) => s.level === 0), cantrips.have, cantrips.need, true)}
             {leveled.need !== null && section(`${leveled.label} (up to level ${entry.maxLevel})`, pool.filter((s) => s.level > 0 && s.level <= entry.maxLevel), leveled.have, leveled.need)}
             {domain.length > 0 && <p className="muted">Always prepared from your {k.def.subclassFlavor.toLowerCase()}: {domain.join(', ')}.</p>}
           </section>
         )
       })}
+      <HomebrewOptionEditor kind="classes" open={!!listFor} editing={listFor} focus="spellList" onClose={() => setListFor(null)} />
+      <SpellListAdditions classDef={expandFor} open={!!expandFor} onClose={() => setExpandFor(null)} />
+      <HomebrewSpellEditor open={!!adding} onClose={() => setAdding(null)} initial={adding ? { classes: adding.entry.listName || adding.entry.className, ...(adding.cantrip ? { level: 'Cantrip' } : {}) } : null} onSaved={addedSpell} />
     </div>
   )
 }
@@ -1117,10 +1184,10 @@ export function BuildStep({ step, character, sheet, rules, update }) {
 /** What a step still needs, in a few words ("Roguish Archetype", "Skill proficiencies"), or '' when the step is untouched. */
 export function stepNeed(step, character, sheet) {
   if (step === 'race' && !sheet.race) return ''
-  if (step === 'race' && sheet.race.subraces?.length && !sheet.subrace) return 'Subrace'
+  if (step === 'race' && needsSubrace(sheet.race) && !sheet.subrace) return 'Subrace'
   if (step === 'class') {
     if (!sheet.classes.length) return ''
-    const k = sheet.classes.find((x) => x.def.subclassLevel && x.level >= x.def.subclassLevel && !x.subclass)
+    const k = sheet.classes.find((x) => x.def.subclassLevel && x.def.subclasses?.length && x.level >= x.def.subclassLevel && !x.subclass)
     if (k) return k.def.subclassFlavor
   }
   if (step === 'abilities' && ABILITIES.some((a) => sheet.abilities[a].base === null)) return 'Set scores'
@@ -1140,45 +1207,5 @@ export function nextOpenStep(character, sheet, from = null) {
     if (s.id !== from && !stepDone(s.id, character, sheet)) return s
   }
   return null
-}
-
-export default function Builder({ character, sheet, rules, update, step, setStep, onDone }) {
-  const props = { character, sheet, rules, update }
-  const i = STEPS.findIndex((s) => s.id === step)
-  return (
-    <div className="builder">
-      <nav className="builder__steps" aria-label="Build steps">
-        {STEPS.map((s, n) => {
-          const done = stepDone(s.id, character, sheet)
-          return (
-            <button key={s.id} type="button" className={cx('builder__step', s.id === step && 'is-active', done && 'is-done')} onClick={() => setStep(s.id)} aria-current={s.id === step ? 'step' : undefined}>
-              <span className="builder__step-mark" aria-hidden="true">
-                {done ? <Check size={13} /> : n + 1}
-              </span>
-              {s.label}
-            </button>
-          )
-        })}
-      </nav>
-      <div className="builder__body card card--pad">
-        <h2 className="section-title">{STEPS[i].label}</h2>
-        <BuildStep step={step} {...props} />
-        <footer className="builder__nav">
-          <button type="button" className="btn btn--ghost" disabled={i === 0} onClick={() => setStep(STEPS[i - 1].id)}>
-            <ArrowLeft size={16} /> Back
-          </button>
-          {i < STEPS.length - 1 ? (
-            <button type="button" className="btn btn--primary" onClick={() => setStep(STEPS[i + 1].id)}>
-              Next: {STEPS[i + 1].label} <ArrowRight size={16} />
-            </button>
-          ) : (
-            <button type="button" className="btn btn--primary" onClick={onDone}>
-              <Check size={16} /> See the sheet
-            </button>
-          )}
-        </footer>
-      </div>
-    </div>
-  )
 }
 

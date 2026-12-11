@@ -93,102 +93,7 @@
   align-self: flex-start;
 }
 
-.character-sheet__name {
-  width: 100%;
-  border: 0;
-  border-bottom: 1px dashed transparent;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 2.4rem;
-  line-height: 1.15;
-  padding: 0;
-}
-
-.character-sheet__name:hover,
-.character-sheet__name:focus {
-  outline: none;
-  border-bottom-color: var(--border-strong, var(--border));
-}
-
-.character-sheet__header {
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-/* ---------- the builder ---------- */
-
-.builder {
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-}
-
-.builder__steps {
-  position: sticky;
-  top: calc(var(--topbar-height) + 1rem);
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.builder__step {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 10px;
-  color: var(--text-muted);
-  text-align: left;
-  font-weight: 600;
-  transition: background 0.15s, color 0.15s;
-}
-
-.builder__step:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.builder__step.is-active {
-  background: var(--surface);
-  color: var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(242, 207, 114, 0.35);
-}
-
-.builder__step-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  font-size: 0.75rem;
-}
-
-.builder__step.is-done .builder__step-mark {
-  border-color: transparent;
-  background: var(--gold);
-  color: var(--surface);
-}
-
-.builder__body {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.builder__nav {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-}
+/* ---------- build steps (opened from the sheet) ---------- */
 
 .build-step {
   display: flex;
@@ -331,6 +236,22 @@
   color: var(--text);
 }
 
+/* "+ New spell" at the end of a spell list: opens the homebrew spell editor */
+.build-pill--new {
+  gap: 0.3rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px dashed var(--gold-deep);
+  background: transparent;
+  color: var(--gold-strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.build-pill--new:hover {
+  background: var(--gold-soft);
+  color: var(--gold-strong);
+}
+
 .build-pill.is-active {
   border-color: rgba(242, 207, 114, 0.7);
   background: rgb(242 207 114 / 0.16);
@@ -402,6 +323,10 @@
   align-items: flex-end;
   gap: 1rem;
   flex-wrap: wrap;
+}
+
+.build-class__add {
+  margin-left: auto;
 }
 
 .build-class__name {
@@ -1021,6 +946,23 @@ button.ps-pill__mark.is-on {
   border-radius: 8px;
 }
 
+/* Not editing numbers: the hit points open the damage / heal dialog (as in combat) */
+.ps-hp__open {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ps-hp__open:hover,
+.ps-hp__open:focus-visible {
+  background: var(--surface-2);
+  color: var(--gold);
+}
+
+.ps-hp__open.is-zero {
+  color: var(--text-faint);
+}
+
 .ps-hp--temp .ps-hp__current {
   font-size: 1.6rem;
   margin-top: 0;
@@ -1157,6 +1099,22 @@ button.ps-pill__mark.is-on {
   font: inherit;
   font-weight: 600;
   text-align: center;
+}
+
+/* Focus rings the whole coin box (the input's own outline was clipped to a stray bar) */
+.ps-coin {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ps-coin__input:focus,
+.ps-coin__input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.ps-coin:focus-within {
+  border-color: var(--gold);
+  box-shadow: var(--ring);
 }
 
 .ps-items {
@@ -1635,7 +1593,6 @@ button.ps-pill__mark.is-on {
 }
 
 @media (max-width: 860px) {
-  .builder,
   .ps-main,
   .ps-header,
   .ps-details,
@@ -1653,12 +1610,6 @@ button.ps-pill__mark.is-on {
 
   .ps-allies {
     grid-template-columns: 1fr;
-  }
-
-  .builder__steps {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
   }
 
   .ability-table__row {
@@ -1730,6 +1681,13 @@ button.ps-pill__mark.is-on {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  margin-left: 0.15rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--gold-deep);
+  border-radius: 99px;
+  background: var(--gold-soft);
+  color: var(--gold-strong);
+  font-weight: 700;
 }
 
 /* Header fields filled in by a build step */
@@ -1846,7 +1804,7 @@ button.ps-pill__mark.is-on {
 .ps-abilities.is-todo {
   margin: -0.35rem;
   padding: 0.35rem 0.35rem 0.55rem;
-  border: 1px dashed var(--gold);
+  border: 1px dashed var(--gold-deep);
   border-radius: 14px;
   box-shadow: 0 0 0 3px rgba(242, 207, 114, 0.14);
 }
@@ -2267,4 +2225,79 @@ button.ps-pill__mark.is-on {
 /* Switches in a build step keep their own width */
 .build-step > .segmented {
   align-self: flex-start;
+}
+
+/* Spells you have that the list no longer offers (deleted homebrew, another class's list) */
+.build-stray {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+
+.build-pill.is-stray {
+  border-style: dashed;
+}
+
+.build-pill.is-stray .build-pill__pick {
+  cursor: default;
+}
+
+/* A homebrew class with no spell list yet: a note and a button to add one */
+.build-nolist {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.85rem;
+  border: 1px dashed var(--gold-deep);
+  border-radius: var(--radius, 10px);
+  background: var(--gold-soft);
+}
+
+.build-nolist p {
+  flex: 1;
+  min-width: 14rem;
+  margin: 0;
+}
+
+/* An expanded spell in the spell picker (added to the class's list, not official): teal */
+.build-pill.is-expanded {
+  border-color: var(--expanded-border);
+  background: var(--expanded-soft);
+  color: var(--expanded);
+}
+
+.build-pill.is-expanded.is-active {
+  border-color: var(--expanded);
+  background: var(--expanded-soft);
+  box-shadow: inset 0 0 0 1px var(--expanded);
+  color: var(--expanded);
+}
+
+/* A spell list's expanded spells, in their own group under the official ones */
+.build-expanded {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--expanded-border);
+}
+
+.build-expanded__label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  color: var(--expanded);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.build-expanded__note {
+  color: var(--text-muted);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }

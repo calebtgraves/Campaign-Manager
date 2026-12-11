@@ -18,6 +18,7 @@ import {
   toMonsterSummary,
   toSpellSummary,
 } from '../../src/lib/api'
+import { listedClasses, spellClassesOf, withListedClasses } from '../../src/lib/library'
 import { DomainError } from './campaigns'
 
 const notFound = (what) => new DomainError(what, 404)
@@ -44,14 +45,19 @@ export async function monsterDetail(library, index) {
 export async function spellList(library) {
   const srd = await getSpellList()
   const homebrew = library.spells.map(toSpellSummary)
-  return homebrew.length ? [...srd, ...homebrew].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)) : srd
+  // Classes from the library's spell lists (a homebrew class's own list, Tasha's-style additions) join each spell's.
+  return withListedClasses(homebrew.length ? [...srd, ...homebrew].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)) : srd, library)
 }
 
 export async function spellDetail(library, index) {
+  const withLists = (spell) => {
+    const { expanded } = spellClassesOf(spell, listedClasses(library))
+    return expanded.length ? { ...spell, expandedSpellLists: expanded } : spell
+  }
   const homebrew = library.spells.find((s) => s.index === index)
-  if (homebrew) return homebrew
+  if (homebrew) return withLists(homebrew)
   try {
-    return await getSpell(index)
+    return withLists(await getSpell(index))
   } catch {
     throw notFound(`No spell “${index}”. Use search_spells to find its index.`)
   }
