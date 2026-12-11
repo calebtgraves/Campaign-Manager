@@ -77,13 +77,13 @@ export default function register({ tool, read, change }) {
   )
 
   tool(
-    'get_character',
+    'get_party_member',
     { title: 'Read a character', description: 'Everything the app keeps about one party character.', inputSchema: z.object({ campaignId, characterId: z.string() }) },
     async ({ campaignId: id, characterId }) => partyDetail(findMember(await read(id), characterId)),
   )
 
   tool(
-    'add_character',
+    'add_party_member',
     {
       write: true,
       title: 'Add a character',
@@ -99,11 +99,11 @@ export default function register({ tool, read, change }) {
   )
 
   tool(
-    'update_character',
+    'update_party_member',
     {
       write: true,
       title: 'Edit a character',
-      description: 'Changes the given fields of a party character; fields left out stay as they are. For damage and healing, update_character_hp is simpler.',
+      description: 'Changes the given fields of a party character; fields left out stay as they are. For damage and healing, update_party_member_hp is simpler.',
       inputSchema: z.object({ campaignId, characterId: z.string(), ...characterFields }),
     },
     async ({ campaignId: id, characterId, ...fields }) => {
@@ -117,13 +117,13 @@ export default function register({ tool, read, change }) {
   )
 
   tool(
-    'remove_character',
+    'remove_party_member',
     {
       write: true,
       destructive: true,
       title: 'Remove a character',
       description:
-        'Removes a character from the party for good. To keep them but leave them out of a session, use update_character with atTheTable false instead. Confirm with the DM first.',
+        'Removes a character from the party for good. To keep them but leave them out of a session, use update_party_member with atTheTable false instead. Confirm with the DM first.',
       inputSchema: z.object({ campaignId, characterId: z.string() }),
     },
     async ({ campaignId: id, characterId }) => {
@@ -136,7 +136,7 @@ export default function register({ tool, read, change }) {
   )
 
   tool(
-    'update_character_hp',
+    'update_party_member_hp',
     {
       write: true,
       title: 'Change a character’s HP',

@@ -191,7 +191,7 @@ export default function register({ tool, read, change, library }) {
       checkPartyIds(campaign, characterIds)
       const partyIds = characterIds?.length ? characterIds : null
       const levels = encounterLevels(campaign, { partyIds })
-      if (!levels.length) throw new ToolError('There are no characters to build an encounter for. Add some to the party first (add_character).')
+      if (!levels.length) throw new ToolError('There are no characters to build an encounter for. Add some to the party first (add_party_member).')
       const types = creatureTypes
       const group = generateEncounter(await monsterList(await library()), levels, { difficulty, types, maxDistinct, maxCount })
       if (!group) throw new ToolError('No combination of creatures fits. Try other creature types or a different difficulty.')
