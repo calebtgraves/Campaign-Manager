@@ -647,7 +647,8 @@ export function derive(character, rules) {
 
   /* ---------- progress ---------- */
 
-  const open = (list) => list.filter((ch) => (ch.kind === 'asi' ? !asiDone(ch.value) : ch.picks.length < Math.min(ch.choose, ch.from.length)))
+  // A feat's spell choice has no options here (the builder fills them from the spell list), so it's open until all are picked.
+  const open = (list) => list.filter((ch) => (ch.kind === 'asi' ? !asiDone(ch.value) : ch.picks.length < (ch.spellFrom ? ch.choose : Math.min(ch.choose, ch.from.length))))
   const abilitiesSet = ABILITIES.every((a) => abilities[a].base !== null)
   const progress = {
     race: !!race && (!needsSubrace(race) || !!subrace) && open(choices.race).length === 0,

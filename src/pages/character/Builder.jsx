@@ -33,6 +33,9 @@ import HomebrewOptionEditor from '../../components/HomebrewOptionEditor'
 import { SpellListAdditions } from '../../components/SpellListEditor'
 import { useHomebrewOptions, useLibrary } from '../../state/LibraryContext'
 import { DeclinedMark, useDeclined } from './declined'
+import { equipmentChoicesOf, gpToCoins, kitOf, spellCounts, spellsKnownElsewhere, STARTING_WEALTH, withOverlaps, withSpellToggled } from '../../lib/characterBuild'
+
+export { spellCounts, spellsKnownElsewhere }
 import { useCharacterRules } from '../../state/useCharacterRules'
 import { Field, LoadingState, SearchInput, Segmented, Stepper } from '../../components/ui'
 
@@ -152,13 +155,6 @@ function ChoiceList({ choice, onChange, detailsOf, taken = new Set() }) {
  * Lists from other steps that this step's choices overlap (Acolyte gives Insight, which the
  * rogue's list had picked): shown here too, so the player re-picks right where it happened.
  */
-/**
- * Picks to store for a list: the new picks plus the overlapping ones still waiting for a
- * replacement. Derive drops overlaps from the list's picks; storing them keeps the overlap known
- * (and its list reopened) until every one has been replaced, not just the first.
- */
-const withOverlaps = (ch, picks) => [...picks, ...(ch.overlaps || []).slice(0, Math.max(0, ch.choose - picks.length)).map((o) => o.index)]
-
 function OverlapChoices({ step, sheet, setChoice }) {
   const reopened = Object.values(sheet.choices)
     .flat()
@@ -861,55 +857,8 @@ function BackgroundStep({ character, sheet, rules, update, setChoice }) {
 
 /* ---------- equipment ---------- */
 
-/** Every starting-equipment choice from the class (first class only) and background. */
-function equipmentChoicesOf(sheet) {
-  const first = sheet.classes[0]
-  const bg = sheet.background && !sheet.background.custom ? sheet.background : null
-  // Each entry and choice says where it comes from: "Wizard" or "Acolyte background".
-  const classFrom = first ? first.def.name : ''
-  const bgFrom = bg ? `${bg.name} background` : ''
-  const fixed = [...(first?.def.equipment || []).map((e) => ({ ...e, from: classFrom })), ...(bg?.equipment || []).map((e) => ({ ...e, from: bgFrom }))]
-  const choices = [...(first?.def.equipmentChoices || []).map((c) => ({ ...c, from: classFrom })), ...(bg?.equipmentChoices || []).map((c) => ({ ...c, from: bgFrom }))]
-  return { fixed, choices }
-}
-
-/** The items a set of equipment picks adds up to: [{ index, name, count }]. */
-function kitOf(character, sheet) {
-  const { fixed, choices } = equipmentChoicesOf(sheet)
-  const items = [...fixed]
-  for (const ch of choices) {
-    const pick = character.choices[`equip:${ch.id}`] || {}
-    const option = ch.options[pick.option ?? 0]
-    if (!option) continue
-    option.forEach((entry, j) => {
-      if (entry.pick) {
-        for (const index of pick.picks?.[j] || []) {
-          const o = entry.pick.from.find((x) => x.index === index)
-          if (o) items.push({ index: o.index, name: o.name, count: 1 })
-        }
-      } else items.push(entry)
-    })
-  }
-  return items
-}
-
-/**
- * Starting wealth by class (Player's Handbook, chapter 5): [d4s to roll, multiplier] in gp.
- * Buying gear with it replaces both the class and the background equipment. Classes not listed
- * (homebrew) just type in their gold.
- */
-const STARTING_WEALTH = {
-  barbarian: [2, 10], bard: [5, 10], cleric: [5, 10], druid: [2, 10], fighter: [5, 10], monk: [5, 1],
-  paladin: [5, 10], ranger: [5, 10], rogue: [4, 10], sorcerer: [3, 10], warlock: [4, 10], wizard: [4, 10],
-}
 const wealthText = ([n, times]) => `${n}d4${times > 1 ? ` × ${times}` : ''} gp`
 const gpText = (gp) => `${Math.round(gp * 100) / 100} gp`
-/** Gold as coins: 12.37 gp -> { gp: 12, sp: 3, cp: 7 }. */
-const gpToCoins = (gp) => {
-  const cp = Math.max(0, Math.round(gp * 100))
-  return { gp: Math.floor(cp / 100), sp: Math.floor((cp % 100) / 10), cp: cp % 10 }
-}
-
 /** An equipment pack (Explorer's Pack…): its contents are shown with it. */
 const isPack = (entry) => !entry.pick && /-pack$/.test(entry.index || '')
 
@@ -1124,32 +1073,6 @@ function EquipmentStep({ character, sheet, update, setChoice }) {
 
 /* ---------- spells ---------- */
 
-/** For each spellcasting class: how many cantrips and spells it needs and has. */
-/**
- * Spells a class already has from elsewhere, index -> where from: a race's cantrip (High Elf
- * Cantrip) and the class's subclass spells, which are always prepared. Picking one again in the
- * class's list would waste a pick, so they're greyed out there, and a duplicate doesn't count.
- */
-export function spellsKnownElsewhere(sheet, classIndex) {
-  const known = new Map()
-  for (const ch of sheet.choices.race) if (ch.kind === 'spell') for (const pick of ch.picks) known.set(pick, ch.label)
-  const k = sheet.classes.find((x) => x.index === classIndex)
-  for (const s of k?.subclass?.spells || []) if (!s.level || s.level <= k.level) known.set(s.spell.index, `your ${k.subclass.name} (always prepared)`)
-  return known
-}
-
-export function spellCounts(character, sheet) {
-  return sheet.casting.map((e) => {
-    const elsewhere = spellsKnownElsewhere(sheet, e.classIndex)
-    const mine = character.spells.list?.filter((s) => s.class === e.classIndex && !elsewhere.has(s.index)) || []
-    const cantrips = mine.filter((s) => s.level === 0).length
-    const leveled = mine.filter((s) => s.level > 0).length
-    const level = sheet.classes.find((k) => k.index === e.classIndex)?.level || 1
-    const need = e.spellbook ? 6 + 2 * (level - 1) : e.known ?? e.prepared
-    return { entry: e, cantrips: { have: cantrips, need: e.cantrips }, spells: { have: leveled, need, label: e.spellbook ? 'In your spellbook' : e.known !== null ? 'Spells known' : 'Prepared each day' } }
-  })
-}
-
 function SpellsStep({ character, sheet, update }) {
   const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails } = useUi()
@@ -1162,18 +1085,11 @@ function SpellsStep({ character, sheet, update }) {
   const [query, setQuery] = useState('') // filters every list by spell name
   const { rules } = useCharacterRules()
   const list = character.spells.list || []
-  // Clerics, druids and paladins pick their prepared spells here; a wizard's spellbook spells start unprepared.
-  const spellbookOf = (classIndex) => sheet.casting.find((e) => e.classIndex === classIndex)?.spellbook
   const toggle = (spell, classIndex, limit, have) => {
     const has = list.some((s) => s.index === spell.index && s.class === classIndex)
     if (!has && have >= limit) return
-    const elsewhere = spellsKnownElsewhere(sheet, classIndex)
-    update((c) => {
-      // A replacement pick also drops the duplicate it replaces (same level, known elsewhere).
-      const current = (c.spells.list || []).filter((s) => has || !(s.class === classIndex && elsewhere.has(s.index) && (s.level === 0) === (spell.level === 0)))
-      const next = has ? current.filter((s) => !(s.index === spell.index && s.class === classIndex)) : [...current, { index: spell.index, name: spell.name, level: spell.level, class: classIndex, prepared: spell.level > 0 && !spellbookOf(classIndex) }]
-      return { ...c, spells: { ...c.spells, list: next } }
-    })
+    // A replacement pick also drops the duplicate it replaces (same level, known elsewhere).
+    update((c) => withSpellToggled(c, sheet, spell, classIndex))
   }
   // A new spell is picked straight away when it fits the list and there's room for it.
   const addedSpell = (spell) => {

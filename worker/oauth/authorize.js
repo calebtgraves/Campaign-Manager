@@ -102,8 +102,8 @@ function consentPage(details, handle, user) {
       <input type="hidden" name="handle" value="${escape(handle)}">
       ${offline}
       <ul class="grants">
-        <li><span class="tick">✓</span> Read your campaigns: party, NPCs, journal and more</li>
-        <li><label><input type="checkbox" name="write" checked> Make changes: roll and edit NPCs, write in the journal, move the clock, change HP</label></li>
+        <li><span class="tick">✓</span> Read your campaigns, characters and homebrew</li>
+        <li><label><input type="checkbox" name="write" checked> Make changes: roll and edit NPCs, write in the journal, move the clock, change HP, build characters and homebrew</label></li>
       </ul>
       <div class="actions">
         <button class="btn" name="decision" value="deny">Deny</button>

@@ -1,6 +1,6 @@
 /**
  * The MCP server: tools an AI assistant can call to work with the signed-in
- * DM's campaigns. Built fresh for each request (stateless) for one user.
+ * DM's campaigns, and their own player characters and homebrew. Built fresh for each request (stateless) for one user.
  *
  * Every tool goes through the domain layer (worker/domain), so access checks
  * and section versioning are the same as for the app. Changes use the shared
@@ -19,6 +19,8 @@ import { DomainError, loadCampaign, mutateCampaign } from '../domain/campaigns'
 import { loadLibrary, mutateLibrary } from '../domain/library'
 import { ToolError } from './shared'
 import registerCampaigns from './tools/campaigns'
+import registerCharacterOptions from './tools/characterOptions'
+import registerCharacters from './tools/characters'
 import registerCombat from './tools/combat'
 import registerCompendium from './tools/compendium'
 import registerEncounters from './tools/encounters'
@@ -37,7 +39,8 @@ Start with list_campaigns to get a campaignId; almost every other tool needs one
 Inputs with a fixed set of options list them; use only those values and types. Look things up rather than guessing ids: stat blocks, spells and items have indexes or ids from the search tools; party members, NPCs, encounters, combatants and loot piles have ids from their list tools.
 The DM rolls physical dice at the table, so ask for their rolls (initiative, damage) when it matters; the app's own rolls (initiative for creatures, loot, NPCs, random encounters) are used where the app would roll.
 NPCs are rolled from the app's tables (generate_npc), never invented, unless the DM asks you to write one with create_npc.
-Changes appear in the DM's open app within a few seconds.`
+The user may also be a player: their own player characters (list_characters) are built as in the app's character builder. create_character makes a blank one; then set its race, class, ability scores and background, make the choices those open (get_character_choices, make_character_choices, set_ability_score_improvement), starting equipment, spells and details. The app works every number out from the choices, so don't type numbers over (set_character_overrides) unless the player asks. Homebrew races, subraces, classes, subclasses, backgrounds and feats are saved with the save_homebrew_* tools (pasted text and/or fields) and work for every character; DMs' shared homebrew shows up for the players in their campaigns.
+Changes appear in the user's open app within a few seconds.`
 
 /* ---------- result helpers ---------- */
 
@@ -47,7 +50,7 @@ const failure = (message) => ({ content: [{ type: 'text', text: message }], isEr
 export function buildMcpServer({ env, origin, userId, scopes }) {
   const db = env.DB
   const canWrite = scopes.includes(SCOPES.write)
-  const server = new McpServer({ name: 'campaign-codex', version: '0.2.0' }, { instructions: INSTRUCTIONS })
+  const server = new McpServer({ name: 'campaign-codex', version: '0.3.0' }, { instructions: INSTRUCTIONS })
 
   /**
    * Registers a tool whose handler returns plain data; errors become readable tool errors.
@@ -101,6 +104,8 @@ export function buildMcpServer({ env, origin, userId, scopes }) {
   registerLoot(ctx)
   registerHomebrew(ctx)
   registerCompendium(ctx)
+  registerCharacters(ctx)
+  registerCharacterOptions(ctx)
 
   return server
 }

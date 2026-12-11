@@ -90,6 +90,27 @@ export async function saveCharacter(db, userId, id, { name, data, baseVersion } 
   return { saved: meta.changes === 1, character: await getCharacter(db, userId, id) }
 }
 
+/**
+ * Read-modify-write with retries, like mutateCampaign (for the MCP tools): fn(character) returns
+ * the next character ({ name, ...data }), or { character, result }. fn may run more than once if
+ * the player's open sheet saves at the same moment; only the last run is saved and its result
+ * returned. Returns { character, result }.
+ */
+export async function mutateCharacter(db, userId, id, fn) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * (15 + Math.random() * 35)))
+    const current = await getCharacter(db, userId, id)
+    const out = await fn(current)
+    const wrapped = out && out.character && 'result' in out
+    const next = wrapped ? out.character : out
+    const result = wrapped ? out.result : undefined
+    if (!next || next === current) return { character: current, result }
+    const { saved, character } = await saveCharacter(db, userId, id, { name: next.name, data: next, baseVersion: current.version })
+    if (saved) return { character, result }
+  }
+  throw new DomainError('This character is being changed too quickly elsewhere. Try again in a moment.', 409)
+}
+
 export async function deleteCharacter(db, userId, id) {
   await ownedRow(db, userId, id)
   await db.prepare('DELETE FROM "character" WHERE "id" = ? AND "ownerId" = ?').bind(id, userId).run()

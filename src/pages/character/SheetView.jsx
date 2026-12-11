@@ -30,6 +30,7 @@ import HpDialog from '../../components/HpDialog'
 import LevelUp, { canLevelUp } from './LevelUp'
 import { useLibrary } from '../../state/LibraryContext'
 import { useBigNumber } from '../../state/usePlayerSettings'
+import { withHpChange } from '../../lib/characterBuild'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
 import { SECTION_NOUNS } from '../../lib/library'
 
@@ -357,25 +358,6 @@ function SavesAndSkills({ character, sheet, update, numProps, build }) {
       </Box>
     </div>
   )
-}
-
-/**
- * Damage, healing or temp HP on a character, the way the combat tracker does it: damage
- * comes off temp HP first; damage at 0 HP is a failed death save; healing from 0 clears
- * the death saves; temp HP replaces what's there.
- */
-function withHpChange(x, maxHp, mode, value) {
-  const current = x.hp.current ?? maxHp
-  if (mode === 'temp') return { ...x, hp: { ...x.hp, temp: value } }
-  if (mode === 'heal') {
-    const hp = Math.min(maxHp, current + value)
-    return { ...x, hp: { ...x.hp, current: hp }, deathSaves: current === 0 && hp > 0 ? { successes: 0, failures: 0 } : x.deathSaves }
-  }
-  const temp = x.hp.temp || 0
-  const absorbed = Math.min(temp, value)
-  const hp = Math.max(0, current - (value - absorbed))
-  const deathSaves = current === 0 && value > absorbed ? { ...x.deathSaves, failures: Math.min(3, (x.deathSaves.failures || 0) + 1) } : x.deathSaves
-  return { ...x, hp: { ...x.hp, current: hp, temp: temp - absorbed }, deathSaves }
 }
 
 function Combat({ character, sheet, update, numProps }) {
