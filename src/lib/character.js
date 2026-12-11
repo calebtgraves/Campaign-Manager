@@ -16,6 +16,7 @@
  *   hp:         { current, temp, rolls: { 'class:level': hp rolled for that level } (missing: the average) }
  *   hitDiceUsed, deathSaves, conditions, spells, inventory, coins, resources (uses of limited features)
  *   xp, details (alignment, personality, appearance, backstory…), notes
+ *   extraFeats: [{ id, index, name, source }] feats given outside an Ability Score Improvement
  */
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha']
@@ -49,6 +50,8 @@ export function newCharacterData() {
     notes: '',
     extraProficiencies: [], // typed in by the player (from a feat, training, the DM…)
     extraLanguages: [],
+    ammo: {}, // ammunition left for a weapon with no matching ammunition in the inventory: { [inventory id]: n }
+    extraFeats: [], // feats not from an Ability Score Improvement (a variant race, a DM's gift): [{ id, index, name, source }]
   }
 }
 
@@ -82,6 +85,8 @@ export function migrateCharacterData(data) {
     notes: typeof d.notes === 'string' ? d.notes : '',
     extraProficiencies: arr(d.extraProficiencies).filter((x) => typeof x === 'string'),
     extraLanguages: arr(d.extraLanguages).filter((x) => typeof x === 'string'),
+    ammo: obj(d.ammo) || {},
+    extraFeats: arr(d.extraFeats).filter((f) => f && typeof f === 'object' && typeof f.index === 'string' && f.id),
   }
 }
 
@@ -111,4 +116,40 @@ export function characterTagline(c) {
   const classes = c.classes.map((k) => (c.classes.length > 1 ? `${k.name} ${k.level}` : k.name)).join(' / ')
   const level = characterLevel(c)
   return [level ? `Level ${level}` : '', race, classes].filter(Boolean).join(' ')
+}
+
+/* ---------- export / import ---------- */
+
+export const CHARACTER_FILE_KIND = 'campaign-codex-character'
+
+/**
+ * A character as a self-contained file: its data, plus the homebrew it uses (any library
+ * entry whose index appears in it: race, class, subclass, background, feats, spells), so it
+ * can be imported into another account. The id, version and campaign stay behind.
+ */
+export function characterFile(character, library = {}) {
+  const { id: _id, version: _version, campaignId: _campaignId, createdAt: _createdAt, updatedAt: _updatedAt, ...data } = character
+  const text = JSON.stringify(data)
+  const homebrew = {}
+  for (const [section, entries] of Object.entries(library)) {
+    if (section === 'items' || !Array.isArray(entries)) continue // inventory entries carry their own numbers
+    const used = entries.filter((e) => e?.index && text.includes(`"${e.index}"`))
+    if (used.length) homebrew[section] = used
+  }
+  return { kind: CHARACTER_FILE_KIND, version: 1, exportedAt: new Date().toISOString(), character: data, homebrew }
+}
+
+/** Reads a character file. Throws a readable error if it isn't one. Returns { character, homebrew }. */
+export async function readCharacterFile(file) {
+  let data
+  try {
+    data = JSON.parse(await file.text())
+  } catch {
+    throw new Error('That file isn’t valid JSON')
+  }
+  const character = data?.kind === CHARACTER_FILE_KIND ? data.character : null
+  if (!character || typeof character !== 'object' || Array.isArray(character)) throw new Error('That isn’t a Campaign Codex character file')
+  const name = typeof character.name === 'string' && character.name.trim() ? character.name.trim().slice(0, MAX_CHARACTER_NAME) : 'Imported character'
+  const homebrew = data.homebrew && typeof data.homebrew === 'object' && !Array.isArray(data.homebrew) ? data.homebrew : {}
+  return { character: { ...migrateCharacterData(character), name }, homebrew }
 }

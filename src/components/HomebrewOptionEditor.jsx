@@ -6,8 +6,8 @@
  * builder and the Character Options page pick it up.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardPaste, Copy, PenLine, Plus, Save, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
-import { ABILITIES } from '../lib/character'
+import { ClipboardPaste, Copy, PenLine, Plus, Save, Trash2, TriangleAlert, Wand2, X } from 'lucide-react'
+import { ABILITIES, ABILITY_NAMES } from '../lib/character'
 import {
   abilityOptions,
   backgroundFromForm,
@@ -32,8 +32,11 @@ import {
   thirdCasterRows,
   subclassFromForm,
   subclassToForm,
+  USES_PREVIEW,
 } from '../lib/characterOptionForms'
 import { parseOption } from '../lib/characterOptionParser'
+import { featureUses } from '../lib/featureUses'
+import { featEffects } from '../lib/featEffects'
 import { backgroundDetails, classDetails, featDetails, raceDetails, subclassDetails, subraceDetails } from '../lib/characterOptions'
 import { useUi } from '../state/UiContext'
 import { useHomebrewOptions } from '../state/LibraryContext'
@@ -158,7 +161,7 @@ function Entries({ value, onChange, noun, withLevel = false }) {
 
 /* ---------- the form for each kind ---------- */
 
-function FeatForm({ form, set }) {
+function FeatForm({ form, set, rules }) {
   return (
     <>
       <Group label="Ability score prerequisites">
@@ -170,7 +173,139 @@ function FeatForm({ form, set }) {
       <Field label="What it does" hint="Blank lines start new paragraphs. Markdown works (lists, bold, tables).">
         <textarea className="textarea homebrew-section homebrew-section--tall" value={form.desc} onChange={(e) => set({ desc: e.target.value })} />
       </Field>
+      <FeatUses form={form} set={set} />
+      <Group label="Ability score increase (optional)" hint="Pick one ability, or several for the player to choose one of. Leave empty to read it from the text.">
+        <ChipGroup size="sm" options={ABILITIES.map((a) => ({ value: a, label: ABILITY_NAMES[a] }))} value={form.abilityFrom || []} onChange={(abilityFrom) => set({ abilityFrom })} />
+        {(form.abilityFrom || []).length > 0 && (
+          <Segmented value={Number(form.abilityAmount) || 1} onChange={(abilityAmount) => set({ abilityAmount })} label="Increase by" options={[{ value: 1, label: '+1' }, { value: 2, label: '+2' }]} />
+        )}
+      </Group>
+      <div className="ho-uses">
+        <Field label="Skill proficiencies of your choice" hint="Leave empty to read it from the text.">
+          <input className="input ho-uses__input" inputMode="numeric" value={form.skillCount ?? ''} placeholder={String(featEffects({ desc: form.desc }).skills || 0)} onChange={(e) => set({ skillCount: e.target.value.replace(/[^0-9]/g, '') })} />
+        </Field>
+        <Field label="Expertise of your choice" hint="Doubles proficiency in skills they already have.">
+          <input className="input ho-uses__input" inputMode="numeric" value={form.expertiseCount ?? ''} placeholder={String(featEffects({ desc: form.desc }).expertise || 0)} onChange={(e) => set({ expertiseCount: e.target.value.replace(/[^0-9]/g, '') })} />
+        </Field>
+      </div>
+      <Group label="Spells">
+        <Segmented
+          value={form.spellsMode || (form.spells?.length ? 'fixed' : 'none')}
+          onChange={(spellsMode) => set({ spellsMode })}
+          label="Spells"
+          options={[{ value: 'none', label: 'None' }, { value: 'fixed', label: 'Specific spells' }, { value: 'choose', label: 'Chosen from a list' }]}
+        />
+      </Group>
+      {(form.spellsMode || (form.spells?.length ? 'fixed' : 'none')) === 'fixed' && <FeatSpells form={form} set={set} />}
+      {form.spellsMode === 'choose' && <FeatSpellChoice form={form} set={set} rules={rules} />}
     </>
+  )
+}
+
+const SPELL_LEVEL_OPTIONS = ['Cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'].map((label, value) => ({ value, label }))
+
+/** Spells the player picks from a class's list (Magic Initiate): which lists, then how many of each level. */
+function FeatSpellChoice({ form, set, rules }) {
+  const picks = form.spellPicks || []
+  const setPick = (i, patch) => set({ spellPicks: picks.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
+  return (
+    <>
+      <Group label="From which class lists" hint="With more than one, the player chooses one list.">
+        <ChipGroup size="sm" options={(rules?.list.classes || []).map((k) => ({ value: k.index, label: k.name }))} value={form.spellLists || []} onChange={(spellLists) => set({ spellLists })} />
+      </Group>
+      <Group label="Spells to choose">
+        {picks.map((p, i) => (
+          <div key={i} className="row">
+            <input className="input ho-uses__input" inputMode="numeric" aria-label="How many" value={p.count} onChange={(e) => setPick(i, { count: e.target.value.replace(/[^0-9]/g, '') })} />
+            <Autocomplete label="Spell level" value={Number(p.level) || 0} options={SPELL_LEVEL_OPTIONS} onChange={(level) => setPick(i, { level: Number(level) })} />
+            <button type="button" className="btn btn--ghost btn--icon" aria-label="Remove" onClick={() => set({ spellPicks: picks.filter((_, j) => j !== i) })}>
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+        <button type="button" className="btn btn--subtle btn--sm" onClick={() => set({ spellPicks: [...picks, { level: 1, count: 1 }] })}>
+          <Plus size={14} /> Add spells to choose
+        </button>
+      </Group>
+    </>
+  )
+}
+
+/** Spells the feat gives the character (always known; shown on the spell page). */
+function FeatSpells({ form, set }) {
+  const { openDetails } = useUi()
+  const all = useSpellList().data || []
+  const list = form.spells || []
+  const options = all.filter((sp) => !list.some((x) => x.index === sp.index)).map((sp) => ({ value: sp.index, label: sp.name, meta: sp.level ? `Level ${sp.level}` : 'Cantrip' }))
+  return (
+    <Group label="Spells it gives (optional)">
+      {list.length > 0 && (
+        <div className="chip-group">
+          {list.map((sp) => (
+            <span key={sp.index} className="ho-spell-chip">
+              <button type="button" className="ho-spell-chip__name" title={`Read ${sp.name}`} onClick={() => openDetails({ type: 'spell', index: sp.index, name: sp.name })}>
+                {sp.name}
+              </button>
+              <button type="button" className="ho-spell-chip__remove" aria-label={`Remove ${sp.name}`} onClick={() => set({ spells: list.filter((x) => x.index !== sp.index) })}>
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <Autocomplete
+        label="Add a spell"
+        value=""
+        placeholder="Add a spell"
+        options={options}
+        onChange={(index) => {
+          const sp = all.find((x) => x.index === index)
+          if (sp) set({ spells: [...list, { index: sp.index, name: sp.name, level: sp.level ?? 0 }] })
+        }}
+      />
+    </Group>
+  )
+}
+
+const RESETS = [
+  { value: 'short', label: 'Short rest' },
+  { value: 'long', label: 'Long rest' },
+]
+
+/**
+ * How many times the feat can be used before a rest (a tracker beside it on the sheet).
+ * Until a number is typed it shows what the text gives, and the sheet keeps reading the text.
+ */
+function FeatUses({ form, set }) {
+  const [draft, setDraft] = useState(null) // what's typed, kept while the box has focus (an emptied box would show the text's number again)
+  const usesMax = String(form.usesMax ?? '')
+  const fromText = featureUses(form.desc, USES_PREVIEW)
+  // Uses that change with the character (a modifier, proficiency bonus, level) can't be shown as one number
+  const varies = fromText && featureUses(form.desc, { mod: () => 3, profBonus: 4, level: 9, classLevel: () => 9 })?.max !== fromText.max
+  const byHand = usesMax.trim() !== ''
+  const shown = byHand ? usesMax : fromText && !varies ? String(fromText.max) : ''
+  const reset = form.usesReset || fromText?.reset || 'long'
+  const hint = byHand
+    ? 'Set by hand. 0 means no tracker.'
+    : !fromText
+      ? 'The text doesn’t say. Type a number to give it a tracker.'
+      : varies
+        ? 'From the text: it changes with the character (a modifier or level). Type a number to fix it.'
+        : 'From the text. Type a number to change it.'
+  return (
+    <div className="ho-uses">
+      <Field label="Uses" hint={hint}>
+        <input className="input ho-uses__input" inputMode="numeric" value={draft ?? shown} placeholder={varies ? 'Varies' : 'None'} aria-label="Uses" onBlur={() => setDraft(null)} onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ''); setDraft(v); set({ usesMax: v }) }} />
+      </Field>
+      <Field label="Comes back after a">
+        <Segmented value={reset} onChange={(v) => set({ usesReset: v, usesMax: byHand ? usesMax : fromText && !varies ? String(fromText.max) : usesMax })} label="Comes back after a" options={RESETS} />
+      </Field>
+      {byHand && (
+        <button type="button" className="link-button ho-uses__reset" onClick={() => set({ usesMax: '', usesReset: '' })}>
+          Use the text instead
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -760,7 +895,7 @@ export default function HomebrewOptionEditor({ kind, open, onClose, editing = nu
           <Field label="Name">
             <input className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder={`Name your ${noun.one}`} autoFocus />
           </Field>
-          {kind === 'feats' && <FeatForm form={form} set={set} />}
+          {kind === 'feats' && <FeatForm form={form} set={set} rules={rules} />}
           {kind === 'backgrounds' && <BackgroundForm form={form} set={set} rules={rules} />}
           {(kind === 'races' || kind === 'subraces') && <RaceForm form={form} set={set} rules={rules} subrace={kind === 'subraces'} />}
           {kind === 'classes' && <ClassForm form={form} set={set} rules={rules} />}

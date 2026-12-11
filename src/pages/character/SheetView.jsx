@@ -15,8 +15,8 @@
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
 import { useState } from 'react'
-import { ArrowRight, Check, Eye, Hammer, Pencil, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
-import { ABILITIES, ABILITY_NAMES, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
+import { ArrowRight, ArrowUpCircle, Check, Download, Eye, Hammer, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { ABILITIES, ABILITY_NAMES, characterFile, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
 import { COINS } from '../../lib/loot'
@@ -27,6 +27,8 @@ import { RollChip } from '../../components/Rollable'
 import { ItemPicker } from '../../components/Pickers'
 import { Modal } from '../../components/ui'
 import HpDialog from '../../components/HpDialog'
+import LevelUp, { canLevelUp } from './LevelUp'
+import { useLibrary } from '../../state/LibraryContext'
 import { useBigNumber } from '../../state/usePlayerSettings'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
 
@@ -440,6 +442,45 @@ function Combat({ character, sheet, update, numProps }) {
   )
 }
 
+// The ammunition a weapon fires, by the weapon's name, and how to spot it in the inventory.
+const AMMO_KINDS = [
+  { weapon: /crossbow/i, item: /\bbolts?\b/i },
+  { weapon: /bow/i, item: /\barrows?\b/i },
+  { weapon: /sling/i, item: /\bbullets?\b/i },
+  { weapon: /blowgun/i, item: /\bneedles?\b/i },
+]
+const AMMO_ANY = /\b(arrows?|bolts?|bullets?|needles?|ammunition)\b/i
+
+/** The inventory entry holding a weapon's ammunition, if there is one. */
+function ammoItemFor(weapon, inventory) {
+  const kind = AMMO_KINDS.find((k) => k.weapon.test(weapon.name))
+  const test = kind ? kind.item : AMMO_ANY
+  return inventory.find((it) => it.id !== weapon.id && !it.damage && test.test(it.name)) || null
+}
+
+/** Ammunition left for a weapon: the matching inventory entry's count, or a count kept for the weapon itself. */
+function AmmoCounter({ weapon, character, update }) {
+  const item = ammoItemFor(weapon, character.inventory)
+  const left = item ? Number(item.count) || 0 : Number(character.ammo?.[weapon.id]) || 0
+  const set = (n) => {
+    const v = Math.max(0, n)
+    update((c) =>
+      item
+        ? { ...c, inventory: c.inventory.map((it) => (it.id === item.id ? { ...it, count: v } : it)) }
+        : { ...c, ammo: { ...(c.ammo || {}), [weapon.id]: v } },
+    )
+  }
+  return (
+    <span className="ps-ammo" title={item ? `${item.name} in your equipment` : 'Ammunition left'}>
+      <span className="ps-ammo__label">{item ? item.name : 'Ammo'}</span>
+      <input className="ps-ammo__input" inputMode="numeric" aria-label={`${weapon.name} ammunition`} value={left} onChange={(e) => set(Number(e.target.value.replace(/\D/g, '')) || 0)} />
+      <button type="button" className="ps-ammo__use" disabled={!left} onClick={() => set(left - 1)} aria-label={`Use one ${item ? item.name : 'ammunition'}`}>
+        −1
+      </button>
+    </span>
+  )
+}
+
 function Attacks({ character, sheet, update }) {
   return (
     <Box label="Attacks & spellcasting" className="ps-attacks">
@@ -454,7 +495,10 @@ function Attacks({ character, sheet, update }) {
         <tbody>
           {sheet.attacks.map((at) => (
             <tr key={at.id}>
-              <td>{at.name}</td>
+              <td>
+                {at.name}
+                {at.properties.some((p) => /ammunition/i.test(p)) && <AmmoCounter weapon={character.inventory.find((it) => it.id === at.id) || at} character={character} update={update} />}
+              </td>
               <td>
                 <RollChip notation={d20(at.toHit)} label={`${at.name} attack`}>
                   {signed(at.toHit)}
@@ -535,44 +579,94 @@ function Equipment({ character, sheet, update, build }) {
   )
 }
 
+/** A limited-use tracker: bubbles for a few uses, or a number for a pool of points (or many uses). */
+function Tracker({ r, used, setUsed }) {
+  if (r.pool || r.max > 12) {
+    return (
+      <span className="ps-pool">
+        <input className="ps-pool__input" inputMode="numeric" aria-label={`${r.label} left`} value={r.max - used} onChange={(e) => setUsed(Math.max(0, r.max - (Number(e.target.value.replace(/\D/g, '')) || 0)))} />
+        <span className="muted">/ {r.max}</span>
+      </span>
+    )
+  }
+  return <Uses max={r.max} used={used} label={r.label} onChange={setUsed} />
+}
+
 function Features({ sheet, character, update, build }) {
-  const { openDetails } = useUi()
-  const featureTodo = sheet.todo.find((ch) => ['feature', 'trait', 'spell'].includes(ch.kind)) || (!sheet.progress.class && sheet.classes.length > 0 && !sheet.todo.some((ch) => ch.step === 'class') ? { step: 'class' } : null)
+  const { openDetails, confirm } = useUi()
+  // Taking a feat off: one given outside an improvement just goes; one taken at an Ability Score
+  // Improvement leaves that improvement open again (the sheet then asks for scores or another feat).
+  const removeFeat = async (f) => {
+    const extra = f.featHost.startsWith('extra-feat:')
+    const ok = await confirm({
+      title: `Remove ${f.name}?`,
+      message: extra
+        ? 'Its effects come off your sheet.'
+        : `Its effects come off your sheet, and your ${f.asiLabel || 'Ability Score Improvement'} is open again: choose ability scores or another feat.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    })
+    if (!ok) return
+    update((c) =>
+      extra
+        ? { ...c, extraFeats: (c.extraFeats || []).filter((x) => `extra-feat:${x.id}` !== f.featHost) }
+        : { ...c, choices: Object.fromEntries(Object.entries(c.choices).filter(([id]) => id !== f.featHost)) },
+    )
+  }
+  const featureTodo = sheet.todo.find((ch) => ['feature', 'trait', 'spell'].includes(ch.kind) || ch.step === 'feats') || (!sheet.progress.class && sheet.classes.length > 0 && !sheet.todo.some((ch) => ch.step === 'class') ? { step: 'class' } : null)
   const used = (key) => Number(character.resources?.[key]) || 0
   const setUsed = (key, n) => update((x) => ({ ...x, resources: { ...x.resources, [key]: n } }))
+  const byFeature = new Map(sheet.resources.filter((r) => r.feature).map((r) => [r.feature, r]))
+  const shown = new Set(sheet.features.map((f) => `${f.kind}:${f.index}`))
+  const loose = sheet.resources.filter((r) => !r.feature || !shown.has(r.feature))
   return (
     <Box label="Features & traits" className="ps-features" onEdit={() => build.open(featureTodo?.step || 'class')} todo={featureTodo && (featureTodo.label || stepNeed('class', character, sheet))}>
-      {sheet.resources.length > 0 && (
+      {/* Trackers without a feature of their own to sit beside */}
+      {loose.length > 0 && (
         <div className="ps-resources">
-          {sheet.resources.map((r) => (
+          {loose.map((r) => (
             <div key={r.id} className="ps-tracker">
               <span>
                 {r.label} <span className="muted">({r.reset} rest)</span>
               </span>
-              {r.max > 12 ? (
-                <span className="ps-pool">
-                  <input className="ps-pool__input" inputMode="numeric" aria-label={`${r.label} left`} value={r.max - used(r.id)} onChange={(e) => setUsed(r.id, Math.max(0, r.max - (Number(e.target.value.replace(/\D/g, '')) || 0)))} />
-                  <span className="muted">of {r.max}</span>
-                </span>
-              ) : (
-                <Uses max={r.max} used={used(r.id)} label={r.label} onChange={(n) => setUsed(r.id, n)} />
-              )}
+              <Tracker r={r} used={used(r.id)} setUsed={(n) => setUsed(r.id, n)} />
             </div>
           ))}
         </div>
       )}
       <ul className="ps-feature-list">
-        {sheet.features.map((f) => (
-          <li key={`${f.kind}:${f.index}`}>
-            <button type="button" className="ps-feature" onClick={() => openDetails({ type: 'text', name: f.name, subtitle: f.source, desc: f.desc })}>
-              <span className="ps-feature__name">{f.name}</span>
-              <span className="ps-feature__source">{f.source}</span>
-              <Eye size={13} className="ps-feature__eye" aria-hidden="true" />
-            </button>
-          </li>
-        ))}
+        {sheet.features.map((f) => {
+          const r = byFeature.get(`${f.kind}:${f.index}`)
+          return (
+            <li key={`${f.kind}:${f.index}`} className={cx((r || f.featHost) && 'has-uses')}>
+              <button type="button" className="ps-feature" onClick={() => openDetails({ type: 'text', name: f.name, subtitle: f.source, desc: f.desc, ...(f.homebrewFeat && { homebrew: { kind: 'feats', index: f.homebrewFeat } }) })}>
+                <span className="ps-feature__name">{f.name}</span>
+                <span className="ps-feature__source">{f.source}</span>
+                <Eye size={13} className="ps-feature__eye" aria-hidden="true" />
+              </button>
+              {r && (
+                <span className="ps-feature__uses" title={`${r.pool ? 'Points' : 'Uses'} left; back after a ${r.reset} rest`}>
+                  <Tracker r={r} used={used(r.id)} setUsed={(n) => setUsed(r.id, n)} />
+                </span>
+              )}
+              {f.featHost && (
+                <button type="button" className="ps-feature__remove" title={`Remove ${f.name}`} aria-label={`Remove ${f.name}`} onClick={() => removeFeat(f)}>
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </li>
+          )
+        })}
         {!sheet.features.length && <li className="muted">Your race, class and background features appear here.</li>}
       </ul>
+      {/* A feat from a variant race or the DM: added at the foot of the Ability scores step. */}
+      <button
+        type="button"
+        className="btn btn--ghost btn--sm ps-features__add"
+        onClick={build.addFeat}
+      >
+        <Plus size={14} /> Add a feat
+      </button>
     </Box>
   )
 }
@@ -631,6 +725,7 @@ function raceSpellsOf(sheet) {
         return { index, name: o?.name || index, level: o?.level ?? 0, class: 'race', always: true, from: ch.label }
       }),
     )
+    .concat((sheet.featSpells || []).map((sp) => ({ ...sp, class: 'feat', always: true, from: sp.feat })))
 }
 
 function SpellPage({ character, sheet, update, numProps, build }) {
@@ -642,7 +737,9 @@ function SpellPage({ character, sheet, update, numProps, build }) {
   const pactUsed = Number(c.resources?.pact) || 0
   // A subclass's bonus spells are listed by the class level that grants them; the spell's own
   // level comes from the spell list (or, for a spell it doesn't know, from the class's pace).
-  const spellLevels = new Map((useSpellList().data || []).flatMap((s) => [[s.index, s.level], [s.name.toLowerCase(), s.level]]))
+  const allSpells = useSpellList().data || []
+  const spellLevels = new Map(allSpells.flatMap((s) => [[s.index, s.level], [s.name.toLowerCase(), s.level]]))
+  const spellNames = new Map(allSpells.map((s) => [s.index, s.name]))
   const spellLevelOf = (s, k) => {
     const found = spellLevels.get(s.spell.index) ?? spellLevels.get(s.spell.name.toLowerCase())
     if (found !== undefined) return found
@@ -650,7 +747,7 @@ function SpellPage({ character, sheet, update, numProps, build }) {
     return Math.min(9, type === 'half' ? Math.ceil(s.level / 4) : Math.ceil(s.level / 2))
   }
   const domain = sheet.classes.flatMap((k) => (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => ({ index: s.spell.index, name: s.spell.name, level: spellLevelOf(s, k), class: k.index, always: true })))
-  const race = raceSpellsOf(sheet)
+  const race = raceSpellsOf(sheet).map((s) => ({ ...s, name: spellNames.get(s.index) || s.name }))
   const preparesFor = (classIndex) => (sheet.casting.find((e) => e.classIndex === classIndex)?.prepared ?? null) !== null
   const togglePrepared = (s) => update((x) => ({ ...x, spells: { ...x.spells, list: x.spells.list.map((y) => (y.index === s.index && y.class === s.class ? { ...y, prepared: !y.prepared } : y)) } }))
   const classLabel = sheet.casting.map((e) => e.className).join(' / ')
@@ -759,7 +856,22 @@ const jump = (id) => (e) => {
 export default function SheetView({ character, sheet, rules, update }) {
   const [editing, setEditing] = useState(null) // the build step open in the dialog
   const [big] = useBigNumber() // set on the Player settings page
-  const build = { open: setEditing, todo: (step) => !stepDone(step, character, sheet) }
+  const [levelling, setLevelling] = useState(false)
+  const { library } = useLibrary()
+  const { toast } = useUi()
+  // The character as a JSON file (with the homebrew it uses), for the Import button on Characters.
+  const exportCharacter = () => {
+    const blob = new Blob([JSON.stringify(characterFile(character, library), null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${(character.name || 'character').replace(/[^\w-]+/g, '-').toLowerCase()}-codex-character.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    toast('Character downloaded', { tone: 'success' })
+  }
+  const [addingFeat, setAddingFeat] = useState(false)
+  const build = { open: (step) => (step === 'feats' ? setAddingFeat(true) : setEditing(step)), addFeat: () => setAddingFeat(true), todo: (step) => !stepDone(step, character, sheet) }
   const [editingNumbers, setEditingNumbers] = useState(false) // every number on the sheet is an input
   const edit = { is: () => editingNumbers }
   const numProps = { sheet, update, edit }
@@ -768,7 +880,7 @@ export default function SheetView({ character, sheet, rules, update }) {
   const nextAfter = editing && nextOpenStep(character, sheet, editing)
   const editingStep = STEPS.find((s) => s.id === editing)
 
-  const hasSpells = sheet.casting.length > 0 || (character.spells.list || []).length > 0 || raceSpellsOf(sheet).length > 0
+  const hasSpells = sheet.casting.length > 0 || (character.spells.list || []).length > 0 || raceSpellsOf(sheet).length > 0 || (sheet.featSpells || []).length > 0
 
   return (
     <div className="ps">
@@ -786,6 +898,14 @@ export default function SheetView({ character, sheet, rules, update }) {
             </a>
           )}
         </nav>
+        {canLevelUp(sheet) && (
+          <button type="button" className="btn btn--sm btn--gold" onClick={() => setLevelling(true)} title="Take a new level, step by step">
+            <ArrowUpCircle size={15} /> Level up
+          </button>
+        )}
+        <button type="button" className="btn btn--sm btn--subtle" onClick={exportCharacter} title="Download this character as a file">
+          <Download size={15} /> Export
+        </button>
         <button type="button" className={cx('btn btn--sm', editingNumbers ? 'btn--primary' : 'btn--subtle')} aria-pressed={editingNumbers} title="Type over any worked-out number. Your numbers are kept and marked." onClick={() => setEditingNumbers((v) => !v)}>
           {editingNumbers ? <Check size={15} /> : <Pencil size={15} />} {editingNumbers ? 'Done editing' : 'Edit numbers'}
         </button>
@@ -894,6 +1014,24 @@ export default function SheetView({ character, sheet, rules, update }) {
       )}
 
       <Modal
+        open={addingFeat}
+        onClose={() => setAddingFeat(false)}
+        title="Add a feat"
+        size="lg"
+        footer={
+          <button type="button" className="btn btn--primary" onClick={() => setAddingFeat(false)}>
+            <Check size={15} /> Done
+          </button>
+        }
+      >
+        {addingFeat && (
+          <div className="ps-build">
+            <BuildStep step="feats" character={character} sheet={sheet} rules={rules} update={update} />
+          </div>
+        )}
+      </Modal>
+
+      <Modal
         open={!!editingStep}
         onClose={() => setEditing(null)}
         title={editingStep?.label || ''}
@@ -919,6 +1057,7 @@ export default function SheetView({ character, sheet, rules, update }) {
           </div>
         )}
       </Modal>
+      <LevelUp open={levelling} onClose={() => setLevelling(false)} character={character} sheet={sheet} rules={rules} update={update} />
     </div>
   )
 }

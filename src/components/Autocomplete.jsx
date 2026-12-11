@@ -104,8 +104,9 @@ export default function Autocomplete({
       const above = r.top - 8
       const up = below < 220 && above > below
       const maxHeight = Math.min(300, Math.max(120, up ? above : below))
-      const width = Math.max(r.width, variant === 'pill' ? 220 : 0)
-      const left = Math.min(r.left, window.innerWidth - width - 8)
+      // Never narrower than a readable list, even under a narrow box (but within the window)
+      const width = Math.min(Math.max(r.width, variant === 'pill' ? 220 : 340), window.innerWidth - 16)
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
       const next = { left, width, maxHeight, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }
       setPos((prev) => (prev && Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k] === next[k]) ? prev : next))
     }

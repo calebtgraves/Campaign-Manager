@@ -8,6 +8,7 @@
  * table (rows starting "1st +2 …") and d-tables of personality traits, ideals, bonds and flaws.
  */
 import { ABILITIES, ABILITY_NAMES } from './character'
+import { featEffects } from './featEffects'
 import { isJunkLine, normalizeText, toParagraphs } from './spellParser'
 import { DEFAULT_ASI_LEVELS, emptyBackgroundForm, emptyClassForm, emptyFeatForm, emptyRaceForm, emptySubclassForm, SIZES } from './characterOptionForms'
 
@@ -109,7 +110,7 @@ const levelIn = (text) => Number(String(text).match(/\b(?:at|starting at|beginni
 
 /* ---------- feats ---------- */
 
-function parseFeat(lines) {
+function parseFeat(lines, rules) {
   const warnings = []
   const form = emptyFeatForm()
   form.name = firstLine(lines)
@@ -123,6 +124,15 @@ function parseFeat(lines) {
   }
   form.desc = paragraphs(rest)
   if (!form.desc) warnings.push('No description found: add what the feat does.')
+  // Spells picked from a class list (Magic Initiate): fill the editor's spell settings
+  const fx = featEffects({ desc: form.desc })
+  if (fx.abilities.choose) Object.assign(form, { abilityFrom: [...fx.abilities.choose.from], abilityAmount: fx.abilities.choose.amount })
+  else if (Object.keys(fx.abilities.fixed).length === 1) Object.assign(form, { abilityFrom: Object.keys(fx.abilities.fixed), abilityAmount: Object.values(fx.abilities.fixed)[0] })
+  if (fx.skills) form.skillCount = String(fx.skills)
+  if (fx.expertise) form.expertiseCount = String(fx.expertise)
+  const sc = fx.spellChoice
+  const lists = sc ? sc.lists.filter((i) => !rules?.classes || rules.classes[i]) : []
+  if (lists.length) Object.assign(form, { spellsMode: 'choose', spellLists: lists, spellPicks: sc.picks.map((p) => ({ ...p })) })
   return { form, warnings }
 }
 

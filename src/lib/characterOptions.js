@@ -4,6 +4,7 @@
  * Shared by the Character Options page and the character builder, so both read the same.
  */
 import { ABILITY_NAMES } from './character'
+import { featEffects } from './featEffects'
 
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`)
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th']
@@ -179,7 +180,8 @@ export function featDetails(f) {
     type: 'text',
     name: f.name,
     subtitle: f.homebrew ? 'Homebrew feat' : 'Feat',
-    facts: featPrerequisite(f) ? [['Prerequisite', featPrerequisite(f)]] : [],
+    ...(f.homebrew && { homebrew: { kind: 'feats', index: f.index } }), // the details panel offers to edit it
+    facts: [...(featPrerequisite(f) ? [['Prerequisite', featPrerequisite(f)]] : []), ...(featEffects(f).summary.length ? [['On your sheet', featEffects(f).summary.join(' · ')]] : [])],
     desc: f.desc,
   }
 }

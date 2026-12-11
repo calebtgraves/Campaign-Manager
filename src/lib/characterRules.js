@@ -9,6 +9,8 @@
  * { id, label, choose, kind, from: [{ index, name }] }; the picks are character.choices[id].
  */
 import { ABILITIES, ABILITY_NAMES } from './character'
+import { featEffects } from './featEffects'
+import { featureUses } from './featureUses'
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8]
 export const POINT_BUY_COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 }
@@ -37,13 +39,14 @@ const nineSlots = (list) => Array.from({ length: 9 }, (_, i) => list[i] || 0)
 export const CUSTOM_BACKGROUND = 'custom'
 
 /** Limited-use class resources, from the class tables' class-specific columns. */
+// match: the feature the tracker sits beside on the sheet (by name).
 const RESOURCES = {
-  rage_count: { label: 'Rage', reset: 'long' },
-  ki_points: { label: 'Ki points', reset: 'short' },
-  sorcery_points: { label: 'Sorcery points', reset: 'long' },
-  channel_divinity_charges: { label: 'Channel Divinity', reset: 'short' },
-  action_surges: { label: 'Action Surge', reset: 'short' },
-  indomitable_uses: { label: 'Indomitable', reset: 'long' },
+  rage_count: { label: 'Rage', reset: 'long', match: /^rage$/i },
+  ki_points: { label: 'Ki points', reset: 'short', match: /^ki$/i },
+  sorcery_points: { label: 'Sorcery points', reset: 'long', match: /^font of magic$/i },
+  channel_divinity_charges: { label: 'Channel Divinity', reset: 'short', match: /^channel divinity/i },
+  action_surges: { label: 'Action Surge', reset: 'short', match: /^action surge/i },
+  indomitable_uses: { label: 'Indomitable', reset: 'long', match: /^indomitable/i },
   wild_shape_max_cr: null,
 }
 
@@ -108,6 +111,9 @@ export const averageHp = (hitDie) => hitDie / 2 + 1
 export const picksOf = (character, id) => (Array.isArray(character.choices[id]) ? character.choices[id] : [])
 
 /** The ability score increases or feat taken at one Ability Score Improvement. */
+/** Whether an Ability Score Improvement is fully chosen: a feat picked, or both +1s placed. */
+export const asiDone = (v) => !!v && (v.feat !== undefined ? !!v.feat : Object.values(v.scores || {}).reduce((s, n) => s + (Number(n) || 0), 0) >= 2)
+
 export const asiOf = (character, id) => {
   const v = character.choices[id]
   return v && !Array.isArray(v) && typeof v === 'object' ? v : null
@@ -144,6 +150,10 @@ function raceChoiceText(race, ch) {
  * Returns the sheet plus `choices` (every choice the build asks for, by step, with its picks)
  * and `computed` (the value before any override, for keys the player overrode).
  */
+const isExtraFeatChoice = (ch) => String(ch.asiId || '').startsWith('extra-feat:')
+
+const FEAT_SPELL_LABELS = ['Cantrips', '1st-level spell', '2nd-level spell', '3rd-level spell', '4th-level spell', '5th-level spell', '6th-level spell', '7th-level spell', '8th-level spell', '9th-level spell']
+
 export function derive(character, rules) {
   const c = character
   const overrides = c.overrides || {}
@@ -187,6 +197,47 @@ export function derive(character, rules) {
 
   /** Features a class has by its level (and its subclass's), each with its chosen sub-features. */
   const classFeatures = []
+  const takenFeats = new Set()
+  const chosenFeatSpells = [] // spells picked for a feat (spellChoice)
+  const featTaken = [] // { feat, fx: featEffects(feat), asiId, ability: its ability choice id }
+  /**
+   * A feat taken (at an Ability Score Improvement, or given): what its text says it does
+   * (featEffects), with any choices it asks for listed under where it was taken (asiId: the
+   * improvement's id, or extra-feat:<id>). The same feat twice only counts once.
+   */
+  const takeFeat = (index, hostId, owner = null) => {
+    const feat = !takenFeats.has(index) ? rules.feats[index] : null
+    if (!feat) return
+    takenFeats.add(feat.index)
+    const fx = featEffects(feat)
+    const base = `feat:${hostId}:${feat.index}`
+    const taken = { feat, fx, asiId: hostId }
+    if (fx.abilities.choose) {
+      const { count, amount, from } = fx.abilities.choose
+      taken.ability = `${base}:ability`
+      ask('abilities', { id: taken.ability, asiId: hostId, fromFeat: true, label: `${feat.name}: ability score`, choose: count, kind: 'ability', from: from.map((a) => ({ index: a, name: ABILITY_NAMES[a], bonus: amount })) }, feat.name, owner, `Increase ${count === 1 ? 'one' : numberWord(count)} of these by ${amount}, to a maximum of 20.`)
+    }
+    if (fx.skills) ask('abilities', { id: `${base}:skills`, asiId: hostId, label: `${feat.name}: skills`, choose: fx.skills, kind: 'proficiency', from: rules.skills.map((s) => ({ index: skillProficiency(s.index), name: `Skill: ${s.name}` })) }, feat.name, owner)
+    if (fx.expertise) ask('abilities', { id: `${base}:expertise`, asiId: hostId, label: `${feat.name}: expertise`, choose: fx.expertise, kind: 'expertise', from: rules.skills.map((s) => ({ index: skillProficiency(s.index), name: `Skill: ${s.name}` })) }, feat.name, owner)
+    if (fx.languages) ask('abilities', { id: `${base}:languages`, asiId: hostId, label: `${feat.name}: languages`, choose: fx.languages, kind: 'language', from: rules.languages.map((l) => ({ index: l.index, name: l.name })) }, feat.name, owner)
+    // Spells picked from a class's list: { lists: [class indexes], picks: [{ level, count }] }.
+    // With several lists the player picks one first; the spells' options are filled in by the
+    // builder from the spell list (spellFrom), since derive has no spell data.
+    const sc = feat.spellChoice || (fx.spellChoice && { ...fx.spellChoice, lists: fx.spellChoice.lists.filter((i) => rules.classes[i]) })
+    if (sc?.lists?.length && sc.picks?.length) {
+      const listId = `${base}:spell-list`
+      if (sc.lists.length > 1) ask('abilities', { id: listId, asiId: hostId, label: `${feat.name}: spell list`, choose: 1, kind: 'spell-list', from: sc.lists.map((i) => ({ index: i, name: rules.classes[i]?.name || i })) }, feat.name, owner)
+      const list = sc.lists.length > 1 ? picksOf(c, listId)[0] : sc.lists[0]
+      if (list) {
+        for (const p of sc.picks) {
+          const id = `${base}:spells:${p.level}`
+          ask('abilities', { id, asiId: hostId, label: `${feat.name}: ${FEAT_SPELL_LABELS[p.level] || 'spells'}`, choose: p.count, kind: 'spell', from: [], spellFrom: { class: rules.classes[list]?.name || list, level: p.level } }, feat.name, owner)
+          for (const index of picksOf(c, id)) chosenFeatSpells.push({ index, name: index, level: p.level, feat: feat.name })
+        }
+      }
+    }
+    featTaken.push(taken)
+  }
   for (const k of classes) {
     const proficiencyChoices = k.first ? k.def.choices : k.def.multiclass?.choices || []
     for (const ch of proficiencyChoices) {
@@ -209,9 +260,13 @@ export function derive(character, rules) {
     for (const lv of k.def.levels) {
       if (lv.level > k.level || !lv.asi) continue
       const id = `asi:${k.index}:${lv.level}`
-      choices.abilities.push({ id, kind: 'asi', label: `Ability Score Improvement (${k.def.name} ${lv.level})`, source: k.def.name, owner: k.index, value: asiOf(c, id) })
+      const value = asiOf(c, id)
+      choices.abilities.push({ id, kind: 'asi', label: `Ability Score Improvement (${k.def.name} ${lv.level})`, source: k.def.name, owner: k.index, value })
+      if (value?.feat) takeFeat(value.feat, id, k.index)
     }
   }
+  // Feats given outside an Ability Score Improvement (a variant race, a DM's gift).
+  for (const f of c.extraFeats || []) takeFeat(f.index, `extra-feat:${f.id}`)
 
   if (background?.custom) {
     ask('background', { id: 'background:custom:skills', label: 'Skill proficiencies', choose: 2, kind: 'proficiency', from: rules.skills.map((s) => ({ index: skillProficiency(s.index), name: `Skill: ${s.name}` })) }, background.name)
@@ -332,7 +387,11 @@ export function derive(character, rules) {
   /* ---------- feats and chosen features ---------- */
 
   const feats = []
-  for (const ch of choices.abilities) if (ch.kind === 'asi' && ch.value?.feat) feats.push(rules.feats[ch.value.feat] || { index: ch.value.feat, name: ch.value.feat, desc: '' })
+  // host: what gave the feat (its Ability Score Improvement's choice id, or extra-feat:<id>), so the sheet can remove it
+  for (const ch of choices.abilities) if (ch.kind === 'asi' && ch.value?.feat) feats.push({ ...(rules.feats[ch.value.feat] || { index: ch.value.feat, name: ch.value.feat, desc: '' }), host: ch.id, asiLabel: ch.label })
+  for (const f of c.extraFeats || []) if (!feats.some((x) => x.index === f.index)) feats.push({ ...(rules.feats[f.index] || { index: f.index, name: f.name || f.index, desc: '' }), givenBy: f.source || '', host: `extra-feat:${f.id}` })
+  // Spells a homebrew feat gives (always known; listed with the race's on the spell page)
+  const featSpells = [...feats.flatMap((f) => (f.spells || []).map((sp) => ({ index: sp.index, name: sp.name, level: sp.level ?? 0, feat: f.name }))), ...chosenFeatSpells]
   const chosenFeatures = pickedOf('feature').map((i) => rules.features[i]).filter(Boolean)
   const chosenTraits = pickedOf('trait').map((i) => rules.traits[i]).filter(Boolean)
   const hasFeature = (index) => classFeatures.some((f) => f.index === index) || chosenFeatures.some((f) => f.index === index)
@@ -343,7 +402,7 @@ export function derive(character, rules) {
   const racial = Object.fromEntries(ABILITIES.map((a) => [a, 0]))
   for (const [a, n] of Object.entries(race?.abilityBonuses || {})) racial[a] += n
   for (const [a, n] of Object.entries(subrace?.abilityBonuses || {})) racial[a] += n
-  for (const ch of choices.abilities.filter((x) => x.kind === 'ability')) {
+  for (const ch of choices.abilities.filter((x) => x.kind === 'ability' && !x.fromFeat)) {
     for (const pick of ch.picks) {
       const opt = ch.from.find((o) => o.index === pick)
       if (opt && racial[pick] !== undefined) racial[pick] += opt.bonus || 1
@@ -351,6 +410,13 @@ export function derive(character, rules) {
   }
   const improvement = Object.fromEntries(ABILITIES.map((a) => [a, 0]))
   for (const ch of choices.abilities) if (ch.kind === 'asi' && ch.value?.scores) for (const [a, n] of Object.entries(ch.value.scores)) if (improvement[a] !== undefined) improvement[a] += Number(n) || 0
+  // Feats: fixed increases ("Increase your Constitution score by 1") and the one chosen.
+  const featChoice = (id) => id && choices.abilities.find((ch) => ch.id === id)
+  for (const t of featTaken) {
+    for (const [a, n] of Object.entries(t.fx.abilities.fixed)) improvement[a] += n
+    const ch = featChoice(t.ability)
+    for (const pick of ch?.picks || []) if (improvement[pick] !== undefined) improvement[pick] += ch.from.find((o) => o.index === pick)?.bonus || 1
+  }
 
   const abilities = {}
   for (const a of ABILITIES) {
@@ -372,6 +438,7 @@ export function derive(character, rules) {
   if (background && !background.custom) add(background.proficiencies)
   for (const ch of allChoices) if (ch.kind === 'proficiency') for (const pick of ch.picks) add([ch.from.find((o) => o.index === pick) || { index: pick, name: pick }])
   for (const f of classFeatures) add(FEATURE_PROFICIENCIES[f.index] || [])
+  for (const t of featTaken) add(t.fx.proficiencies)
   for (const name of c.extraProficiencies || []) if (name) profs.set(`extra:${name.toLowerCase()}`, name)
   // Expertise is only for proficiencies you have (the SRD lists every skill), and not ones
   // another Expertise choice already doubled. A pick that stops fitting stays listed so it can be undone.
@@ -388,6 +455,10 @@ export function derive(character, rules) {
   const firstClass = classes[0]
   const saveProfs = new Set(firstClass?.def.savingThrows || [])
   if (hasFeature('diamond-soul')) ABILITIES.forEach((a) => saveProfs.add(a))
+  for (const t of featTaken) {
+    t.fx.saves.forEach((a) => saveProfs.add(a))
+    if (t.fx.saveFromAbility) (featChoice(t.ability)?.picks || []).forEach((a) => saveProfs.add(a)) // Resilient
+  }
   const saves = Object.fromEntries(ABILITIES.map((a) => [a, { proficient: saveProfs.has(a), value: ov(`save.${a}`, mod(a) + (saveProfs.has(a) ? profBonus : 0)) }]))
 
   const skills = rules.skills.map((s) => {
@@ -415,6 +486,7 @@ export function derive(character, rules) {
   }
   if (hasTrait('dwarven-toughness')) maxHp += level
   if (hasFeature('draconic-resilience')) maxHp += classes.find((k) => k.index === 'sorcerer')?.level || 0
+  for (const t of featTaken) maxHp += t.fx.hpPerLevel * level // Tough
   maxHp = ov('maxHp', maxHp)
 
   /* ---------- armor class, speed, initiative ---------- */
@@ -443,9 +515,11 @@ export function derive(character, rules) {
   if (hasFeature('fast-movement') && !heavy) speed += 10
   const monk = classes.find((k) => k.index === 'monk')
   if (monk && !armor && !shield) speed += Number(monk.def.levels[monk.level - 1]?.classSpecific?.unarmored_movement) || 0
+  for (const t of featTaken) speed += t.fx.speed
   speed = ov('speed', speed)
 
-  const initiative = ov('initiative', dex + (jack ? Math.floor(profBonus / 2) : 0))
+  const featInitiative = featTaken.reduce((sum, t) => sum + t.fx.initiative, 0) // Alert
+  const initiative = ov('initiative', dex + (jack ? Math.floor(profBonus / 2) : 0) + featInitiative)
 
   /* ---------- languages ---------- */
 
@@ -463,7 +537,7 @@ export function derive(character, rules) {
     ...chosenFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: rules.classes[f.class]?.name || 'Class', kind: 'feature' })),
     ...(background?.feature ? [{ index: `background:${background.index}`, name: background.feature.name, desc: background.feature.desc, source: background.name, kind: 'background' }] : []),
     ...(background?.custom && c.background.feature ? [{ index: 'background:custom', name: c.background.feature, desc: c.background.featureDesc || '', source: background.name, kind: 'background' }] : []),
-    ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: 'Feat', kind: 'feat' })),
+    ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: f.givenBy ? `Feat · ${f.givenBy}` : 'Feat', kind: 'feat', ...(f.uses && { uses: f.uses }), ...(f.homebrew && { homebrewFeat: f.index }), featHost: f.host, ...(f.asiLabel && { asiLabel: f.asiLabel }) })),
   ]
 
   /* ---------- spellcasting ---------- */
@@ -521,14 +595,31 @@ export function derive(character, rules) {
     for (const [key, value] of Object.entries(specific)) {
       const meta = RESOURCES[key]
       if (!meta || typeof value !== 'number' || value <= 0) continue
-      resources.push({ id: `${k.index}:${key}`, label: meta.label, max: ov(`resource.${k.index}:${key}`, value === 9999 ? Infinity : value), reset: meta.reset })
+      resources.push({ id: `${k.index}:${key}`, label: meta.label, max: ov(`resource.${k.index}:${key}`, value === 9999 ? Infinity : value), reset: meta.reset, match: meta.match })
     }
   }
   if (hasFeature('bardic-inspiration-d6') || classFeatures.some((f) => f.index.startsWith('bardic-inspiration'))) {
-    resources.push({ id: 'bard:bardic-inspiration', label: 'Bardic Inspiration', max: ov('resource.bard:bardic-inspiration', Math.max(1, mod('cha'))), reset: classes.find((k) => k.index === 'bard')?.level >= 5 ? 'short' : 'long' })
+    resources.push({ id: 'bard:bardic-inspiration', label: 'Bardic Inspiration', max: ov('resource.bard:bardic-inspiration', Math.max(1, mod('cha'))), reset: classes.find((k) => k.index === 'bard')?.level >= 5 ? 'short' : 'long', match: /^bardic inspiration/i })
   }
-  if (hasFeature('lay-on-hands')) resources.push({ id: 'paladin:lay-on-hands', label: 'Lay on Hands (HP pool)', max: ov('resource.paladin:lay-on-hands', 5 * (classes.find((k) => k.index === 'paladin')?.level || 0)), reset: 'long' })
-  if (hasFeature('second-wind')) resources.push({ id: 'fighter:second-wind', label: 'Second Wind', max: ov('resource.fighter:second-wind', 1), reset: 'short' })
+  if (hasFeature('lay-on-hands')) resources.push({ id: 'paladin:lay-on-hands', label: 'Lay on Hands (HP pool)', max: ov('resource.paladin:lay-on-hands', 5 * (classes.find((k) => k.index === 'paladin')?.level || 0)), reset: 'long', pool: true, match: /^lay on hands/i })
+  if (hasFeature('second-wind')) resources.push({ id: 'fighter:second-wind', label: 'Second Wind', max: ov('resource.fighter:second-wind', 1), reset: 'short', match: /^second wind/i })
+
+  // Each tracker sits beside its feature (feature: 'kind:index'); other features, traits and
+  // feats get one when their text says how often they can be used (featureUses).
+  const featureKey = (f) => `${f.kind}:${f.index}`
+  for (const r of resources) {
+    const f = r.match && features.find((x) => r.match.test(x.name))
+    if (f) r.feature = featureKey(f)
+  }
+  const usesCtx = { mod, profBonus, level, classLevel: (name) => classes.find((k) => k.def.name.toLowerCase() === String(name).toLowerCase())?.level || 0 }
+  for (const f of features) {
+    if (resources.some((r) => r.feature === featureKey(f) || r.match?.test(f.name))) continue // known, or a later version of a known one
+    const uses = f.uses ? (f.uses.max > 0 ? f.uses : null) : featureUses(f.desc, usesCtx)
+    if (!uses) continue
+    const id = `uses:${featureKey(f)}`
+    resources.push({ id, label: f.name, max: ov(`resource.${id}`, uses.max), reset: uses.reset, pool: !!uses.pool, feature: featureKey(f) })
+  }
+  for (const r of resources) delete r.match
 
   /* ---------- attacks (equipped weapons) ---------- */
 
@@ -552,17 +643,19 @@ export function derive(character, rules) {
 
   /* ---------- progress ---------- */
 
-  const open = (list) => list.filter((ch) => (ch.kind === 'asi' ? !ch.value : ch.picks.length < Math.min(ch.choose, ch.from.length)))
+  const open = (list) => list.filter((ch) => (ch.kind === 'asi' ? !asiDone(ch.value) : ch.picks.length < Math.min(ch.choose, ch.from.length)))
   const abilitiesSet = ABILITIES.every((a) => abilities[a].base !== null)
   const progress = {
     race: !!race && (!needsSubrace(race) || !!subrace) && open(choices.race).length === 0,
     // A class with no subclasses yet (new homebrew) has none to pick.
     class: classes.length > 0 && classes.every((k) => !k.def.subclassLevel || !k.def.subclasses?.length || k.level < k.def.subclassLevel || k.subclass) && open(choices.class).length === 0,
-    abilities: abilitiesSet && open(choices.abilities).length === 0,
+    abilities: abilitiesSet && open(choices.abilities.filter((ch) => !isExtraFeatChoice(ch))).length === 0,
+    // Choices for feats given outside an improvement (the sheet's "Add a feat" dialog asks them)
+    feats: open(choices.abilities.filter(isExtraFeatChoice)).length === 0,
     background: !!background && open(choices.background).length === 0,
   }
   // Every choice still to make, with the build step it belongs to (the sheet highlights these).
-  const todo = Object.entries(choices).flatMap(([step, list]) => open(list).map((ch) => ({ ...ch, step })))
+  const todo = Object.entries(choices).flatMap(([step, list]) => open(list).map((ch) => ({ ...ch, step: isExtraFeatChoice(ch) ? 'feats' : step })))
 
   return {
     race,
@@ -575,9 +668,9 @@ export function derive(character, rules) {
     saves,
     skills,
     passive: {
-      perception: ov('passive.perception', 10 + skill('perception')),
+      perception: ov('passive.perception', 10 + skill('perception') + featTaken.reduce((sum, t) => sum + t.fx.passive.perception, 0)),
       insight: ov('passive.insight', 10 + skill('insight')),
-      investigation: ov('passive.investigation', 10 + skill('investigation')),
+      investigation: ov('passive.investigation', 10 + skill('investigation') + featTaken.reduce((sum, t) => sum + t.fx.passive.investigation, 0)),
     },
     maxHp,
     hitDice: Object.entries(hitDice).map(([die, count]) => ({ die: Number(die), count })).sort((a, b) => b.die - a.die),
@@ -598,6 +691,11 @@ export function derive(character, rules) {
     choices,
     todo,
     progress,
+    // Every feat taken, and where (an improvement's id, or extra-feat:<id> for one given).
+    featSpells,
+    // Every spell the character already has (class list, race, feats), so a feat's spell choice skips them
+    knownSpells: [...new Set([...(c.spells.list || []).map((sp) => sp.index), ...featSpells.map((sp) => sp.index), ...choices.race.filter((ch) => ch.kind === 'spell').flatMap((ch) => ch.picks)])],
+    featsTaken: featTaken.map((t) => ({ index: t.feat.index, at: t.asiId })),
     computed,
   }
 }

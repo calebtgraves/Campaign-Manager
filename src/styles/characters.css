@@ -450,11 +450,16 @@
   color: var(--gold);
 }
 
+/* An improvement taken as a feat: the feat, then "Read it" and "Add a new feat" beside it */
 .build-asi {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 0.75rem;
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+}
+
+.build-asi > .field {
+  flex: 0 1 18rem;
 }
 
 .build-grid {
@@ -2300,4 +2305,347 @@ button.ps-pill__mark.is-on {
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* ---------- level up ---------- */
+
+.levelup-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.levelup-progress li {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: var(--text-faint);
+}
+
+.levelup-progress li.is-done {
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+}
+
+.levelup-progress li.is-current {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.build-option.is-warn .build-option__meta {
+  color: var(--crimson);
+}
+
+.levelup-gains,
+.levelup-hp {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.levelup-features {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.levelup-hp__roll {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.levelup-hp__roll .input {
+  width: 5rem;
+  text-align: center;
+}
+
+.levelup-hp__total {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.levelup-hp__total strong {
+  color: var(--text);
+}
+
+.levelup-step-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.levelup-step-note.is-done {
+  color: var(--success);
+}
+
+.levelup-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.levelup-class {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.levelup-class .open-target {
+  min-width: 12rem;
+}
+
+.levelup-footer__left {
+  margin-right: auto;
+}
+
+/* An Ability Score Improvement: pick one score (+2) or two (+1 each) */
+.build-asi-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.build-asi-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.build-asi-score:hover:not(:disabled) {
+  border-color: rgba(242, 207, 114, 0.7);
+}
+
+.build-asi-score.is-active {
+  border-color: rgba(242, 207, 114, 0.7);
+  background: rgb(242 207 114 / 0.16);
+}
+
+.build-asi-score:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.build-asi-score__name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.build-asi-score.is-active .build-asi-score__name {
+  color: var(--gold);
+}
+
+.build-asi-score__value {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.build-asi-score__up {
+  margin-left: 0.2rem;
+  padding: 0 0.35rem;
+  border-radius: 99px;
+  background: var(--gold);
+  color: var(--surface);
+  font-family: var(--font-body, inherit);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+
+/* A taken feat: what it changes on the sheet, and the choices it asks for */
+.build-feat-fx {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.build-feat-fx__summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.build-feat-fx__summary svg {
+  flex: none;
+  color: var(--gold);
+  align-self: center;
+}
+
+.build-feat-fx__summary strong {
+  color: var(--text);
+}
+
+/* Feats given outside an Ability Score Improvement */
+.build-extra-feats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.build-extra-feat__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.build-extra-feat__source {
+  flex: 0 1 16rem;
+}
+
+.ps-features__add {
+  align-self: flex-start;
+  margin-top: 0.35rem;
+}
+
+/* A feature with limited uses: its tracker beside it */
+.ps-feature-list li.has-uses {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.ps-feature-list li.has-uses .ps-feature {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.ps-feature__uses {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ps-feature__uses .ps-pool__input {
+  width: 3rem;
+}
+
+/* Ammunition left, under a weapon that needs it */
+.ps-ammo {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.ps-ammo__label {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-ammo__input {
+  width: 2.8rem;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+
+.ps-ammo__input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.ps-ammo__use {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ps-ammo__use:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+
+.ps-ammo__use:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* "Check with your DM" above the feats you add outside levelling up */
+.build-dm-note {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(242, 207, 114, 0.4);
+  background: var(--gold-soft);
+  font-size: 0.9rem;
+}
+
+.build-dm-note > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--gold);
+}
+
+/* Taking a feat off the character: shows on hover */
+.ps-feature__remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 6px;
+  color: var(--text-faint);
+  opacity: 0;
+  transition: opacity 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.ps-feature-list li:hover .ps-feature__remove,
+.ps-feature__remove:focus-visible {
+  opacity: 1;
+}
+
+.ps-feature__remove:hover {
+  color: var(--red-text);
+}
+
+@media (hover: none) {
+  .ps-feature__remove {
+    opacity: 1;
+  }
 }

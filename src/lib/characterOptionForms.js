@@ -12,6 +12,7 @@
 import { ABILITIES, ABILITY_NAMES } from './character'
 import { CASTER_TYPE, PREPARES } from './characterRules'
 import { uid } from './util'
+import { featureUses } from './featureUses'
 
 export const OPTION_KINDS = {
   races: { one: 'race', many: 'races', title: 'Race' },
@@ -92,9 +93,12 @@ const entryIndex = (owner, e, i) => e.index || `${owner}-${slug(e.name) || i}${e
 
 /* ---------- feats ---------- */
 
-export const emptyFeatForm = () => ({ name: '', prerequisites: [], prerequisiteText: '', desc: '' })
+/** A stand-in character for reading uses from a feat's text in the editor (a +0 modifier, level 1). */
+export const USES_PREVIEW = { mod: () => 0, profBonus: 2, level: 1, classLevel: () => 1 }
 
-export const featToForm = (f) => ({ name: f.name || '', prerequisites: (f.prerequisites || []).map((p) => ({ ...p })), prerequisiteText: f.prerequisiteText || '', desc: f.desc || '' })
+export const emptyFeatForm = () => ({ name: '', prerequisites: [], prerequisiteText: '', desc: '', usesMax: '', usesReset: '', abilityFrom: [], abilityAmount: 1, skillCount: '', expertiseCount: '', spellsMode: 'none', spells: [], spellLists: [], spellPicks: [{ level: 0, count: 2 }, { level: 1, count: 1 }] })
+
+export const featToForm = (f) => ({ name: f.name || '', prerequisites: (f.prerequisites || []).map((p) => ({ ...p })), prerequisiteText: f.prerequisiteText || '', desc: f.desc || '', usesMax: f.uses ? String(f.uses.max) : '', usesReset: f.uses?.reset || '', abilityFrom: [...(f.abilityIncrease?.from || [])], abilityAmount: f.abilityIncrease?.amount || 1, skillCount: f.skillGrants ? String(f.skillGrants.skills || 0) : '', expertiseCount: f.skillGrants ? String(f.skillGrants.expertise || 0) : '', spells: (f.spells || []).map((sp) => ({ ...sp })), spellsMode: f.spellChoice ? 'choose' : f.spells?.length ? 'fixed' : 'none', spellLists: [...(f.spellChoice?.lists || [])], spellPicks: f.spellChoice?.picks?.map((p) => ({ ...p })) || [{ level: 0, count: 2 }, { level: 1, count: 1 }] })
 
 export function featFromForm(form, existing = null) {
   const name = form.name.trim()
@@ -104,6 +108,12 @@ export function featFromForm(form, existing = null) {
     desc: form.desc.trim(),
     prerequisites: form.prerequisites.filter((p) => p.ability && numberOr(p.minimum)).map((p) => ({ ability: p.ability, minimum: numberOr(p.minimum) })),
     ...(form.prerequisiteText.trim() && { prerequisiteText: form.prerequisiteText.trim() }),
+    ...(form.abilityFrom?.length && { abilityIncrease: { from: [...form.abilityFrom], amount: Number(form.abilityAmount) || 1 } }),
+    ...((String(form.skillCount ?? '') !== '' || String(form.expertiseCount ?? '') !== '') && { skillGrants: { skills: numberOr(form.skillCount, 0), expertise: numberOr(form.expertiseCount, 0) } }),
+    ...(form.spellsMode === 'choose' && form.spellLists?.length && { spellChoice: { lists: [...form.spellLists], picks: (form.spellPicks || []).filter((p) => numberOr(p.count, 0) > 0).map((p) => ({ level: Number(p.level) || 0, count: numberOr(p.count, 1) })) } }),
+    ...((form.spellsMode || 'fixed') === 'fixed' && form.spells?.length && { spells: form.spells.map((sp) => ({ index: sp.index, name: sp.name, level: sp.level ?? 0 })) }),
+    // Uses set by hand (0 = no tracker); without it the sheet reads them from the text
+    ...(String(form.usesMax ?? '').trim() !== '' && { uses: { max: Math.max(0, numberOr(form.usesMax, 0)), reset: form.usesReset || featureUses(form.desc, USES_PREVIEW)?.reset || 'long' } }),
     homebrew: true,
   }
 }

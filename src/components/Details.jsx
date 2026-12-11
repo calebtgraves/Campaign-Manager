@@ -14,6 +14,7 @@
  *   { type: 'location', id } · { type: 'weather' }               (a place; today's weather where the party is)
  *   { type: 'faction', id }                                      (a faction or subfaction)
  */
+import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Castle, MapPin, Pencil } from 'lucide-react'
 import { getConditions, getItemDetail, getItemList, getSpell } from '../lib/api'
@@ -31,13 +32,18 @@ import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
 import { listedClasses, spellClassesOf } from '../lib/library'
 import { useUi } from '../state/UiContext'
+import { featDetails } from '../lib/characterOptions'
 import Markdown from './Markdown'
 import StatBlock from './StatBlock'
 import { MonsterThumb } from './Pickers'
 import { Drawer, ErrorState, LoadingState, OpenTarget, RarityBadge } from './ui'
 
 const LEVEL_LABELS = ['Cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th']
-const VALUABLE_LABELS = { gem: 'Gemstone', art: 'Art object', trinket: 'Trinket' }
+const VALUABLE_LABELS = {
+  gem: 'Gemstone',
+  art: 'Art object',
+  trinket: 'Trinket',
+}
 
 function FactGrid({ facts }) {
   const shown = facts.filter(([, v]) => v !== null && v !== undefined && v !== '')
@@ -89,7 +95,18 @@ export function ItemDetail({ item }) {
           <h3 className="eyebrow">Contents</h3>
           <div className="chip-group">
             {data.contents.map((c) => (
-              <button key={c.item.index} className="chip" onClick={() => openDetails({ type: 'item', source: 'mundane', index: c.item.index, name: c.item.name })}>
+              <button
+                key={c.item.index}
+                className="chip"
+                onClick={() =>
+                  openDetails({
+                    type: 'item',
+                    source: 'mundane',
+                    index: c.item.index,
+                    name: c.item.name,
+                  })
+                }
+              >
                 {c.quantity > 1 ? `${c.quantity} × ` : ''}
                 {c.item.name}
               </button>
@@ -102,7 +119,18 @@ export function ItemDetail({ item }) {
           <h3 className="eyebrow">Variants</h3>
           <div className="chip-group">
             {variants.map((v) => (
-              <button key={v.index} className="chip" onClick={() => openDetails({ type: 'item', source: 'magic', index: v.index, name: v.name })}>
+              <button
+                key={v.index}
+                className="chip"
+                onClick={() =>
+                  openDetails({
+                    type: 'item',
+                    source: 'magic',
+                    index: v.index,
+                    name: v.name,
+                  })
+                }
+              >
                 {v.name}
               </button>
             ))}
@@ -210,7 +238,17 @@ function LootEntryDetail({ entry }) {
       </>
     )
   const custom = entry.customId && library.items.find((c) => c.id === entry.customId)
-  if (custom) return <ItemDetail item={{ ...custom, id: `custom:${custom.id}`, source: 'custom', custom: true }} />
+  if (custom)
+    return (
+      <ItemDetail
+        item={{
+          ...custom,
+          id: `custom:${custom.id}`,
+          source: 'custom',
+          custom: true,
+        }}
+      />
+    )
   return (
     <div className="item-detail">
       <FactGrid
@@ -279,12 +317,24 @@ function NpcDetail({ id }) {
         title="Factions"
         links={(campaign.factions || [])
           .filter((f) => (f.members || []).includes(npc.id) || leaderOf(f)?.npcId === npc.id)
-          .map((f) => ({ faction: f, role: leaderOf(f)?.npcId === npc.id ? 'Leader' : 'Member' }))}
+          .map((f) => ({
+            faction: f,
+            role: leaderOf(f)?.npcId === npc.id ? 'Leader' : 'Member',
+          }))}
       />
       {npc.statBlock && (
         <div className="detail-section">
           <h3 className="eyebrow">Stat block</h3>
-          <OpenTarget onClick={() => openDetails({ type: 'monster', index: npc.statBlock, name: npc.name })} title="View stat block">
+          <OpenTarget
+            onClick={() =>
+              openDetails({
+                type: 'monster',
+                index: npc.statBlock,
+                name: npc.name,
+              })
+            }
+            title="View stat block"
+          >
             <span className="grow open-target__title">{npc.statBlock.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</span>
           </OpenTarget>
         </div>
@@ -411,7 +461,16 @@ function CombatDetail({ entry }) {
             {entry.defeated.map((d, i) =>
               d.index ? (
                 <li key={i}>
-                  <OpenTarget onClick={() => openDetails({ type: 'monster', index: d.index, name: d.name })} title={`View the ${d.name} stat block`}>
+                  <OpenTarget
+                    onClick={() =>
+                      openDetails({
+                        type: 'monster',
+                        index: d.index,
+                        name: d.name,
+                      })
+                    }
+                    title={`View the ${d.name} stat block`}
+                  >
                     <span className="grow open-target__title">{d.name}</span>
                   </OpenTarget>
                 </li>
@@ -437,7 +496,13 @@ function LocationDetail({ id }) {
   if (!place) return <Gone what="place" />
   const parent = place.parentId ? findPlace(campaign, place.parentId) : null
   const here = childrenOf(campaign, place.id)
-  const capital = place.type === 'country' ? capitalCity(place, descendantIds(campaign, place.id).map((pid) => findPlace(campaign, pid))) : null
+  const capital =
+    place.type === 'country'
+      ? capitalCity(
+          place,
+          descendantIds(campaign, place.id).map((pid) => findPlace(campaign, pid)),
+        )
+      : null
   return (
     <div className="item-detail">
       <p className="muted small">
@@ -452,7 +517,16 @@ function LocationDetail({ id }) {
       {parent && (
         <div className="detail-section">
           <h3 className="eyebrow">Inside</h3>
-          <OpenTarget onClick={() => openDetails({ type: 'location', id: parent.id, name: parent.name })} title={`View ${parent.name}`}>
+          <OpenTarget
+            onClick={() =>
+              openDetails({
+                type: 'location',
+                id: parent.id,
+                name: parent.name,
+              })
+            }
+            title={`View ${parent.name}`}
+          >
             <span className="grow">
               <span className="open-target__title">{placePath(campaign, parent)}</span>
             </span>
@@ -467,7 +541,16 @@ function LocationDetail({ id }) {
               <dt>{label}</dt>
               <dd>
                 {field === 'capital' && capital ? (
-                  <OpenTarget onClick={() => openDetails({ type: 'location', id: capital.id, name: capital.name })} title={`View ${capital.name}`}>
+                  <OpenTarget
+                    onClick={() =>
+                      openDetails({
+                        type: 'location',
+                        id: capital.id,
+                        name: capital.name,
+                      })
+                    }
+                    title={`View ${capital.name}`}
+                  >
                     <span className="grow">
                       <span className="open-target__title">{capital.name}</span>
                     </span>
@@ -497,7 +580,10 @@ function LocationDetail({ id }) {
         title="Factions here"
         links={(campaign.factions || [])
           .filter((f) => f.headquarters === place.id || (f.activeIn || []).includes(place.id))
-          .map((f) => ({ faction: f, role: f.headquarters === place.id ? 'Headquarters' : 'Active here' }))}
+          .map((f) => ({
+            faction: f,
+            role: f.headquarters === place.id ? 'Headquarters' : 'Active here',
+          }))}
       />
       {here.length > 0 && (
         <div className="detail-section">
@@ -541,7 +627,16 @@ function FactionLinks({ title, links }) {
       <ul className="detail-entries">
         {links.map(({ faction, role }) => (
           <li key={faction.id}>
-            <OpenTarget onClick={() => openDetails({ type: 'faction', id: faction.id, name: faction.name })} title={`View ${faction.name}`}>
+            <OpenTarget
+              onClick={() =>
+                openDetails({
+                  type: 'faction',
+                  id: faction.id,
+                  name: faction.name,
+                })
+              }
+              title={`View ${faction.name}`}
+            >
               <span className="grow">
                 <span className="open-target__title">{faction.name || 'Unnamed faction'}</span>
                 <span className="open-target__meta">{[faction.kind, role].filter(Boolean).join(' · ')}</span>
@@ -569,7 +664,11 @@ function FactionDetail({ id }) {
   const leaderNpc = leader?.npcId && campaign.npcs.find((n) => n.id === leader.npcId)
   const members = (faction.members || []).map((nid) => campaign.npcs.find((n) => n.id === nid)).filter(Boolean)
   const places = [faction.headquarters, ...(faction.activeIn || []).filter((p) => p !== faction.headquarters)].map((pid) => findPlace(campaign, pid)).filter(Boolean)
-  const related = (kind) => (faction.relations || []).filter((r) => r.kind === kind).map((r) => findFaction(campaign, r.id)).filter(Boolean)
+  const related = (kind) =>
+    (faction.relations || [])
+      .filter((r) => r.kind === kind)
+      .map((r) => findFaction(campaign, r.id))
+      .filter(Boolean)
   const characters = campaign.party
   const party = standingOf(faction, 'party', campaign.party)
   return (
@@ -588,7 +687,16 @@ function FactionDetail({ id }) {
             <dt>{label}</dt>
             <dd>
               {field === 'leader' && leaderNpc ? (
-                <OpenTarget onClick={() => openDetails({ type: 'npc', id: leaderNpc.id, name: leaderNpc.name })} title={`View ${leaderNpc.name}`}>
+                <OpenTarget
+                  onClick={() =>
+                    openDetails({
+                      type: 'npc',
+                      id: leaderNpc.id,
+                      name: leaderNpc.name,
+                    })
+                  }
+                  title={`View ${leaderNpc.name}`}
+                >
                   <span className="grow">
                     <span className="open-target__title">{faction.leader}</span>
                   </span>
@@ -615,7 +723,9 @@ function FactionDetail({ id }) {
                 <OpenTarget onClick={() => openDetails({ type: 'location', id: p.id, name: p.name })} title={`View ${p.name}`}>
                   <span className="grow">
                     <span className="open-target__title">{p.name || `Unnamed ${p.type}`}</span>
-                    <span className="open-target__meta">{p.id === faction.headquarters ? 'Headquarters' : 'Active here'} · {placePath(campaign, p)}</span>
+                    <span className="open-target__meta">
+                      {p.id === faction.headquarters ? 'Headquarters' : 'Active here'} · {placePath(campaign, p)}
+                    </span>
                   </span>
                 </OpenTarget>
               </li>
@@ -690,10 +800,24 @@ export function TextDetail({ target }) {
   )
 }
 
-function DetailBody({ target }) {
+// Loaded when first needed (it's big, and it imports this file for its preview)
+const HomebrewOptionEditor = lazy(() => import('./HomebrewOptionEditor'))
+
+function DetailBody({ target, onEditHomebrew }) {
   switch (target.type) {
     case 'text':
-      return <TextDetail target={target} />
+      return (
+        <>
+          <TextDetail target={target} />
+          {target.homebrew && (
+            <div className="row">
+              <button type="button" className="btn btn--subtle" onClick={() => onEditHomebrew(target.homebrew)}>
+                <Pencil size={15} /> Edit feat
+              </button>
+            </div>
+          )}
+        </>
+      )
     case 'faction':
       return <FactionDetail id={target.id} />
     case 'location':
@@ -733,11 +857,38 @@ function titleFor(target) {
 
 /** The single app-wide details panel. It sits above dialogs so it can open from inside one. */
 export default function DetailsHost() {
-  const { details, closeDetails } = useUi()
+  const { details, closeDetails, openDetails } = useUi()
+  const { library } = useLibrary()
+  // A homebrew entry being edited from the panel: { kind, entry }. The panel sits above dialogs,
+  // so it closes while the editor is open and comes back with the saved entry.
+  const [editing, setEditing] = useState(null)
+  const editHomebrew = ({ kind, index }) => {
+    const entry = (library[kind] || []).find((e) => e.index === index)
+    if (!entry) return
+    closeDetails()
+    setEditing({ kind, entry })
+  }
   const rarity = details?.item?.rarity || details?.entry?.rarity
   return (
-    <Drawer open={!!details} onClose={closeDetails} title={titleFor(details)} top actions={rarity ? <RarityBadge rarity={rarity} /> : null}>
-      {details && <DetailBody key={`${details.type}:${details.index || details.id || details.item?.id || details.entry?.id}`} target={details} />}
-    </Drawer>
+    <>
+      <Drawer open={!!details} onClose={closeDetails} title={titleFor(details)} top actions={rarity ? <RarityBadge rarity={rarity} /> : null}>
+        {details && <DetailBody key={`${details.type}:${details.index || details.id || details.item?.id || details.entry?.id}`} target={details} onEditHomebrew={editHomebrew} />}
+      </Drawer>
+      {editing && (
+        <Suspense fallback={null}>
+          <HomebrewOptionEditor
+            key={editing.kind}
+            kind={editing.kind}
+            open
+            editing={editing.entry}
+            onClose={() => setEditing(null)}
+            onSaved={(entry) => {
+              setEditing(null)
+              if (editing.kind === 'feats') openDetails(featDetails(entry))
+            }}
+          />
+        </Suspense>
+      )}
+    </>
   )
 }

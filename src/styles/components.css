@@ -1498,7 +1498,14 @@ input[type='number'] {
   white-space: nowrap;
 }
 
+/* The name keeps its room; the category shrinks and ends in "…" instead. */
 .picker__option-meta {
+  flex: 0 1 auto;
+  max-width: 35%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.78rem;
   color: var(--text-faint);
   text-transform: capitalize;
@@ -3250,4 +3257,24 @@ input[type='number'] {
 .ho-spell-base[open] {
   display: grid;
   gap: 0.45rem;
+}
+
+/* A homebrew feat's uses: number, then what brings them back */
+.ho-uses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 1rem;
+}
+
+.ho-uses > .field:first-child {
+  flex: 1 1 16rem;
+}
+
+.ho-uses__input {
+  max-width: 7rem;
+}
+
+.ho-uses__reset {
+  align-self: center;
 }

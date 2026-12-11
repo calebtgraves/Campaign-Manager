@@ -5,9 +5,10 @@
  * player type over any of them.
  */
 import { useMemo, useState } from 'react'
-import { Check, Dices, Eye, Minus, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { Check, Dices, Eye, Info, Minus, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, inventoryItem } from '../../lib/character'
 import {
+  asiDone,
   averageHp,
   CUSTOM_BACKGROUND,
   MAX_LEVEL,
@@ -20,6 +21,7 @@ import {
 } from '../../lib/characterRules'
 import { getItemDetail, getItemList } from '../../lib/api'
 import { backgroundDetails, bonusText, classDetails, featDetails, raceDetails as raceText, shortName, subclassDetails, subraceDetails } from '../../lib/characterOptions'
+import { featEffects } from '../../lib/featEffects'
 import { useAsync } from '../../lib/hooks'
 import { cx, uid } from '../../lib/util'
 import { useSpellList } from '../../state/useSpells'
@@ -530,63 +532,172 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
       </div>
 
       {sheet.choices.abilities
-        .filter((ch) => ch.kind === 'ability')
+        .filter((ch) => ch.kind === 'ability' && !ch.asiId)
         .map((ch) => (
           <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))} />
         ))}
       {sheet.choices.abilities
         .filter((ch) => ch.kind === 'asi')
         .map((ch) => (
-          <AsiChoice key={ch.id} choice={ch} rules={rules} sheet={sheet} onChange={(v) => setChoice(ch.id, v)} />
+          <AsiChoice key={ch.id} choice={ch} rules={rules} sheet={sheet} onChange={(v) => setChoice(ch.id, v)} setChoice={setChoice} />
         ))}
     </div>
   )
 }
 
+/**
+ * Feats from somewhere other than an Ability Score Improvement: a variant human's feat, one
+ * the DM hands out. Each works like a feat taken at an improvement (its effects apply, and
+ * the choices it needs are asked under it).
+ */
+function ExtraFeats({ character, sheet, rules, update, setChoice, standalone = false }) {
+  const { openDetails } = useUi()
+  const [newFeat, setNewFeat] = useState(false)
+  const list = character.extraFeats || []
+  const setList = (fn) => update((c) => ({ ...c, extraFeats: fn(c.extraFeats || []) }))
+  const add = (feat) => feat && setList((l) => [...l, { id: uid(), index: feat.index, name: feat.name, source: '' }])
+  const taken = new Set([...sheet.choices.abilities.filter((ch) => ch.kind === 'asi' && ch.value?.feat).map((ch) => ch.value.feat), ...list.map((f) => f.index)])
+  return (
+    <section className="build-extra-feats">
+      {standalone ? (
+        <div className="build-dm-note">
+          <Info size={16} aria-hidden="true" />
+          <span>Check with your DM before adding a feat that doesn’t come from levelling up. Feats from an Ability Score Improvement are chosen when you level up.</span>
+        </div>
+      ) : (
+        <h3 className="build-subtitle">Other feats</h3>
+      )}
+      <p className="muted">Feats from somewhere other than an Ability Score Improvement: a variant human’s feat, or one your DM gives you.</p>
+      {list.map((f) => {
+        const def = rules.feats[f.index]
+        return (
+          <div key={f.id} className="build-choice">
+            <div className="build-extra-feat__head">
+              <button type="button" className="open-target grow" onClick={() => def && openDetails(featDetails(def))} disabled={!def}>
+                <span className="grow">
+                  <span className="open-target__title">{def?.name || f.name}</span>
+                  <span className="open-target__meta">{def ? (def.homebrew ? 'Homebrew feat' : 'Feat') : 'This feat is no longer in your rules'}</span>
+                </span>
+                {def && <Eye size={15} className="open-target__eye" aria-hidden="true" />}
+              </button>
+              <input className="input build-extra-feat__source" value={f.source || ''} placeholder="Where from? e.g. Variant human" aria-label={`Where ${f.name} came from`} onChange={(e) => setList((l) => l.map((x) => (x.id === f.id ? { ...x, source: e.target.value } : x)))} />
+              <button type="button" className="btn btn--ghost btn--icon" title={`Remove ${f.name}`} aria-label={`Remove ${f.name}`} onClick={() => setList((l) => l.filter((x) => x.id !== f.id))}>
+                <Trash2 size={16} />
+              </button>
+            </div>
+            {def && <FeatEffects feat={def} choice={{ id: `extra-feat:${f.id}` }} sheet={sheet} setChoice={setChoice} />}
+          </div>
+        )
+      })}
+      <div className="build-asi">
+        <Field label="Add a feat">
+          <Autocomplete label="Add a feat" value="" placeholder="Choose a feat" options={rules.list.feats.filter((f) => !taken.has(f.index)).map((f) => ({ value: f.index, label: f.name }))} onChange={(index) => add(rules.feats[index])} />
+        </Field>
+        <button type="button" className="btn btn--gold btn--sm" onClick={() => setNewFeat(true)} title="Add a feat to your homebrew and give it to this character">
+          <Plus size={14} /> Add a new feat
+        </button>
+      </div>
+      <HomebrewOptionEditor kind="feats" open={newFeat} onClose={() => setNewFeat(false)} onSaved={(entry) => add(entry)} />
+    </section>
+  )
+}
+
+/** Only the Ability Score Improvements (level up asks these without the scores' method and table). */
+function AsiStep({ sheet, rules, setChoice }) {
+  const list = sheet.choices.abilities.filter((ch) => ch.kind === 'asi')
+  // The open ones first (the one this level brought), then the ones already made.
+  const sorted = [...list.filter((ch) => !asiDone(ch.value)), ...list.filter((ch) => asiDone(ch.value))]
+  return (
+    <div className="build-step">
+      {sorted.map((ch) => (
+        <AsiChoice key={ch.id} choice={ch} rules={rules} sheet={sheet} onChange={(v) => setChoice(ch.id, v)} setChoice={setChoice} />
+      ))}
+    </div>
+  )
+}
+
 /** One Ability Score Improvement: +2 to one score, +1 to two, or a feat. */
-function AsiChoice({ choice, rules, sheet, onChange }) {
+function AsiChoice({ choice, rules, sheet, onChange, setChoice }) {
   const { openDetails } = useUi()
   const v = choice.value || {}
-  const mode = v.feat !== undefined ? 'feat' : 'scores'
-  const ups = Object.entries(v.scores || {}).flatMap(([a, n]) => Array(n).fill(a))
-  const setUps = (first, second) => {
-    const scores = {}
-    for (const a of [first, second]) if (a) scores[a] = (scores[a] || 0) + 1
-    onChange(Object.keys(scores).length ? { scores } : null)
+  // Nothing chosen yet: ask first (raise scores or take a feat). Raising scores with nothing
+  // picked yet stores nothing, so that choice is kept here until a score is picked.
+  const [asked, setAsked] = useState(null)
+  const [newFeat, setNewFeat] = useState(false) // the homebrew feat editor, opened from here
+  const mode = v.feat !== undefined ? 'feat' : v.scores ? 'scores' : asked
+  // Pick one score for +2, or two for +1 each; never above 20 (a 19 picked alone gets +1,
+  // and the improvement stays open until a second score is picked).
+  const picked = Object.keys(v.scores || {})
+  const before = (a) => (sheet.abilities[a].score ?? 0) - (Number(v.scores?.[a]) || 0)
+  const setPicked = (list) => {
+    if (!list.length) return onChange(null)
+    const each = list.length === 1 ? 2 : 1
+    onChange({ scores: Object.fromEntries(list.map((a) => [a, Math.max(0, Math.min(each, 20 - before(a)))])) })
   }
-  const abilityOptions = ABILITIES.map((a) => ({ value: a, label: ABILITY_NAMES[a], meta: String(sheet.abilities[a].score ?? '—') }))
+  const togglePick = (a) => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : picked.length >= 2 ? [picked[1], a] : [...picked, a])
   // A feat can only be taken once: hide ones taken at another Ability Score Improvement.
-  const featsElsewhere = new Set(sheet.choices.abilities.filter((ch) => ch.kind === 'asi' && ch.id !== choice.id && ch.value?.feat).map((ch) => ch.value.feat))
+  const featsElsewhere = new Set([...sheet.choices.abilities.filter((ch) => ch.kind === 'asi' && ch.id !== choice.id && ch.value?.feat).map((ch) => ch.value.feat), ...sheet.featsTaken.filter((t) => t.at.startsWith('extra-feat:')).map((t) => t.index)])
   return (
     <div className="build-choice">
       <div className="build-choice__head">
         <span className="build-choice__label">{choice.label}</span>
-        <span className={cx('build-choice__count', choice.value && 'is-done')}>{choice.value ? 'Done' : 'To do'}</span>
+        <span className={cx('build-choice__count', asiDone(choice.value) && 'is-done')}>{asiDone(choice.value) ? 'Done' : 'To do'}</span>
       </div>
       {choice.overlaps?.map((o) => (
         <p key={o.index} className="build-choice__overlap">
           <Sparkles size={13} aria-hidden="true" /> You already took {o.name} at {o.source}, so choose something else here.
         </p>
       ))}
-      <Segmented
-        size="sm"
-        label={choice.label}
-        value={mode}
-        onChange={(m) => onChange(m === 'feat' ? { feat: '' } : null)}
-        options={[
-          { value: 'scores', label: 'Raise scores' },
-          { value: 'feat', label: 'Take a feat' },
-        ]}
-      />
-      {mode === 'scores' ? (
-        <div className="build-asi">
-          <Field label="+1 to">
-            <Autocomplete label="First +1" value={ups[0] || ''} placeholder="Ability" options={abilityOptions} onChange={(a) => setUps(a, ups[1])} />
-          </Field>
-          <Field label="and +1 to" hint="The same one twice gives +2">
-            <Autocomplete label="Second +1" value={ups[1] || ''} placeholder="Ability" options={abilityOptions} onChange={(a) => setUps(ups[0], a)} />
-          </Field>
-        </div>
+      {!mode && (
+        <>
+          <p className="build-choice__desc">Do you want to increase your ability scores, or gain a feat instead?</p>
+          <div className="build-options build-options--compact">
+            <OptionCard title="Increase ability scores" meta="+2 to one score, or +1 to two (up to 20)" selected={false} onSelect={() => setAsked('scores')} />
+            <OptionCard title="Gain a feat" meta={`${rules.list.feats.length} to choose from`} selected={false} onSelect={() => { setAsked('feat'); onChange({ feat: '' }) }} />
+          </div>
+        </>
+      )}
+      {mode && (
+        <Segmented
+          size="sm"
+          label={choice.label}
+          value={mode}
+          onChange={(m) => {
+            setAsked(m)
+            onChange(m === 'feat' ? { feat: '' } : null)
+          }}
+          options={[
+            { value: 'scores', label: 'Increase ability scores' },
+            { value: 'feat', label: 'Gain a feat' },
+          ]}
+        />
+      )}
+      {!mode ? null : mode === 'scores' ? (
+        <>
+          <p className="build-choice__desc">Pick one score to raise it by 2, or two scores to raise each by 1. A score can’t go above 20.</p>
+          <div className="build-asi-scores">
+            {ABILITIES.map((a) => {
+              const on = picked.includes(a)
+              const was = before(a)
+              const up = Number(v.scores?.[a]) || 0
+              const full = !on && was >= 20
+              return (
+                <button key={a} type="button" className={cx('build-asi-score', on && 'is-active')} aria-pressed={on} disabled={full} title={full ? `${ABILITY_NAMES[a]} is already 20` : undefined} onClick={() => togglePick(a)}>
+                  <span className="build-asi-score__name">{ABILITY_NAMES[a]}</span>
+                  <span className="build-asi-score__value">
+                    {was}
+                    {on && up > 0 && (
+                      <>
+                        {' '}→ <strong>{was + up}</strong> <span className="build-asi-score__up">+{up}</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {picked.length === 1 && !asiDone(choice.value) && <p className="build-choice__desc">{ABILITY_NAMES[picked[0]]} can only go up by 1 more, so pick a second score for the other +1.</p>}
+        </>
       ) : (
         <div className="build-asi">
           <Field label="Feat">
@@ -597,8 +708,49 @@ function AsiChoice({ choice, rules, sheet, onChange }) {
               <Eye size={14} /> Read it
             </button>
           )}
+          {/* Not on the list? Make it here: it joins your homebrew feats and is taken at once. */}
+          <button type="button" className="btn btn--gold btn--sm" onClick={() => setNewFeat(true)} title="Add a feat to your homebrew and take it here">
+            <Plus size={14} /> Add a new feat
+          </button>
         </div>
       )}
+      {mode === 'feat' && v.feat && rules.feats[v.feat] && <FeatEffects feat={rules.feats[v.feat]} choice={choice} sheet={sheet} setChoice={setChoice} />}
+      <HomebrewOptionEditor kind="feats" open={newFeat} onClose={() => setNewFeat(false)} onSaved={(entry) => onChange({ feat: entry.index })} />
+    </div>
+  )
+}
+
+/** What a taken feat does (read from its text), and the choices it asks for (an ability, skills, languages). */
+function FeatEffects({ feat, choice, sheet, setChoice }) {
+  const fx = featEffects(feat)
+  const spells = useSpellList().data || []
+  // A spell choice names its class list and level; the options come from the spell list here.
+  const scoreLabel = (o, picked) => {
+    const score = sheet.abilities[o.index]?.score
+    if (score === null || score === undefined) return o.name
+    return picked ? `${o.name} (${score - (o.bonus || 1)} → ${score})` : `${o.name} (${score})`
+  }
+  const asks = sheet.choices.abilities
+    .filter((ch) => ch.asiId === choice.id)
+    // Ability options show the current score ("Strength 14", or "Strength 14 → 15" once picked: the score already includes it)
+    .map((ch) => (ch.kind === 'ability' ? { ...ch, from: ch.from.map((o) => ({ ...o, name: scoreLabel(o, ch.picks.includes(o.index)) })) } : ch))
+    .map((ch) => (ch.spellFrom ? { ...ch, from: spells.filter((sp) => sp.level === ch.spellFrom.level && (sp.classes || []).includes(ch.spellFrom.class)).map((sp) => ({ index: sp.index, name: sp.name, level: sp.level })) } : ch))
+  const taken = new Set(sheet.proficiencies.map((p) => p.index).concat(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)), sheet.languageIndexes))
+  return (
+    <div className="build-feat-fx">
+      <p className="build-feat-fx__summary">
+        <Sparkles size={13} aria-hidden="true" />
+        {fx.summary.length ? (
+          <span>
+            <strong>Applied to your sheet:</strong> {fx.summary.join(' · ')}
+          </span>
+        ) : (
+          <span>Nothing on this feat changes your sheet’s numbers. Its text is listed with your features.</span>
+        )}
+      </p>
+      {asks.map((ch) => (
+        <ChoiceList key={ch.id} choice={ch} onChange={(picks) => setChoice(ch.id, ch.kind === 'ability' ? picks : withOverlaps(ch, picks))} taken={ch.kind === 'ability' ? new Set() : ch.kind === 'expertise' ? new Set(sheet.skills.filter((s) => s.expert).map((s) => skillProficiency(s.index))) : ch.kind === 'spell' ? new Set(sheet.knownSpells || []) : taken} />
+      ))}
     </div>
   )
 }
@@ -1173,6 +1325,8 @@ export function BuildStep({ step, character, sheet, rules, update }) {
       {step === 'race' && <RaceStep {...props} />}
       {step === 'class' && <ClassStep {...props} />}
       {step === 'abilities' && <AbilitiesStep {...props} />}
+      {step === 'asi' && <AsiStep {...props} />}
+      {step === 'feats' && <ExtraFeats {...props} standalone />}
       {step === 'background' && <BackgroundStep {...props} />}
       {step === 'equipment' && <EquipmentStep {...props} />}
       {step === 'spells' && <SpellsStep {...props} />}

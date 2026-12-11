@@ -7,7 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Package, Skull } from 'lucide-react'
+import { Package, Shield, Skull, Sword } from 'lucide-react'
 import { getItemList, imageUrl } from '../lib/api'
 import { useAsync } from '../lib/hooks'
 import { cx } from '../lib/util'
@@ -74,7 +74,10 @@ function Typeahead({ items, loading, placeholder, filter, renderOption, onSelect
       const above = r.top - 10
       const up = below < 260 && above > below
       const maxHeight = Math.min(340, Math.max(140, up ? above : below))
-      const next = { left: r.left, width: r.width, maxHeight, ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }) }
+      // At least wide enough to read the names, even under a narrow box (but within the window)
+      const width = Math.min(Math.max(r.width, 460), window.innerWidth - 16)
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
+      const next = { left, width, maxHeight, ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }) }
       setPos((prev) => (prev && Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k] === next[k]) ? prev : next))
     }
     place()
@@ -218,7 +221,7 @@ export function ItemPicker({ onSelect, customItems = [], placeholder = 'Add an i
       renderOption={(item) => (
         <>
           <span className="thumb thumb--fallback">
-            <Package size={16} />
+            {item.damage || /weapon/i.test(item.category || '') ? <Sword size={16} /> : item.armor || /armou?r|shield/i.test(item.category || '') ? <Shield size={16} /> : <Package size={16} />}
           </span>
           <span className="picker__option-name">{item.name}</span>
           <span className="picker__option-meta">{item.custom ? 'Homebrew' : item.category}</span>

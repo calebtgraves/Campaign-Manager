@@ -2,9 +2,12 @@
  * The player's character roster (player side, /play/characters): every character they've
  * made, newest change first. A character belongs to the player, not a campaign.
  */
+import { useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Trash2, UserRound } from 'lucide-react'
-import { characterTagline } from '../lib/character'
+import { Plus, Trash2, Upload, UserRound } from 'lucide-react'
+import { characterTagline, readCharacterFile } from '../lib/character'
+import { mergeIntoLibrary } from '../lib/library'
+import { useLibrary } from '../state/LibraryContext'
 import { timeAgo } from '../lib/util'
 import { useAuth } from '../state/AuthContext'
 import { useCharacters } from '../state/CharacterContext'
@@ -17,6 +20,27 @@ export default function Characters() {
   const { promptText, confirm, toast } = useUi()
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { update: updateLibrary } = useLibrary()
+  const fileRef = useRef(null)
+
+  // A character file exported from a sheet: becomes a new character (never replaces one), and
+  // the homebrew it uses joins your library (entries you already have win).
+  const onImport = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const { character, homebrew } = await readCharacterFile(file)
+      if (Object.values(homebrew).some((list) => Array.isArray(list) && list.length)) updateLibrary((l) => mergeIntoLibrary(l, homebrew))
+      const made = await create(character)
+      if (made) {
+        toast(`Imported “${character.name}”`, { tone: 'success' })
+        navigate(`/play/characters/${made.id}`)
+      }
+    } catch (error) {
+      toast(error.message, { tone: 'danger' })
+    }
+  }
 
   const add = async () => {
     const name = await promptText({
@@ -41,21 +65,43 @@ export default function Characters() {
       <Plus size={16} /> New character
     </button>
   )
+  const importButton = (
+    <button className="btn btn--subtle" onClick={() => fileRef.current?.click()} title="Import a character file exported from a sheet">
+      <Upload size={16} /> Import
+    </button>
+  )
 
   return (
     <div className="characters">
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
       <PageHeader
         icon={UserRound}
         eyebrow="Your table"
         title="Characters"
         subtitle="Build a character, then play them from their sheet. They’re yours, not a campaign’s: make as many as you like, and bring one to any game."
-        actions={characters.length > 0 && newButton}
+        actions={
+          characters.length > 0 && (
+            <>
+              {importButton}
+              {newButton}
+            </>
+          )
+        }
       />
 
       {status === 'loading' && <LoadingState label="Gathering your characters…" />}
       {status === 'error' && <ErrorState error={loadError} onRetry={reload} />}
       {status === 'ready' && characters.length === 0 && (
-        <EmptyState icon={UserRound} title="No characters yet" action={newButton}>
+        <EmptyState
+          icon={UserRound}
+          title="No characters yet"
+          action={
+            <div className="row">
+              {newButton}
+              {importButton}
+            </div>
+          }
+        >
           Make your first one: pick a race, class and background, set ability scores, and the sheet works out the rest.
         </EmptyState>
       )}
