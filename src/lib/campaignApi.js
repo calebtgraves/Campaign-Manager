@@ -70,6 +70,12 @@ export const listPlayers = (id) => request(`/${encodeURIComponent(id)}/players`)
 export const fetchHomebrewRequests = (id) => request(`/${encodeURIComponent(id)}/homebrew-requests`)
 /** review: { userId, section, key, decision: 'approve' | 'decline' } */
 export const reviewHomebrew = (id, review) => request(`/${encodeURIComponent(id)}/homebrew-requests`, { method: 'POST', body: review })
+/** A DM's party loot move: { action: 'award' | 'give' | 'remove', … } -> { partyLoot } (worker/domain/partyLoot.js). */
+export const dmLootMove = (id, move) => request(`/${encodeURIComponent(id)}/party-loot`, { method: 'POST', body: move })
+/** The DM sets a linked character's conditions -> { character } (as the DM sees it). */
+export const setLinkedConditions = (id, characterId, conditions) => request(`/${encodeURIComponent(id)}/characters/${encodeURIComponent(characterId)}/conditions`, { method: 'PUT', body: { conditions } })
+/** A rest for the linked characters at the table -> { characters }. */
+export const restLinked = (id, kind) => request(`/${encodeURIComponent(id)}/rest`, { method: 'POST', body: { kind } })
 export const removePlayer = (id, userId) => request(`/${encodeURIComponent(id)}/players/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 
 /** Playing in campaigns (/api/play). */
@@ -79,6 +85,12 @@ export const previewInvite = (code) => request(`/invites/${encodeURIComponent(co
 export const joinCampaign = (code, characterId) => request('/join', { base: '/api/play', method: 'POST', body: { code, characterId } })
 export const fetchPlayerView = (id) => request(`/campaigns/${encodeURIComponent(id)}`, { base: '/api/play' })
 export const fetchPlayerViewVersion = (id) => request(`/campaigns/${encodeURIComponent(id)}/version`, { base: '/api/play' })
+/** A player's party loot move: { action: 'take' | 'put' | 'give', itemId?, count?, coins?, characterId? } -> { partyLoot, character }. */
+export const playerLootMove = (id, move) => request(`/campaigns/${encodeURIComponent(id)}/party-loot`, { base: '/api/play', method: 'POST', body: move })
+/** The player calls out their initiative in the campaign's combat -> { initiative }. */
+export const setMyInitiative = (id, initiative) => request(`/campaigns/${encodeURIComponent(id)}/initiative`, { base: '/api/play', method: 'POST', body: { initiative } })
+/** The WebSocket URL of a campaign's live room (worker/live). */
+export const liveUrl = (id) => `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/api/live/${encodeURIComponent(id)}`
 export const leaveCampaign = (id) => request(`/campaigns/${encodeURIComponent(id)}`, { base: '/api/play', method: 'DELETE' })
 
 /** How an invite code is shown and read out: ABCD-EFGH. */

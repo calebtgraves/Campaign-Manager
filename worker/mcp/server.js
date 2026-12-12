@@ -16,8 +16,10 @@
  */
 import { McpServer } from '@modelcontextprotocol/server'
 import { DomainError, loadCampaign, mutateCampaign } from '../domain/campaigns'
+import { pokeMember } from '../live'
 import { loadLibrary, mutateLibrary } from '../domain/library'
 import { ToolError } from './shared'
+import { withLinkedParty } from '../../src/lib/party'
 import registerCampaigns from './tools/campaigns'
 import registerCharacterOptions from './tools/characterOptions'
 import registerCharacters from './tools/characters'
@@ -63,7 +65,9 @@ export function buildMcpServer({ env, origin, userId, scopes }) {
       { ...config, annotations: { readOnlyHint: !write, destructiveHint: destructive, openWorldHint: false, ...config.annotations } },
       async (args) => {
         try {
-          return text(await handler(args ?? {}))
+          const out = await handler(args ?? {})
+          if (write) await pokeMember(env, db, userId) // open apps on the campaign look now (worker/live)
+          return text(out)
         } catch (error) {
           if (error instanceof DomainError || error instanceof ToolError) return failure(error.message)
           console.error(`MCP tool ${name} failed`, error)
@@ -80,7 +84,11 @@ export function buildMcpServer({ env, origin, userId, scopes }) {
     userId,
     tool,
     /** The migrated campaign, if the user can open it. */
-    read: async (id) => (await loadCampaign(db, userId, id)).campaign,
+    // For reading, linked party members show their sheet's live numbers (as in the app); changes use the stored party.
+    read: async (id) => {
+      const { campaign, characters } = await loadCampaign(db, userId, id)
+      return { ...campaign, party: withLinkedParty(campaign.party, characters) }
+    },
     /**
      * Changes a campaign: fn(campaign) returns the next campaign, or { campaign, result }.
      * fn may run more than once if someone else saves at the same moment; only the last

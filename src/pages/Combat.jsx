@@ -31,10 +31,14 @@ import {
 } from 'lucide-react'
 import { getConditions } from '../lib/api'
 import {
-  applyDamage,
-  applyHealing,
   customCombatant,
+  DAMAGE_TYPES,
+  damageText,
+  DEFENSES,
   defeatedXp,
+  defenseAgainst,
+  hpChanges,
+  PHYSICAL_TYPES,
   emptyCombat,
   healthState,
   monsterCombatants,
@@ -51,6 +55,7 @@ import { treasureTier } from '../lib/rules'
 import { cx, signed, uid } from '../lib/util'
 import { npcTagline } from '../lib/npc'
 import { useCampaign } from '../state/CampaignContext'
+import { setLinkedConditions } from '../lib/campaignApi'
 import { useMonsterList } from '../state/useMonsters'
 import { useUi } from '../state/UiContext'
 import { useActions } from '../state/useActions'
@@ -245,8 +250,11 @@ function CombatantRow({ c, isTurn, setup, conditions, onChange, onRemove, onHp, 
         )}
       </div>
 
-      <div className="combatant__ac" title="Armor Class">
+      <div className="combatant__ac" title={c.linked ? 'Armor Class, from the player’s sheet' : 'Armor Class'}>
         <Shield size={15} />
+        {c.linked ? (
+          <span className="ac-input ac-input--readonly">{c.ac ?? '—'}</span>
+        ) : (
         <input
           className="ac-input"
           type="number"
@@ -255,10 +263,21 @@ function CombatantRow({ c, isTurn, setup, conditions, onChange, onRemove, onHp, 
           onChange={(e) => onChange({ ac: e.target.value === '' ? null : Number(e.target.value) })}
           aria-label="Armor class"
         />
+        )}
       </div>
 
       <div className="combatant__hp">
-        {c.hp === null ? (
+        {c.hp === null && c.sheetHp ? (
+          // A linked player's hit points: shown from their sheet, changed only by the player.
+          <div className="hp-button hp-button--readonly" title="From the player’s sheet: the player keeps track of these">
+            <span className="hp-button__numbers">
+              <strong>{c.sheetHp.hp}</strong>
+              <span>/ {c.sheetHp.maxHp}</span>
+              {c.sheetHp.tempHp > 0 && <span className="hp-button__temp">+{c.sheetHp.tempHp}</span>}
+            </span>
+            <HpBar c={c.sheetHp} />
+          </div>
+        ) : c.hp === null ? (
           c.kind === 'pc' ? (
             <span className="combatant__external" title="This player tracks their own sheet">
               Player-tracked
@@ -300,55 +319,179 @@ function CombatantRow({ c, isTurn, setup, conditions, onChange, onRemove, onHp, 
 /* Modals                                                              */
 /* ------------------------------------------------------------------ */
 
-function HpModal({ open, onClose, target, combatants, onApply }) {
+const DEFENSE_CHIP = {
+  normal: { label: '—', short: '—', title: 'No resistance or immunity' },
+  resist: { label: 'Resist ½', short: '½', title: 'Resistant: takes half' },
+  immune: { label: 'Immune', short: '0', title: 'Immune: takes none' },
+  vuln: { label: 'Vuln ×2', short: '×2', title: 'Vulnerable: takes double' },
+}
+const typeName = (t) => t || 'untyped'
+
+/**
+ * The combat tracker's hit point dialog: the shared HpDialog plus a damage type (each target's
+ * resistances, immunities and vulnerabilities come from its stat block, and can be clicked to
+ * change) and area-effect targets, each with Saved (½) and a preview of its HP after the hit.
+ */
+function HpModal({ open, onClose, target, combatants, monsters, onApply }) {
   const [targets, setTargets] = useState([])
-  const [half, setHalf] = useState([])
+  const [saved, setSaved] = useState([])
+  // Damage types picked (none = untyped). With two or more, each gets its own amount and the wheel shows the total.
+  const [picked, setPicked] = useState([])
+  const [split, setSplit] = useState({})
+  const [amount, setAmount] = useState('')
+  const [magical, setMagical] = useState(false)
+  const [overrides, setOverrides] = useState({})
+  // Just the clicked combatant until the DM asks for area damage.
+  const [area, setArea] = useState(false)
 
   useEffect(() => {
     if (open && target) {
+      setArea(false)
       setTargets([target.id])
-      setHalf([])
+      setSaved([])
+      setPicked([])
+      setSplit({})
+      setAmount('')
+      setMagical(false)
+      setOverrides({})
     }
   }, [open, target])
 
   if (!target) return null
+  // Who can be hit: anyone whose HP the app tracks, or who's concentrating (for the save).
   const others = combatants.filter((c) => c.hp !== null || c.concentrating)
+  const statOf = (c) => (c.monsterIndex ? monsters?.find((m) => m.index === c.monsterIndex) : null)
+  const multi = picked.length > 1
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0))
+  const total = multi ? picked.reduce((sum, t) => sum + num(split[t]), 0) : num(amount)
+  const types = picked.length ? picked : [null]
+  const togglePicked = (t) => setPicked((list) => (list.includes(t) ? list.filter((x) => x !== t) : [...list, t]))
+  // Defences are per target and per type: from the stat block, or set by the DM (overrides["id|type"]).
+  const key = (c, t) => `${c.id}|${t || ''}`
+  const autoDefense = (c, t) => defenseAgainst(statOf(c), t, magical)
+  const defenseOf = (c, t) => overrides[key(c, t)] || autoDefense(c, t)
+  const defenses = Object.fromEntries(others.map((c) => [c.id, Object.fromEntries(types.map((t) => [t || '', defenseOf(c, t)]))]))
+  const toggle = (setter, id) => setter((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))
+  const cycleDefense = (c, t) => {
+    const next = DEFENSES[(DEFENSES.indexOf(defenseOf(c, t)) + 1) % DEFENSES.length]
+    setOverrides((o) => ({ ...o, [key(c, t)]: next === autoDefense(c, t) ? undefined : next }))
+  }
+  const parts = (value) => (multi ? picked.map((t) => ({ amount: num(split[t]), type: t })) : [{ amount: value, type: picked[0] || null }])
+  const label = picked.length ? `${picked.join(' + ')} damage` : 'Damage'
+  const pick = (ids) => setTargets(ids)
+  const creatures = others.filter((c) => c.kind !== 'pc').map((c) => c.id)
+  const canArea = others.length > 1
+  const single = () => {
+    setArea(false)
+    setTargets([target.id])
+  }
 
   return (
     <HpDialog
       open={open}
       onClose={onClose}
-      title={`Hit points · ${target.name}`}
+      title={area && targets.length > 1 ? `Hit points · ${targets.length} targets` : `Hit points · ${target.name}`}
+      size={area ? 'md' : 'sm'}
+      amount={multi ? String(total || '') : amount}
+      onAmountChange={multi ? () => {} : setAmount}
       // Their stat block floats alongside, with damage vulnerabilities / resistances / immunities called out.
       aside={target.monsterIndex ? <StatBlock index={target.monsterIndex} compact highlightDefenses /> : null}
-      onApply={(mode, value) => onApply(mode, value, targets, half)}
+      onApply={(mode, value) => onApply(mode, value, { targetIds: targets, saved, defenses, parts: parts(value) })}
     >
-      {others.length > 1 && (
-        <div className="hp-targets">
-          <p className="field__label">Targets (area effects)</p>
-          {others.map((c) => (
-            <label key={c.id} className={cx('hp-target', targets.includes(c.id) && 'is-on')}>
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={targets.includes(c.id)}
-                onChange={() => setTargets((t) => (t.includes(c.id) ? t.filter((x) => x !== c.id) : [...t, c.id]))}
-              />
-              <span className="grow">{c.name}</span>
-              {targets.includes(c.id) && (
-                <button
-                  type="button"
-                  className={cx('chip', half.includes(c.id) && 'is-active')}
-                  onClick={() => setHalf((h) => (h.includes(c.id) ? h.filter((x) => x !== c.id) : [...h, c.id]))}
-                  title="Saved — takes half damage"
-                >
-                  ½
+      {(amount) => (
+        <>
+          <div className="hp-type">
+            <p className="field__label">Damage type</p>
+            <div className="hp-type__chips" role="group" aria-label="Damage types">
+              <button type="button" aria-pressed={!picked.length} className={cx('chip', !picked.length && 'is-active')} onClick={() => setPicked([])}>
+                Untyped
+              </button>
+              {DAMAGE_TYPES.map((t) => (
+                <button key={t} type="button" aria-pressed={picked.includes(t)} className={cx('chip', picked.includes(t) && 'is-active')} onClick={() => togglePicked(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+            {multi && (
+              <div className="hp-split">
+                {picked.map((t) => (
+                  <label key={t} className="hp-split__part">
+                    <span>{t}</span>
+                    <input className="input" inputMode="numeric" placeholder="0" value={split[t] ?? ''} aria-label={`${t} damage`} onChange={(e) => setSplit((v) => ({ ...v, [t]: e.target.value.replace(/\D/g, '').slice(0, 3) }))} />
+                  </label>
+                ))}
+              </div>
+            )}
+            {types.some((t) => PHYSICAL_TYPES.includes(t)) && (
+              <label className="hp-type__magic">
+                <input type="checkbox" className="checkbox" checked={magical} onChange={(e) => setMagical(e.target.checked)} />
+                Magical, silvered or adamantine (gets past “nonmagical” resistances)
+              </label>
+            )}
+          </div>
+
+          <div className="hp-targets">
+            <div className="hp-targets__head">
+              <p className="field__label">{area ? 'Targets' : 'Target'}</p>
+              {canArea && !area && (
+                <button type="button" className="btn btn--subtle btn--sm" onClick={() => setArea(true)}>
+                  <Users size={14} /> Area damage
                 </button>
               )}
-              <span className="faint small mono">{c.hp !== null ? `${c.hp}/${c.maxHp}` : '—'}</span>
-            </label>
-          ))}
-        </div>
+              {area && (
+                <div className="hp-targets__quick">
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => pick(others.map((c) => c.id))}>
+                    All
+                  </button>
+                  {creatures.length > 0 && creatures.length < others.length && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => pick(creatures)}>
+                      Creatures
+                    </button>
+                  )}
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={single}>
+                    Just {target.name}
+                  </button>
+                </div>
+              )}
+            </div>
+            <ul className="hp-targets__list">
+              {(area ? others : [target]).map((c) => {
+                const on = targets.includes(c.id)
+                const taken = damageText(parts(amount), { saved: saved.includes(c.id), defenses: defenses[c.id] }).total
+                const after = c.hp === null ? null : Math.max(0, c.hp - Math.max(0, taken - (c.tempHp || 0)))
+                return (
+                  <li key={c.id} className={cx('hp-target', on && 'is-on')}>
+                    {area && <input type="checkbox" className="checkbox" checked={on} onChange={() => toggle(setTargets, c.id)} aria-label={`Hit ${c.name}`} />}
+                    <span className="hp-target__name" onClick={() => area && toggle(setTargets, c.id)}>
+                      {c.name}
+                    </span>
+                    {on && (
+                      <>
+                        <button type="button" className={cx('chip', saved.includes(c.id) && 'is-active')} onClick={() => toggle(setSaved, c.id)} title="Made their save: takes half">
+                          ½
+                        </button>
+                      </>
+                    )}
+                    <span className="hp-target__hp mono small">
+                      {c.hp === null ? (
+                        <span className="faint">untracked</span>
+                      ) : on && amount ? (
+                        <>
+                          <span className="hp-target__taken">−{taken}</span> {c.hp} → <strong className={cx(after === 0 && 'is-down')}>{after}</strong>
+                          <span className="faint">/{c.maxHp}</span>
+                        </>
+                      ) : (
+                        <span className="faint">
+                          {c.hp}/{c.maxHp}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </>
       )}
     </HpDialog>
   )
@@ -611,7 +754,7 @@ function EndCombatModal({ open, onClose, combat, party, npcs, settings, onConfir
 /* ------------------------------------------------------------------ */
 
 export default function Combat() {
-  const { campaign, update, addLog, advanceTime } = useCampaign()
+  const { campaign, update, addLog, advanceTime, takeLinkedCharacters } = useCampaign()
   const { toast, confirm } = useUi()
   const { runEncounter } = useActions()
   const navigate = useNavigate()
@@ -629,6 +772,8 @@ export default function Combat() {
   const setup = combat.active && combat.round === 0
   const current = combat.combatants.find((c) => c.id === combat.turnId)
   const viewed = combat.combatants.find((c) => c.id === viewId) || (current?.monsterIndex ? current : null)
+  // A pinned stat block lasts until the turn moves on, then the side follows turns again.
+  useEffect(() => setViewId(null), [combat.turnId])
 
   /** Applies a change to the combat state and optionally appends log lines. */
   const setCombat = (fn, ...logLines) =>
@@ -638,7 +783,42 @@ export default function Combat() {
       return { ...c, combat: lines.length ? { ...next, log: [...lines, ...next.log].slice(0, 200) } : next }
     })
 
-  const changeCombatant = (id, patch, resort = false, logText = null) =>
+  /**
+   * A player's linked character keeps its conditions on the character itself, so they show on the
+   * player's sheet (and the player can clear them): the tracker reads and writes those, not the combatant's.
+   * Its hit points stay the player's.
+   */
+  const linkedMemberOf = (c) => (c.kind === 'pc' ? party.find((m) => m.id === c.partyId && m.tracking === 'linked' && m.characterId) : null)
+  const withLinkedConditions = (c) => {
+    const member = linkedMemberOf(c)
+    if (!member) return c
+    // Its hit points and AC come from the sheet too, for the DM to see (the tracker never changes them).
+    const sheetHp = member.maxHp ? { hp: member.hp ?? member.maxHp, maxHp: member.maxHp, tempHp: member.tempHp || 0 } : null
+    return { ...c, conditions: member.conditions || [], sheetHp, linked: true, ac: member.ac ?? c.ac }
+  }
+  const setCharacterConditions = async (member, conditions, logText) => {
+    try {
+      const { character } = await setLinkedConditions(campaign.id, member.characterId, conditions)
+      takeLinkedCharacters([character])
+      if (logText) setCombat((cb) => cb, logText)
+    } catch (error) {
+      toast(`Couldn’t change ${member.name}’s conditions: ${error.message}`, { tone: 'danger' })
+    }
+  }
+
+  const changeCombatant = (id, patch, resort = false, logText = null) => {
+    const member = 'conditions' in patch && linkedMemberOf(combat.combatants.find((x) => x.id === id) || {})
+    if (member) {
+      const { conditions, ...rest } = patch
+      setCharacterConditions(member, conditions, logText)
+      if (!Object.keys(rest).length) return
+      patch = rest
+      logText = null
+    }
+    changeCombatantHere(id, patch, resort, logText)
+  }
+
+  const changeCombatantHere = (id, patch, resort = false, logText = null) =>
     setCombat((cb) => {
       let combatants = cb.combatants.map((x) => (x.id === id ? { ...x, ...patch } : x))
       if (resort && cb.round > 0) combatants = sortCombatants(combatants)
@@ -707,10 +887,11 @@ export default function Combat() {
     if (!combat.active || setup) return
     const { turnId, round, newRound } = nextTurn(combat)
     const incoming = combat.combatants.find((c) => c.id === turnId)
+    const incomingMember = incoming && linkedMemberOf(incoming)
     // Condition durations tick down at the start of the creature's own turn.
     const expired = []
     const remaining = []
-    for (const cond of incoming?.conditions || []) {
+    for (const cond of (incoming && withLinkedConditions(incoming).conditions) || []) {
       if (!cond.rounds) remaining.push(cond)
       else if (cond.rounds > 1) remaining.push({ ...cond, rounds: cond.rounds - 1 })
       else expired.push(cond.name)
@@ -720,11 +901,13 @@ export default function Combat() {
         ...cb,
         turnId,
         round,
-        combatants: cb.combatants.map((c) => (c.id === turnId ? { ...c, conditions: remaining } : c)),
+        combatants: incomingMember ? cb.combatants : cb.combatants.map((c) => (c.id === turnId ? { ...c, conditions: remaining } : c)),
       }),
       newRound && `Round ${round} begins`,
       expired.length && `${incoming.name}: ${expired.join(', ')} wore off`,
     )
+    // Anything with a duration changed (ticked down or wore off): save it on the character.
+    if (incomingMember && withLinkedConditions(incoming).conditions.some((x) => x.rounds)) setCharacterConditions(incomingMember, remaining)
     if (expired.length) toast(`${incoming.name}: ${expired.join(', ')} wore off`, { tone: 'info' })
   }
 
@@ -736,27 +919,8 @@ export default function Combat() {
 
   /* ----- HP ----- */
 
-  const applyHp = (mode, amount, targetIds, halfIds) => {
-    const messages = []
-    const concentration = []
-    const updated = new Map()
-
-    for (const c of combat.combatants) {
-      if (!targetIds.includes(c.id)) continue
-      const value = halfIds.includes(c.id) ? Math.floor(amount / 2) : amount
-      if (mode === 'temp') {
-        updated.set(c.id, { ...c, tempHp: value })
-      } else if (mode === 'heal') {
-        updated.set(c.id, applyHealing(c, value))
-        messages.push(`${c.name} healed ${value}`)
-      } else {
-        const { combatant, concentrationDc } = applyDamage(c, value)
-        updated.set(c.id, combatant)
-        messages.push(`${c.name} took ${value} damage${combatant.defeated && !c.defeated ? ' and fell' : ''}`)
-        if (concentrationDc) concentration.push(`${c.name}: concentration save DC ${concentrationDc}`)
-      }
-    }
-
+  const applyHp = (mode, amount, choice) => {
+    const { updated, messages, concentration } = hpChanges(combat.combatants, { mode, amount, ...choice })
     setCombat((cb) => ({ ...cb, combatants: cb.combatants.map((c) => updated.get(c.id) || c) }), ...messages)
     concentration.forEach((text) => toast(text, { tone: 'danger', duration: 6000 }))
   }
@@ -987,7 +1151,7 @@ export default function Combat() {
               {combat.combatants.map((c) => (
                 <CombatantRow
                   key={c.id}
-                  c={c}
+                  c={withLinkedConditions(c)}
                   isTurn={c.id === combat.turnId}
                   setup={setup}
                   conditions={conditions}
@@ -1041,7 +1205,7 @@ export default function Combat() {
         </aside>
       </div>
 
-      <HpModal open={!!hpTarget} target={hpTarget} combatants={combat.combatants} onClose={() => setHpTarget(null)} onApply={applyHp} />
+      <HpModal open={!!hpTarget} target={hpTarget} combatants={combat.combatants} monsters={monsters} onClose={() => setHpTarget(null)} onApply={applyHp} />
       <NpcPickerModal
         open={npcOpen}
         onClose={() => setNpcOpen(false)}

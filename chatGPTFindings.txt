@@ -1,5 +1,0 @@
-One thing worth investigating
-
-The homebrew class test produced two subclasses with nearly identical names: Path of the Lantern and TEST – Path of the Lantern. This happened because the class creation process generated a subclass from subclassNames, and I subsequently created another subclass separately.
-
-That might be expected behavior, but I'd investigate whether the class editor makes this confusing or whether there's an opportunity to prevent accidental duplicates.

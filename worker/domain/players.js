@@ -11,13 +11,47 @@
  * them, the character joins another campaign or is deleted), the membership goes too, and the
  * party member stays behind as a player-tracked snapshot the DM can delete.
  */
-import { healthWord } from '../../src/lib/combat'
+import { healthWord, sortCombatants } from '../../src/lib/combat'
+import { withCombat } from '../../src/lib/campaignOps'
 import { findPlace, regionOf } from '../../src/lib/location'
 import { leftMember, linkedMember } from '../../src/lib/party'
+import { cleanConditions, withCharacterRest } from '../../src/lib/character'
 import { weatherOn } from '../../src/lib/weather'
-import { loadCampaign, mutateCampaignAsSystem, roleIn } from './campaigns'
-import { charactersOfIn, getCharacter, linkedCharacter, ownedCharacterRow, setCharacterCampaign } from './characters'
+import { CAN_EDIT, loadCampaign, mutateCampaignAsSystem, roleIn } from './campaigns'
+import { campaignCharacters, charactersOfIn, getCharacter, linkedCharacter, mutateCharacterAsSystem, ownedCharacterRow, setCharacterCampaign } from './characters'
 import { DomainError, forbidden, invalid, NotFoundError } from './errors'
+
+/**
+ * The battle-log lines for a linked character's HP change, worded like the combat tracker's
+ * ("took 7 damage", "healed 5"). Current HP left blank means full.
+ */
+export function hpChangeLines(name, before, after, maxHp) {
+  const cur = (hp) => (Number.isFinite(hp?.current) ? hp.current : (maxHp ?? null))
+  const [oldCur, newCur] = [cur(before), cur(after)]
+  if (oldCur === null || newCur === null) return []
+  const [oldTemp, newTemp] = [before?.temp || 0, after?.temp || 0]
+  const lines = []
+  const damage = Math.max(0, oldCur - newCur) + Math.max(0, oldTemp - newTemp)
+  if (damage) lines.push(`${name} took ${damage} damage${newCur === 0 && oldCur > 0 ? ' and dropped to 0 HP' : ''}`)
+  if (newCur > oldCur) lines.push(`${name} healed ${newCur - oldCur}`)
+  if (newTemp > oldTemp) lines.push(`${name} gained ${newTemp - oldTemp} temporary HP`)
+  return lines
+}
+
+/** Logs a linked character's HP change in its campaign's battle log, if it's in the running combat. */
+export async function logLinkedHp(db, campaignId, characterId, before, after) {
+  const lines = hpChangeLines(after.name, before.hp, after.hp, after.summary?.maxHp)
+  if (!lines.length) return
+  try {
+    await mutateCampaignAsSystem(db, campaignId, (c) => {
+      const member = c.party.find((m) => m.tracking === 'linked' && m.characterId === characterId)
+      const inFight = member && c.combat.active && c.combat.combatants.some((x) => x.kind === 'pc' && x.partyId === member.id)
+      return inFight ? withCombat(c, (cb) => cb, ...lines) : c
+    })
+  } catch (error) {
+    console.error('Couldn’t log an HP change', error) // the character is saved either way
+  }
+}
 import { myHomebrewStatus } from './homebrewReview'
 
 const DAY = 24 * 60
@@ -193,6 +227,77 @@ export async function listPlayers(db, userId, campaignId) {
   return [...players.values()]
 }
 
+/* ---------- the DM's changes to characters in their campaign ---------- */
+
+/** The DM (owner or editor) may change characters playing in the campaign; checks the character plays there. */
+async function requireDmOf(db, userId, campaignId, characterId) {
+  const role = await roleIn(db, userId, campaignId)
+  if (!role || role === 'player') throw new NotFoundError()
+  if (!CAN_EDIT.includes(role)) throw forbidden('You can’t change this campaign')
+  if (characterId) {
+    const at = await db.prepare('SELECT "campaignId" FROM "character" WHERE "id" = ?').bind(characterId).first('campaignId')
+    if (at !== campaignId) throw new NotFoundError('Character')
+  }
+}
+
+/**
+ * The DM sets a linked character's conditions (the combat tracker; never its hit points, which
+ * are the player's). conditions: [{ index, name, rounds }]. Returns the character as the DM sees it.
+ */
+export async function setLinkedConditions(db, userId, campaignId, characterId, conditions) {
+  await requireDmOf(db, userId, campaignId, characterId)
+  const clean = cleanConditions(conditions)
+  await mutateCharacterAsSystem(db, characterId, (ch) => (JSON.stringify(ch.conditions) === JSON.stringify(clean) ? ch : { ...ch, conditions: clean }))
+  return linkedCharacter(db, characterId)
+}
+
+/**
+ * The DM's short or long rest reaches the characters playing in the campaign who are at the
+ * table (party member active): lib/character.js withCharacterRest. Returns the characters as the DM sees them.
+ */
+export async function restLinkedCharacters(db, userId, campaignId, kind) {
+  if (kind !== 'short' && kind !== 'long') throw invalid('A rest is short or long')
+  await requireDmOf(db, userId, campaignId)
+  const { campaign } = await loadCampaign(db, null, campaignId)
+  const atTable = new Set(campaign.party.filter((m) => m.tracking === 'linked' && m.active !== false).map((m) => m.characterId))
+  const linked = await campaignCharacters(db, campaignId)
+  for (const ch of linked) if (atTable.has(ch.id)) await mutateCharacterAsSystem(db, ch.id, (c) => withCharacterRest(c, kind))
+  return campaignCharacters(db, campaignId)
+}
+
+/* ---------- players in combat ---------- */
+
+/**
+ * The player calls out their initiative: it goes on their character's combatant (as the DM
+ * would type it). Only while it's still missing, or while initiative is being rolled (round 0);
+ * after that the DM changes it. A late entry (combat already running) takes its place in the order.
+ * Returns { initiative }.
+ */
+export async function setMyInitiative(db, userId, campaignId, initiative) {
+  await requirePlayer(db, userId, campaignId)
+  const value = Math.round(Number(initiative))
+  if (!Number.isFinite(value) || value < -10 || value > 99) throw invalid('Initiative is a whole number')
+  const mine = new Set((await charactersOfIn(db, userId, campaignId)).map((ch) => ch.id))
+  await mutateCampaignAsSystem(db, campaignId, (c) => {
+    if (!c.combat.active) throw invalid('There’s no combat right now.')
+    const partyIds = new Set(c.party.filter((m) => m.tracking === 'linked' && mine.has(m.characterId)).map((m) => m.id))
+    const targets = c.combat.combatants.filter((x) => x.kind === 'pc' && partyIds.has(x.partyId))
+    if (!targets.length) throw invalid('Your character isn’t in this fight. Ask your DM to add them.')
+    const open = targets.filter((x) => x.initiative === null || x.initiative === undefined || c.combat.round === 0)
+    if (!open.length) throw invalid('Your initiative is already in. Ask your DM to change it.')
+    const ids = new Set(open.map((x) => x.id))
+    return withCombat(
+      c,
+      (cb) => {
+        const combatants = cb.combatants.map((x) => (ids.has(x.id) ? { ...x, initiative: value } : x))
+        return { ...cb, combatants: cb.round > 0 ? sortCombatants(combatants) : combatants }
+      },
+      `${open[0].name} rolled ${value} for initiative`,
+    )
+  })
+  return { initiative: value }
+}
+
 /* ---------- the player view ---------- */
 
 /** The campaigns the user plays in: [{ id, name, dmName, characterIds }]. */
@@ -219,16 +324,20 @@ async function requirePlayer(db, userId, campaignId) {
   if ((await roleIn(db, userId, campaignId)) !== 'player') throw new NotFoundError()
 }
 
-/** A combatant as players see it: no notes, stat blocks or AC; creatures' HP as the DM's setting says. */
-function playerCombatant(c, hpView, myPartyIds) {
+/**
+ * A combatant as players see it: no notes, stat blocks or AC; creatures' HP as the DM's setting
+ * says. Only player characters' initiative numbers are shown; creatures just keep their place in the order.
+ */
+function playerCombatant(c, hpView, myPartyIds, conditionsOf) {
   const pc = c.kind === 'pc'
+  const own = pc ? conditionsOf(c.partyId) : null
   const view = {
     id: c.id,
     name: c.name,
     kind: pc ? 'pc' : 'creature',
-    initiative: c.initiative ?? null,
+    initiative: pc ? (c.initiative ?? null) : null,
     defeated: !!c.defeated,
-    conditions: (c.conditions || []).map((x) => ({ index: x.index, name: x.name })),
+    conditions: (own || c.conditions || []).map((x) => ({ index: x.index, name: x.name })),
     concentrating: !!c.concentrating,
     mine: pc && myPartyIds.has(c.partyId),
   }
@@ -241,17 +350,23 @@ function playerCombatant(c, hpView, myPartyIds) {
  * What a player may see of a campaign:
  * { id, name, dmName, characterIds, settings: { temperatureUnit, playerHpView },
  *   calendar: { now, config }, moons, weather (today's, with its hours) | null,
- *   party: [{ id, name, playerName, race, className, level, mine }],
+ *   party: [{ id, name, playerName, race, className, level, mine, characterId, userId (linked members: who can be given things, who's online) }],
+ *   dmId: the DM's user id (for presence),
+ *   partyLoot: { coins, items, log } (lib/partyLoot.js),
  *   combat: { active, round, turnId, combatants },
  *   homebrew: [{ section, key, name, status, changed, characterId }]: their characters' own homebrew and the DM's review of it }
  */
 export async function playerView(db, userId, campaignId) {
   await requirePlayer(db, userId, campaignId)
-  const [{ campaign: c, world }, mine, dm] = await Promise.all([
+  const [{ campaign: c, world }, mine, dm, linked] = await Promise.all([
     loadCampaign(db, null, campaignId),
     charactersOfIn(db, userId, campaignId),
-    db.prepare('SELECT u."name" FROM "campaign" c LEFT JOIN "user" u ON u."id" = c."ownerId" WHERE c."id" = ?').bind(campaignId).first('name'),
+    db.prepare('SELECT u."name", c."ownerId" AS "id" FROM "campaign" c LEFT JOIN "user" u ON u."id" = c."ownerId" WHERE c."id" = ?').bind(campaignId).first(),
+    campaignCharacters(db, campaignId),
   ])
+  // A linked character's conditions live on the character (the DM sets them from the combat tracker).
+  const linkedConditions = new Map(c.party.filter((m) => m.tracking === 'linked').map((m) => [m.id, linked.find((ch) => ch.id === m.characterId)?.conditions || null]))
+  const conditionsOf = (partyId) => linkedConditions.get(partyId) || null
   const characterIds = new Set(mine.map((ch) => ch.id))
   const homebrew = await myHomebrewStatus(db, userId, campaignId, c.playerHomebrew)
   const party = c.party.filter((m) => m.active !== false)
@@ -265,15 +380,17 @@ export async function playerView(db, userId, campaignId) {
   return {
     id: c.id,
     name: c.name,
-    dmName: dm || '',
+    dmName: dm?.name || '',
+    dmId: dm?.id || null,
     characterIds: [...characterIds],
     settings: { temperatureUnit: c.settings.temperatureUnit || 'F', playerHpView: hpView },
     calendar: { now: c.calendar.now, config: c.calendar.config },
     moons: world?.moons ?? null,
     weather,
-    party: party.map((m) => ({ id: m.id, name: m.name, playerName: m.playerName || '', race: m.race || '', className: m.className || '', level: m.level, mine: myPartyIds.has(m.id) })),
+    party: party.map((m) => ({ id: m.id, name: m.name, playerName: m.playerName || '', race: m.race || '', className: m.className || '', level: m.level, mine: myPartyIds.has(m.id), ...(m.tracking === 'linked' && { characterId: m.characterId, userId: m.userId }) })),
+    partyLoot: c.partyLoot,
     combat: c.combat.active
-      ? { active: true, round: c.combat.round, turnId: c.combat.turnId, combatants: c.combat.combatants.map((x) => playerCombatant(x, hpView, myPartyIds)) }
+      ? { active: true, round: c.combat.round, turnId: c.combat.turnId, combatants: c.combat.combatants.map((x) => playerCombatant(x, hpView, myPartyIds, conditionsOf)) }
       : { active: false },
     homebrew,
   }
@@ -285,8 +402,8 @@ export async function playerViewVersion(db, userId, campaignId) {
   const row = await db
     .prepare(
       `SELECT c."name", w."version" AS "world",
-              (SELECT group_concat(s."section" || ':' || s."version") FROM "campaign_section" s WHERE s."campaignId" = c."id" AND s."section" IN ('settings', 'party', 'combat', 'calendar', 'locations', 'playerHomebrew')) AS "sections",
-              (SELECT group_concat(ch."id" || ':' || ch."version") FROM "character" ch WHERE ch."ownerId" = ?1 AND ch."campaignId" = c."id") AS "mine",
+              (SELECT group_concat(s."section" || ':' || s."version") FROM "campaign_section" s WHERE s."campaignId" = c."id" AND s."section" IN ('settings', 'party', 'combat', 'calendar', 'locations', 'playerHomebrew', 'partyLoot')) AS "sections",
+              (SELECT group_concat(ch."id" || ':' || ch."version") FROM "character" ch WHERE ch."campaignId" = c."id") AS "mine",
               (SELECT group_concat(l."section" || ':' || l."version") FROM "library_section" l WHERE l."userId" IN (?1, c."ownerId")) AS "libraries"
          FROM "campaign" c LEFT JOIN "world" w ON w."id" = c."worldId" WHERE c."id" = ?`,
     )

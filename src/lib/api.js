@@ -7,6 +7,7 @@
  * - Everything is cached in memory, and bulk lists are also cached in localStorage
  *   for a week so the app opens instantly on later visits.
  */
+import { enrichItem } from './itemEffects'
 
 export const API_ORIGIN = 'https://www.dnd5eapi.co'
 const REST_BASE = `${API_ORIGIN}/api/2014`
@@ -248,11 +249,15 @@ function toEquipmentSummary(item) {
 /** All SRD equipment and magic items as one list (cached for a week). */
 export function getItemList() {
   return cached(
-    'item-list:2', // :2 added armor numbers (character sheets work out AC)
+    'item-list:3', // :2 added armor numbers (character sheets work out AC); :3 magic items' effects (lib/itemEffects.js)
     async () => {
       const data = await graphql(ITEM_LIST_QUERY)
-      const magic = data.magicItems.map(toMagicItemSummary)
       const gear = data.equipments.map(toEquipmentSummary)
+      // Magic items get what they do on a sheet (AC, scores, base armor or weapon), read from their text.
+      const magic = data.magicItems.map((m) => {
+        const { desc, ...summary } = enrichItem({ ...toMagicItemSummary(m), desc: m.desc }, gear)
+        return summary
+      })
       return [...magic, ...gear].sort((a, b) => a.name.localeCompare(b.name))
     },
     { persist: true },

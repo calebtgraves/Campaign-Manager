@@ -37,6 +37,7 @@ import { uid } from '../../../src/lib/util'
 import { createCharacter, deleteCharacter, getCharacter, listCharacters, mutateCharacter } from '../../domain/characters'
 import { itemList } from '../../domain/compendium'
 import { beforeCharacterDeleted, joinCampaign, leaveCampaign, listPlayerCampaigns, playerView } from '../../domain/players'
+import { playerLootMove } from '../../domain/partyLoot'
 import { abilitySchema, playerLibrary, rulesFor, spellsFor } from '../characterShared'
 import { ToolError } from '../shared'
 
@@ -1322,6 +1323,84 @@ export default function register(ctx) {
     async ({ campaignId: cid }) => {
       await leaveCampaign(db, userId, cid)
       return { left: cid }
+    },
+  )
+
+  /* ---------- party loot (the shared pile in the character's campaign) ---------- */
+
+  const lootCoins = z.object(Object.fromEntries(COINS.map((k) => [k, z.number().int().min(0).optional()]))).describe('Coins by type: cp, sp, ep, gp, pp')
+  const campaignOf = async (id) => {
+    const ch = await getCharacter(db, userId, id)
+    if (!ch.campaignId) throw new ToolError(`${ch.name} isn’t playing in a campaign. Use join_campaign first.`)
+    return ch
+  }
+  const lootView = (view) => ({
+    coins: view.partyLoot.coins,
+    items: view.partyLoot.items.map((i) => ({ id: i.id, name: i.name, count: i.count, ...(i.rarity && { rarity: i.rarity }) })),
+    recent: view.partyLoot.log.slice(0, 10).map((l) => l.text),
+    partyMembers: view.party.filter((m) => m.characterId && !m.mine).map((m) => ({ characterId: m.characterId, name: m.name })),
+  })
+  const lootAmount = {
+    itemId: z.string().optional().describe('The item’s id (get_party_loot_for_character for the pile, get_character inventory for the sheet)'),
+    count: z.number().int().min(1).optional().describe('How many of the item; default all of it'),
+    coins: lootCoins.optional(),
+  }
+
+  tool(
+    'get_party_loot_for_character',
+    {
+      title: 'See the party loot',
+      description: 'The party loot in the campaign the character plays in: the shared pile of coins and items the DM awarded, its recent moves, and the other players’ characters things can be given to.',
+      inputSchema: z.object({ characterId }),
+    },
+    async ({ characterId: id }) => {
+      const ch = await campaignOf(id)
+      return lootView(await playerView(db, userId, ch.campaignId))
+    },
+  )
+
+  tool(
+    'take_party_loot',
+    {
+      write: true,
+      title: 'Take from the party loot',
+      description: 'Moves an item (or some of a stack) and/or coins from the party loot onto the character’s sheet.',
+      inputSchema: z.object({ characterId, ...lootAmount }),
+    },
+    async ({ characterId: id, itemId, count, coins }) => {
+      const ch = await campaignOf(id)
+      await playerLootMove(db, userId, ch.campaignId, { action: 'take', itemId, count, coins })
+      return lootView(await playerView(db, userId, ch.campaignId))
+    },
+  )
+
+  tool(
+    'put_in_party_loot',
+    {
+      write: true,
+      title: 'Put something in the party loot',
+      description: 'Moves an inventory item (or some of a stack) and/or coins from the character’s sheet into the party loot, for anyone in the party to take.',
+      inputSchema: z.object({ characterId, ...lootAmount }),
+    },
+    async ({ characterId: id, itemId, count, coins }) => {
+      const ch = await campaignOf(id)
+      await playerLootMove(db, userId, ch.campaignId, { action: 'put', itemId, count, coins })
+      return lootView(await playerView(db, userId, ch.campaignId))
+    },
+  )
+
+  tool(
+    'give_to_party_member',
+    {
+      write: true,
+      title: 'Give something to another player',
+      description: 'Moves an inventory item (or some of a stack) and/or coins from the character’s sheet to another player’s character in the same campaign.',
+      inputSchema: z.object({ characterId, toCharacterId: z.string().describe('From get_party_loot_for_character partyMembers'), ...lootAmount }),
+    },
+    async ({ characterId: id, toCharacterId, itemId, count, coins }) => {
+      const ch = await campaignOf(id)
+      await playerLootMove(db, userId, ch.campaignId, { action: 'give', characterId: toCharacterId, itemId, count, coins })
+      return { given: true, ...lootView(await playerView(db, userId, ch.campaignId)) }
     },
   )
 }

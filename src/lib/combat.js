@@ -164,6 +164,112 @@ export function applyHealing(combatant, amount) {
   }
 }
 
+/* ---------- damage types and defences ---------- */
+
+export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder']
+/** The types the usual "from nonmagical attacks" defences are about. */
+export const PHYSICAL_TYPES = ['bludgeoning', 'piercing', 'slashing']
+/** A target's defence against one hit: none, resistant (½), immune (0) or vulnerable (×2). */
+export const DEFENSES = ['normal', 'resist', 'immune', 'vuln']
+
+/**
+ * Whether one stat block defence entry (e.g. "fire", "bludgeoning, piercing, and slashing from
+ * nonmagical attacks that aren't silvered") covers a hit of this type. Entries with other conditions
+ * ("from magic weapons wielded by good creatures", "damage from spells") are left to the DM.
+ */
+function entryCovers(entry, type, magical) {
+  const text = String(entry?.name ?? entry ?? '').toLowerCase()
+  if (!new RegExp(`\\b${type}\\b`).test(text)) return false
+  if (/non-?magical/.test(text)) return !magical
+  return !/\b(from|while|except|that|when|if)\b/.test(text)
+}
+
+/**
+ * A creature's defence against a damage type, from its stat block (the monster summary's or the
+ * full stat block's immunity / resistance / vulnerability lists). magical: the attack is magical
+ * (or silvered, adamantine…), which gets past "nonmagical" defences. Resistant and vulnerable together cancel out.
+ */
+export function defenseAgainst(monster, type, magical = false) {
+  if (!monster || !type) return 'normal'
+  const list = (key) => monster[key] || monster[`damage_${key}`] || []
+  const has = (key) => list(key).some((entry) => entryCovers(entry, type, magical))
+  if (has('immunities')) return 'immune'
+  const resist = has('resistances')
+  const vuln = has('vulnerabilities')
+  return resist === vuln ? 'normal' : resist ? 'resist' : 'vuln'
+}
+
+/** The damage one target takes: halved for a save, then halved for resistance or doubled for vulnerability (rounding down each time). */
+export function damageTaken(amount, { saved = false, defense = 'normal' } = {}) {
+  if (defense === 'immune') return 0
+  let value = saved ? Math.floor(amount / 2) : amount
+  if (defense === 'resist') value = Math.floor(value / 2)
+  if (defense === 'vuln') value *= 2
+  return value
+}
+
+/**
+ * Damage, healing or temp HP for some combatants, as the HP dialog applies it (the Combat page and
+ * MCP change_hp). Damage can come in several parts of different types (a hit plus Divine Smite):
+ * parts [{ amount, type }] (or amount + type for one). saved: ids that take half; defenses:
+ * { [id]: { [type or '']: 'resist' | 'immune' | 'vuln' } }, each part reduced by its own type.
+ * Returns { updated: Map(id → combatant), messages, concentration }.
+ */
+export function hpChanges(combatants, { mode, amount = 0, type = null, parts, targetIds, saved = [], defenses = {} }) {
+  const hits = (parts?.length ? parts : [{ amount, type }]).map((p) => ({ amount: Math.max(0, Math.floor(Number(p.amount) || 0)), type: p.type || null })).filter((p, i) => p.amount || i === 0)
+  const updated = new Map()
+  const messages = []
+  const concentration = []
+  for (const c of combatants) {
+    if (!targetIds.includes(c.id)) continue
+    const isSaved = saved.includes(c.id)
+    if (mode === 'temp') {
+      updated.set(c.id, { ...c, tempHp: isSaved ? Math.floor(hits[0].amount / 2) : hits[0].amount })
+    } else if (mode === 'heal') {
+      const value = isSaved ? Math.floor(hits[0].amount / 2) : hits[0].amount
+      updated.set(c.id, applyHealing(c, value))
+      messages.push(`${c.name} healed ${value}`)
+    } else {
+      const { total, text } = damageText(hits, { saved: isSaved, defenses: defenses[c.id] })
+      if (!total) {
+        messages.push(`${c.name} took no ${text}`)
+        continue
+      }
+      const { combatant, concentrationDc } = applyDamage(c, total)
+      updated.set(c.id, combatant)
+      messages.push(`${c.name} took ${text}${combatant.defeated && !c.defeated ? ' and fell' : ''}`)
+      if (concentrationDc) concentration.push(`${c.name}: concentration save DC ${concentrationDc}`)
+    }
+  }
+  return { updated, messages, concentration }
+}
+
+/** A target's defence against one type, from hpChanges' defenses entry (a map by type, or one defence for every type). */
+export function defenseFor(entry, type) {
+  if (!entry) return 'normal'
+  if (typeof entry === 'string') return entry
+  return entry[type || ''] || 'normal'
+}
+
+const DEFENSE_WORD = { resist: 'resistant', immune: 'immune', vuln: 'vulnerable' }
+
+/**
+ * What one target takes from the parts, and the log text after "took": "7 fire damage (saved, resistant)",
+ * "14 damage (5 slashing + 9 radiant; resistant to slashing)", "no fire damage (immune)".
+ */
+export function damageText(hits, { saved = false, defenses } = {}) {
+  const taken = hits.map((p) => ({ ...p, defense: defenseFor(defenses, p.type), taken: damageTaken(p.amount, { saved, defense: defenseFor(defenses, p.type) }) }))
+  const total = taken.reduce((sum, p) => sum + p.taken, 0)
+  if (taken.length === 1) {
+    const [p] = taken
+    const why = [saved && 'saved', DEFENSE_WORD[p.defense]].filter(Boolean)
+    return { total, text: `${total || ''}${total ? ' ' : ''}${p.type ? `${p.type} ` : ''}damage${why.length ? ` (${why.join(', ')})` : ''}` }
+  }
+  const split = taken.map((p) => `${p.taken} ${p.type || 'untyped'}`).join(' + ')
+  const why = [saved && 'saved', ...taken.filter((p) => p.defense !== 'normal').map((p) => `${DEFENSE_WORD[p.defense]} to ${p.type || 'untyped'}`)].filter(Boolean)
+  return { total, text: `${total || ''}${total ? ' ' : ''}damage (${split}${why.length ? `; ${why.join(', ')}` : ''})` }
+}
+
 /** Health state used for colouring HP bars. */
 export function healthState(combatant) {
   if (combatant.hp === null || !combatant.maxHp) return 'unknown'

@@ -4,12 +4,15 @@
  *
  * Read them with useCharacters() and change one with update(id, fn | patch). Saving works
  * like the campaign store: a changed character goes out shortly after an edit with the
- * version it was based on; if it changed elsewhere first, the server's copy wins (with a
- * toast). Changes made elsewhere are pulled in on focus and every few seconds while the
- * tab is visible, but never over unsaved edits here.
+ * version it was based on. If it changed elsewhere first (the DM's rest or conditions, loot
+ * from another player, an AI assistant), this tab's edits are merged over the server's copy
+ * (lib/util.js mergeEdits) and saved again, so neither side's change is lost. Changes made
+ * elsewhere are pulled in on focus and every few seconds while the tab is visible, but never
+ * over unsaved edits here.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/campaignApi'
+import { mergeEdits } from '../lib/util'
 import { useUi } from './UiContext'
 
 const SAVE_DELAY = 600
@@ -93,9 +96,12 @@ export function CharacterProvider({ children }) {
         }
         const server = result.character
         if (!result.saved) {
+          // Changed elsewhere meanwhile: keep both. Our edits (since base) go over the server's copy,
+          // which is now what we're based on, and the loop saves the result.
+          const latest = listRef.current.find((c) => c.id === current.id) || current
+          const merged = mergeEdits(base.ref, latest, server)
           synced.current[current.id] = { ref: server, version: server.version }
-          replace(current.id, server)
-          toast(`${server.name} changed somewhere else, so the latest version was loaded. Your most recent edit there wasn’t kept.`, { duration: 8000 })
+          replace(current.id, merged === server ? server : { ...merged, id: server.id, version: server.version, campaignId: server.campaignId })
           continue
         }
         const latest = listRef.current.find((c) => c.id === current.id)

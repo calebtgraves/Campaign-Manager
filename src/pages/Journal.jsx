@@ -8,7 +8,8 @@ import { useMemo, useRef, useState } from 'react'
 import { BedDouble, BookMarked, CalendarDays, ChevronLeft, ChevronRight, Coins, Feather, Flag, Moon, Pencil, Search, Sun, Sunrise, Sunset, Swords, Trash2, UserRound, Clock, MapPin } from 'lucide-react'
 import { formatClock, formatGameDate, formatYear, fromGameDate, partOfDay, TIME_PRESETS, toGameDate } from '../lib/calendar'
 import { cx, formatRealTime } from '../lib/util'
-import { shownEntries, withRest } from '../lib/campaignOps'
+import { shownEntries } from '../lib/campaignOps'
+import { useActions } from '../state/useActions'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
 import { ChipGroup, EmptyState, Field, Modal, OpenTarget, PageHeader, SearchInput } from '../components/ui'
@@ -267,11 +268,8 @@ export default function Journal() {
   const date = toGameDate(calendar.now, calendar.config)
 
   // Plain time jumps aren't logged (every entry carries its in-game time); rests are, as on the Party page.
-  const advance = (minutes, rest) => {
-    if (!rest) return advanceTime(minutes)
-    update((c) => withRest(c, rest))
-    toast(rest === 'long' ? 'Long rest taken — HP restored and 8 hours passed' : 'Short rest — 1 hour passed', { tone: 'success' })
-  }
+  const { rest: takeRest } = useActions()
+  const advance = (minutes, rest) => (rest ? takeRest(rest) : advanceTime(minutes))
 
   const startSession = () => {
     const number = journal.session + 1

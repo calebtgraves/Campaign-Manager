@@ -34,7 +34,10 @@ export function linkedFields(ch) {
     spellDc: s.spellDc ?? '',
     languages: s.languages,
   }
-  return Object.fromEntries(Object.entries(fields).filter(([, v]) => has(v) || v === ''))
+  const out = Object.fromEntries(Object.entries(fields).filter(([, v]) => has(v) || v === ''))
+  // The character's conditions: the combat tracker shows and sets these for a linked member (not the combatant's own).
+  out.conditions = Array.isArray(ch.conditions) ? ch.conditions : []
+  return out
 }
 
 /** A new party member for a character joining the campaign. */
@@ -69,7 +72,9 @@ export function linkedMember(ch) {
 export function leftMember(member, ch) {
   // eslint-disable-next-line no-unused-vars
   const { characterId, userId, ...rest } = member
-  return { ...rest, ...(ch ? linkedFields(ch) : {}), tracking: 'player', left: true }
+  // eslint-disable-next-line no-unused-vars
+  const { conditions, ...fields } = ch ? linkedFields(ch) : {}
+  return { ...rest, ...fields, tracking: 'player', left: true }
 }
 
 /** The party with each linked member's live numbers laid over it. The same array when nothing is linked. */

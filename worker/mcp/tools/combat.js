@@ -2,9 +2,10 @@
 import { z } from 'zod'
 import { withCombat, withCombatEnded } from '../../../src/lib/campaignOps'
 import {
-  applyDamage,
-  applyHealing,
   customCombatant,
+  DAMAGE_TYPES,
+  defenseAgainst,
+  hpChanges,
   emptyCombat,
   monsterCombatants,
   nextTurn,
@@ -20,6 +21,9 @@ import { treasureTier } from '../../../src/lib/rules'
 import { conditions as srdConditions, monsterList } from '../../domain/compendium'
 import { campaignId, combatState, CONDITIONS, ToolError } from '../shared'
 import { resolveCreatures } from './encounters'
+import { campaignCharacters } from '../../domain/characters'
+import { setLinkedConditions } from '../../domain/players'
+import { linkedFields } from '../../../src/lib/party'
 
 const skirmish = (name) => ({ ...emptyCombat(), active: true, startedAt: Date.now(), name: name || 'Skirmish' })
 
@@ -34,8 +38,12 @@ function findCombatant(combat, combatantId) {
   return combatant
 }
 
-/** Moves the turn on (or back), ticking down condition durations as the Combat page does. */
-function withTurnChanged(c, back) {
+/**
+ * Moves the turn on (or back), ticking down condition durations as the Combat page does.
+ * linked: players' linked characters ({ [partyId]: { characterId, conditions } }): their conditions
+ * live on the character, so for one of them the result's `linkedTick` says what to save there.
+ */
+function withTurnChanged(c, back, linked = new Map()) {
   const combat = requireCombat(c)
   if (combat.round === 0) throw new ToolError('Combat hasn’t begun yet. Call begin_combat once initiative is in.')
   if (back) {
@@ -44,23 +52,46 @@ function withTurnChanged(c, back) {
   }
   const { turnId, round, newRound } = nextTurn(combat)
   const incoming = combat.combatants.find((x) => x.id === turnId)
+  const own = incoming?.kind === 'pc' ? linked.get(incoming.partyId) : null
   const expired = []
   const remaining = []
-  for (const cond of incoming?.conditions || []) {
+  for (const cond of (own ? own.conditions : incoming?.conditions) || []) {
     if (!cond.rounds) remaining.push(cond)
     else if (cond.rounds > 1) remaining.push({ ...cond, rounds: cond.rounds - 1 })
     else expired.push(cond.name)
   }
   const campaign = withCombat(
     c,
-    (cb) => ({ ...cb, turnId, round, combatants: cb.combatants.map((x) => (x.id === turnId ? { ...x, conditions: remaining } : x)) }),
+    (cb) => ({ ...cb, turnId, round, combatants: own ? cb.combatants : cb.combatants.map((x) => (x.id === turnId ? { ...x, conditions: remaining } : x)) }),
     newRound && `Round ${round} begins`,
     expired.length && `${incoming.name}: ${expired.join(', ')} wore off`,
   )
-  return { campaign, expired: expired.length ? `${incoming.name}: ${expired.join(', ')} wore off` : null }
+  const linkedTick = own && own.conditions.some((x) => x.rounds) ? { characterId: own.characterId, conditions: remaining } : null
+  return { campaign, expired: expired.length ? `${incoming.name}: ${expired.join(', ')} wore off` : null, linkedTick }
 }
 
-export default function register({ tool, read, change, library }) {
+export default function register({ tool, read, change, library, db, userId }) {
+  /** Players' linked characters in the campaign: { [partyId]: { characterId, conditions } } (their conditions are the character's). */
+  const linkedOf = async (c) => {
+    const members = c.party.filter((m) => m.tracking === 'linked' && m.characterId)
+    if (!members.length) return new Map()
+    const characters = await campaignCharacters(db, c.id)
+    return new Map(
+      members.map((m) => {
+        const ch = characters.find((x) => x.id === m.characterId)
+        const f = ch ? linkedFields(ch) : {}
+        const sheetHp = f.maxHp ? { hp: f.hp, maxHp: f.maxHp, tempHp: f.tempHp || 0 } : null
+        return [m.id, { characterId: m.characterId, conditions: ch?.conditions || [], sheetHp, ac: f.ac }]
+      }),
+    )
+  }
+  /** The campaign with linked characters' conditions shown on their combatants (for the AI's view only). */
+  const shown = async (c) => {
+    const linked = await linkedOf(c)
+    if (!linked.size || !c.combat.active) return c
+    return { ...c, combat: { ...c.combat, combatants: c.combat.combatants.map((x) => (x.kind === 'pc' && linked.has(x.partyId) ? { ...x, conditions: linked.get(x.partyId).conditions, sheetHp: linked.get(x.partyId).sheetHp, ac: linked.get(x.partyId).ac ?? x.ac } : x)) } }
+  }
+
   tool(
     'get_combat',
     {
@@ -68,7 +99,7 @@ export default function register({ tool, read, change, library }) {
       description: 'The running combat: round, whose turn it is, initiative order with HP, AC and conditions, and the recent combat log.',
       inputSchema: z.object({ campaignId }),
     },
-    async ({ campaignId: id }) => combatState(await read(id)),
+    async ({ campaignId: id }) => combatState(await shown(await read(id))),
   )
 
   tool(
@@ -138,7 +169,7 @@ export default function register({ tool, read, change, library }) {
         const next = { ...c, combat: base }
         return withCombat(next, (cb) => ({ ...cb, combatants: running ? sortCombatants(combatants) : combatants }), running && `${joined.join(', ')} joined the battle`)
       })
-      return combatState(campaign)
+      return combatState(await shown(campaign))
     },
   )
 
@@ -165,7 +196,7 @@ export default function register({ tool, read, change, library }) {
           return { ...cb, combatants: cb.round > 0 ? sortCombatants(combatants) : combatants }
         })
       })
-      return combatState(campaign)
+      return combatState(await shown(campaign))
     },
   )
 
@@ -185,7 +216,7 @@ export default function register({ tool, read, change, library }) {
           combatants: cb.combatants.map((x) => (x.kind === 'pc' || x.initiative !== null ? x : { ...x, initiative: rollInitiative(x) })),
         }))
       })
-      return combatState(campaign)
+      return combatState(await shown(campaign))
     },
   )
 
@@ -211,7 +242,7 @@ export default function register({ tool, read, change, library }) {
           'Round 1 — roll for initiative is done, combat begins!',
         )
       })
-      return combatState(campaign)
+      return combatState(await shown(campaign))
     },
   )
 
@@ -224,11 +255,14 @@ export default function register({ tool, read, change, library }) {
       inputSchema: z.object({ campaignId, back: z.boolean().optional() }),
     },
     async ({ campaignId: id, back = false }) => {
+      const linked = await linkedOf(await read(id))
       const { campaign, result } = await change(id, (c) => {
-        const { campaign: next, expired } = withTurnChanged(c, back)
-        return { campaign: next, result: expired }
+        const { campaign: next, expired, linkedTick } = withTurnChanged(c, back, linked)
+        return { campaign: next, result: { expired, linkedTick } }
       })
-      return { ...combatState(campaign, { logLines: 3 }), ...(result ? { conditionsEnded: result } : {}) }
+      if (result.linkedTick) await setLinkedConditions(db, userId, id, result.linkedTick.characterId, result.linkedTick.conditions)
+      const expiredText = result.expired
+      return { ...combatState(await shown(campaign), { logLines: 3 }), ...(expiredText ? { conditionsEnded: expiredText } : {}) }
     },
   )
 
@@ -238,42 +272,46 @@ export default function register({ tool, read, change, library }) {
       write: true,
       title: 'Damage or heal combatants',
       description:
-        'Applies damage, healing or temporary HP to one or more combatants, as the Combat page’s HP dialog does. Temp HP absorbs damage first; creatures at 0 HP are defeated; player characters at 0 HP fall unconscious. Reports concentration saves needed.',
+        'Applies damage, healing or temporary HP to one or more combatants, as the Combat page’s HP dialog does. Give damageType for typed damage: each creature’s resistances, immunities and vulnerabilities are applied from its stat block (halved, none, doubled; after halving for a save). Temp HP absorbs damage first; creatures at 0 HP are defeated; player characters at 0 HP fall unconscious. Reports concentration saves needed.',
       inputSchema: z.object({
         campaignId,
         mode: z.enum(['damage', 'heal', 'temp']),
         amount: z.number().int().min(0),
         combatantIds: z.array(z.string()).min(1),
-        halfDamageIds: z.array(z.string()).optional().describe('Of those, who takes half (e.g. made their save, or resistant)'),
+        halfDamageIds: z.array(z.string()).optional().describe('Of those, who made their save and takes half (resistances are applied from damageType; use defenses to set them by hand)'),
+        damageType: z.enum(DAMAGE_TYPES).optional().describe('The damage type, for resistances, immunities and vulnerabilities'),
+        magical: z.boolean().optional().describe('The attack is magical, silvered or adamantine: gets past “nonmagical attacks” resistances. Default false'),
+        extraDamage: z
+          .array(z.object({ amount: z.number().int().min(0), damageType: z.enum(DAMAGE_TYPES).optional() }))
+          .optional()
+          .describe('More damage of other types in the same hit, e.g. Divine Smite’s radiant on top of a slashing hit (amount + damageType are the first part)'),
+        defenses: z
+          .record(z.string(), z.enum(['normal', 'resist', 'immune', 'vuln']))
+          .optional()
+          .describe('By combatant id: a defence to use instead of the stat block’s, for every type (e.g. a player character’s racial resistance)'),
       }),
     },
-    async ({ campaignId: id, mode, amount, combatantIds, halfDamageIds = [] }) => {
+    async ({ campaignId: id, mode, amount, combatantIds, halfDamageIds = [], damageType = null, magical = false, extraDamage = [], defenses = {} }) => {
+      const parts = [{ amount, type: damageType }, ...(mode === 'damage' ? extraDamage.map((p) => ({ amount: p.amount, type: p.damageType || null })) : [])]
+      const stats = mode === 'damage' && parts.some((p) => p.type) ? await monsterList(await library()) : []
       const { campaign, result } = await change(id, (c) => {
         const combat = requireCombat(c)
         combatantIds.forEach((cid) => findCombatant(combat, cid))
-        const messages = []
-        const concentration = []
-        const updated = new Map()
-        for (const x of combat.combatants) {
-          if (!combatantIds.includes(x.id)) continue
-          const value = halfDamageIds.includes(x.id) ? Math.floor(amount / 2) : amount
-          if (mode === 'temp') updated.set(x.id, { ...x, tempHp: value })
-          else if (mode === 'heal') {
-            updated.set(x.id, applyHealing(x, value))
-            messages.push(`${x.name} healed ${value}`)
-          } else {
-            const { combatant, concentrationDc } = applyDamage(x, value)
-            updated.set(x.id, combatant)
-            messages.push(`${x.name} took ${value} damage${combatant.defeated && !x.defeated ? ' and fell' : ''}`)
-            if (concentrationDc) concentration.push(`${x.name}: concentration save DC ${concentrationDc}`)
-          }
-        }
+        // Per combatant, per type: the DM's override, else the stat block's.
+        const byType = Object.fromEntries(
+          combat.combatants.map((x) => {
+            const monster = x.monsterIndex && stats.find((m) => m.index === x.monsterIndex)
+            return [x.id, Object.fromEntries(parts.map((p) => [p.type || '', defenses[x.id] || defenseAgainst(monster, p.type, magical)]))]
+          }),
+        )
+        const { updated, messages, concentration } = hpChanges(combat.combatants, { mode, parts, targetIds: combatantIds, saved: halfDamageIds, defenses: byType })
         const next = withCombat(c, (cb) => ({ ...cb, combatants: cb.combatants.map((x) => updated.get(x.id) || x) }), ...messages)
-        return { campaign: next, result: { concentration, untracked: [...updated.values()].filter((x) => x.hp === null).map((x) => x.name) } }
+        return { campaign: next, result: { concentration, log: messages, untracked: [...updated.values()].filter((x) => x.hp === null).map((x) => x.name) } }
       })
-      const state = combatState(campaign, { logLines: 0 })
+      const state = combatState(await shown(campaign), { logLines: 0 })
       return {
         changed: state.order.filter((x) => combatantIds.includes(x.id)),
+        log: result.log,
         ...(result.concentration.length ? { concentrationSaves: result.concentration } : {}),
         ...(result.untracked.length ? { note: `HP isn’t tracked in the app for ${result.untracked.join(', ')} (the player keeps it).` } : {}),
       }
@@ -316,13 +354,21 @@ export default function register({ tool, read, change, library }) {
         if (!match) throw new ToolError(`“${a.name}” isn’t a condition. Conditions: ${known.map((k) => k.name).join(', ')}, Concentrating.`)
         return { index: match.index, name: match.name, rounds: a.rounds ?? null }
       })
-      const { campaign } = await change(id, (c) => {
+      // A player's linked character: its conditions are the character's (shown on their sheet).
+      const before = await read(id)
+      const linkedTarget = (await linkedOf(before)).get(findCombatant(requireCombat(before), combatantId).partyId)
+      const isLinked = Boolean(linkedTarget && findCombatant(before.combat, combatantId).kind === 'pc')
+      // Its HP and AC are the player's, kept on their sheet.
+      if (isLinked && ['ac', 'hp', 'maxHp'].some((k) => patch[k] !== undefined)) {
+        throw new ToolError('This player character is linked to a player’s sheet: its AC and hit points are the player’s to change, not the DM’s.')
+      }
+      const { campaign, result: linkedConditions } = await change(id, (c) => {
         const target = findCombatant(requireCombat(c), combatantId)
         const lines = []
         if (patch.concentrating !== undefined && patch.concentrating !== !!target.concentrating) {
           lines.push(patch.concentrating ? `${target.name} is concentrating` : `${target.name} is no longer concentrating`)
         }
-        let conds = target.conditions.filter((x) => {
+        let conds = (isLinked ? linkedTarget.conditions : target.conditions).filter((x) => {
           const drop = removeConditions.some((r) => r.trim().toLowerCase() === x.name.toLowerCase() || r === x.index)
           if (drop) lines.push(`${target.name} is no longer ${x.name.toLowerCase()}`)
           return !drop
@@ -334,11 +380,12 @@ export default function register({ tool, read, change, library }) {
         }
         const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
         if (defined.maxHp !== undefined && target.hp === null) delete defined.maxHp
-        const updated = { ...target, ...defined, conditions: conds }
+        const updated = { ...target, ...defined, conditions: isLinked ? target.conditions : conds }
         if (updated.hp !== null && updated.maxHp !== null) updated.hp = Math.min(updated.hp, updated.maxHp)
-        return withCombat(c, (cb) => ({ ...cb, combatants: cb.combatants.map((x) => (x.id === combatantId ? updated : x)) }), ...lines)
+        return { campaign: withCombat(c, (cb) => ({ ...cb, combatants: cb.combatants.map((x) => (x.id === combatantId ? updated : x)) }), ...lines), result: isLinked ? conds : null }
       })
-      return combatState(campaign, { logLines: 0 }).order.find((x) => x.id === combatantId)
+      if (linkedConditions) await setLinkedConditions(db, userId, id, linkedTarget.characterId, linkedConditions)
+      return combatState(await shown(campaign), { logLines: 0 }).order.find((x) => x.id === combatantId)
     },
   )
 
@@ -363,7 +410,7 @@ export default function register({ tool, read, change, library }) {
           `${target.name} left the battle`,
         )
       })
-      return combatState(campaign, { logLines: 0 })
+      return combatState(await shown(campaign), { logLines: 0 })
     },
   )
 

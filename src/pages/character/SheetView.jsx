@@ -14,8 +14,8 @@
  * The sheet is also the builder: each part opens its build step in a dialog (race, class,
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, characterFile, inventoryDetails, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
@@ -25,6 +25,10 @@ import { useAuth } from '../../state/AuthContext'
 import { useUi } from '../../state/UiContext'
 import { RollChip } from '../../components/Rollable'
 import { ItemPicker } from '../../components/Pickers'
+import Autocomplete from '../../components/Autocomplete'
+import { getConditions, getItemList } from '../../lib/api'
+import { baseFields, baseOptions, refreshEntry } from '../../lib/itemEffects'
+import { useAsync } from '../../lib/hooks'
 import { Field, Modal, Segmented } from '../../components/ui'
 import HpDialog from '../../components/HpDialog'
 import LevelUp, { canLevelUp } from './LevelUp'
@@ -36,6 +40,7 @@ import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
 import { SECTION_NOUNS } from '../../lib/library'
 
 import { DeclinedContext, DeclinedMark, useDeclined } from './declined'
+import { LootMoveDialog, sendBody, sendDestinations, usePartyLoot } from '../../components/PartyLoot'
 
 const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
 const d20 = (n) => `1d20${n >= 0 ? '+' : ''}${n}`
@@ -454,7 +459,49 @@ function Combat({ character, sheet, update, numProps }) {
           ))}
         </Box>
       </div>
+      <Conditions character={c} update={update} />
     </div>
+  )
+}
+
+/**
+ * The character's conditions. In a campaign the DM sets them from the combat tracker (with a
+ * duration in rounds, ticking down on the character's turn); the player can add or clear them too.
+ */
+function Conditions({ character, update }) {
+  const { openDetails } = useUi()
+  const { data: all } = useAsync(getConditions, [])
+  const list = character.conditions || []
+  const options = (all || []).filter((x) => !list.some((y) => y.index === x.index)).map((x) => ({ value: x.index, label: x.name }))
+  return (
+    <Box label="Conditions" className="ps-conditions">
+      <div className="ps-conditions__list">
+        {list.map((cond) => (
+          <span key={cond.index} className="ps-condition">
+            <button type="button" className="ps-condition__name" title={`What does ${cond.name.toLowerCase()} do?`} onClick={() => openDetails({ type: 'condition', index: cond.index, name: cond.name })}>
+              {cond.name}
+              {cond.rounds ? <span className="ps-condition__rounds" title={`${cond.rounds} round${cond.rounds === 1 ? '' : 's'} left`}>{cond.rounds}</span> : null}
+            </button>
+            <button type="button" className="ps-condition__remove" aria-label={`Remove ${cond.name}`} title={`No longer ${cond.name.toLowerCase()}`} onClick={() => update((x) => ({ ...x, conditions: x.conditions.filter((y) => y.index !== cond.index) }))}>
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <span className="ps-conditions__add">
+          <Autocomplete
+            label="Add a condition"
+            value=""
+            placeholder={all ? (list.length ? 'Add…' : 'None. Add one…') : 'Loading…'}
+            disabled={!all}
+            options={options}
+            onChange={(index) => {
+              const cond = all.find((x) => x.index === index)
+              if (cond) update((x) => ({ ...x, conditions: [...(x.conditions || []), { index: cond.index, name: cond.name, rounds: null }] }))
+            }}
+          />
+        </span>
+      </div>
+    </Box>
   )
 }
 
@@ -565,6 +612,22 @@ function Equipment({ character, sheet, update, build }) {
   const { library } = useLibrary() // homebrew items, the player's own and their DMs' shared ones
   const c = character
   const setItem = (id, patch) => update((x) => ({ ...x, inventory: x.inventory.map((it) => (it.id === id ? { ...it, ...patch } : it)) }))
+  // In a campaign: things go to the party loot or another player (components/PartyLoot.jsx).
+  const loot = usePartyLoot()
+  const [sending, setSending] = useState(null) // { item } | { coins: true }
+  const [basing, setBasing] = useState(null) // a generic magic armor or weapon whose base is being picked
+  // Entries saved before items had effects (or added by the AI) get them from the item list once it loads.
+  const { data: itemList } = useAsync(getItemList, [])
+  useEffect(() => {
+    if (!itemList) return
+    const stale = c.inventory.some((it) => refreshEntry(it, itemList, library.items) !== it)
+    if (stale) update((x) => ({ ...x, inventory: x.inventory.map((it) => refreshEntry(it, itemList, library.items)) }))
+  }, [itemList, library.items, c.inventory, update])
+  const equip = (it) => {
+    // "Armor (light, medium, or heavy)", "Weapon (any)": which armor or weapon it is, the first time.
+    if (!it.equipped && it.effects?.choose && !it.armor && !it.damage) setBasing(it)
+    else setItem(it.id, { equipped: !it.equipped })
+  }
   return (
     <Box label="Equipment" className="ps-equipment" onEdit={() => build.open('equipment')} todo={build.todo('equipment') && 'Starting equipment'}>
       <div className="ps-equipment__grid">
@@ -575,6 +638,11 @@ function Equipment({ character, sheet, update, build }) {
               <input className="ps-coin__input" inputMode="numeric" aria-label={coin.toUpperCase()} value={c.coins[coin] || ''} placeholder="0" onChange={(e) => update((x) => ({ ...x, coins: { ...x.coins, [coin]: Number(e.target.value.replace(/\D/g, '')) || 0 } }))} />
             </label>
           ))}
+          {loot && (
+            <button type="button" className="btn btn--ghost btn--sm ps-coins__send" onClick={() => setSending({ coins: true })} title="Give coins to the party loot or another player">
+              <HandCoins size={14} /> Give
+            </button>
+          )}
         </div>
         <div className="ps-items">
           <ul className="ps-item-list">
@@ -583,12 +651,18 @@ function Equipment({ character, sheet, update, build }) {
                 <input className="ps-item__count" inputMode="numeric" aria-label={`How many ${it.name}`} value={it.count} onChange={(e) => setItem(it.id, { count: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })} />
                 <button type="button" className="ps-item__name" title={`View ${it.name}`} onClick={() => openDetails(inventoryDetails(it))}>
                   {it.name}
+                  {it.baseName && <span className="faint"> ({it.baseName})</span>}
                   {declined.is(`items:${it.index}`) && <DeclinedMark />}
                   <Eye size={13} className="ps-item__eye" aria-hidden="true" />
                 </button>
-                {(it.armor || it.damage) && (
-                  <button type="button" className={cx('ps-item__equip', it.equipped && 'is-on')} aria-pressed={!!it.equipped} title={it.equipped ? 'Equipped (click to take off)' : 'Not equipped (click to equip)'} onClick={() => setItem(it.id, { equipped: !it.equipped })}>
+                {(it.armor || it.damage || it.effects) && (
+                  <button type="button" className={cx('ps-item__equip', it.equipped && 'is-on')} aria-pressed={!!it.equipped} title={it.equipped ? 'Equipped (click to take off)' : 'Not equipped (click to equip)'} onClick={() => equip(it)}>
                     {it.equipped ? 'Equipped' : 'Equip'}
+                  </button>
+                )}
+                {loot && (
+                  <button type="button" className="ps-item__send" aria-label={`Give ${it.name}`} title="Give to the party loot or another player" onClick={() => setSending({ item: it })}>
+                    <Send size={13} />
                   </button>
                 )}
                 <button type="button" className="ps-item__remove" aria-label={`Remove ${it.name}`} title="Remove" onClick={() => update((x) => ({ ...x, inventory: x.inventory.filter((i) => i.id !== it.id) }))}>
@@ -600,7 +674,64 @@ function Equipment({ character, sheet, update, build }) {
           <ItemPicker allowOwn customItems={library.items} onSelect={(item) => update((x) => ({ ...x, inventory: [...x.inventory, inventoryItem(item, 1, uid())] }))} placeholder="Add an item…" />
         </div>
       </div>
+      {basing && (
+        <BaseItemDialog
+          item={basing}
+          options={baseOptions(basing.effects, (itemList || []).filter((x) => x.source === 'mundane'))}
+          onClose={() => setBasing(null)}
+          onPick={(base) => {
+            setItem(basing.id, { ...baseFields(base), baseName: base.name, equipped: true })
+            setBasing(null)
+          }}
+        />
+      )}
+      {sending && loot && (
+        <LootMoveDialog
+          open
+          title={sending.item ? `Give ${sending.item.name}` : 'Give coins'}
+          item={sending.item || null}
+          coins={sending.coins ? c.coins : null}
+          destinations={sendDestinations(loot.view)}
+          confirmLabel="Give"
+          onClose={() => setSending(null)}
+          onSubmit={({ count, coins, to }) => loot.run(sendBody({ itemId: sending.item?.id, count, coins, to }))}
+        />
+      )}
     </Box>
+  )
+}
+
+/** Which armor or weapon a generic magic one is ("Armor, +1" as plate), asked the first time it's equipped. */
+function BaseItemDialog({ item, options, onClose, onPick }) {
+  const [pick, setPick] = useState(null)
+  const armor = item.effects.kind === 'armor'
+  const chosen = options.find((o) => o.index === pick)
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title={`Equip ${item.name}`}
+      footer={
+        <>
+          <button className="btn btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn--gold" disabled={!chosen} onClick={() => onPick(chosen)}>
+            Equip
+          </button>
+        </>
+      }
+    >
+      <Field label={armor ? 'Which armor is it?' : 'Which weapon is it?'}>
+        <Autocomplete
+          value={pick}
+          onChange={setPick}
+          options={options.map((o) => ({ value: o.index, label: o.name, meta: o.armorClass ? `AC ${o.armorClass}` : o.damage || '' }))}
+          placeholder={options.length ? 'Choose…' : 'Loading…'}
+        />
+      </Field>
+    </Modal>
   )
 }
 

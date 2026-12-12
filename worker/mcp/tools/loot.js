@@ -6,6 +6,8 @@ import { assignScrollSpells, COINS, DEFAULT_RARITY_WEIGHTS, generateLoot, scroll
 import { TIER_LABELS } from '../../../src/lib/rules'
 import { uid } from '../../../src/lib/util'
 import { itemList, spellList } from '../../domain/compendium'
+import { dmLootMove } from '../../domain/partyLoot'
+import { addCoins, coinsText, hasCoins, itemText, pileItemEntry, takeCoins } from '../../../src/lib/partyLoot'
 import { getTreasureTables } from '../../domain/tables'
 import { campaignId, pileSummary, ToolError } from '../shared'
 
@@ -49,7 +51,14 @@ async function buildPileItems(library, inputs) {
   })
 }
 
-export default function register({ tool, read, change, env, origin, library }) {
+/** Party loot as the AI sees it. */
+const partyLootView = (loot) => ({
+  coins: loot.coins,
+  items: loot.items.map((i) => ({ id: i.id, name: i.name, count: i.count, ...(i.rarity && { rarity: i.rarity }), ...(i.source === 'own' && { note: 'written in by name' }) })),
+  recent: loot.log.slice(0, 15).map((l) => l.text),
+})
+
+export default function register({ tool, read, change, env, origin, library, db, userId }) {
   const findPile = (c, pileId) => {
     const pile = c.loot.piles.find((p) => p.id === pileId)
     if (!pile) throw new ToolError(`No saved loot pile with id “${pileId}”. Use list_loot_piles.`)
@@ -189,22 +198,123 @@ export default function register({ tool, read, change, env, origin, library }) {
     },
   )
 
+  /** Players' characters in the campaign (linked party members), for handing loot out. */
+  const linkedOf = (c) => c.party.filter((m) => m.tracking === 'linked' && m.characterId && m.active !== false)
+
   tool(
     'award_loot_pile',
     {
       write: true,
       title: 'Award loot',
-      description: 'Gives a saved pile to the party: writes “Treasure found” with its contents to the journal and marks the pile awarded, as the Loot page’s Award button does.',
-      inputSchema: z.object({ campaignId, pileId: z.string() }),
+      description:
+        'Awards a saved pile, as the Loot page’s Award screen does: everything goes into the party loot (the shared pile players see and take from) unless handed straight to a player’s character with `give`. Writes “Treasure found” with its contents (and who got what) to the journal and marks the pile awarded. Characters: get_party_loot lists the players’ characters in the campaign.',
+      inputSchema: z.object({
+        campaignId,
+        pileId: z.string(),
+        give: z
+          .array(
+            z.object({
+              characterId: z.string().describe('A player’s character in the campaign (get_party_loot)'),
+              items: z.array(z.object({ pileItemId: z.string().describe('An item id in the pile (list_loot_piles)'), quantity: z.number().int().min(1).optional().describe('Default: the whole stack') })).optional(),
+              coins: coinsSchema.optional(),
+            }),
+          )
+          .optional()
+          .describe('What goes straight onto players’ sheets; the rest goes into the party loot'),
+      }),
     },
-    async ({ campaignId: id, pileId }) => {
-      const { result } = await change(id, (c) => {
-        const pile = findPile(c, pileId)
-        if (pile.awardedAt) throw new ToolError(`“${pile.name}” was already awarded.`)
-        const next = withLootAwarded(c, pile)
+    async ({ campaignId: id, pileId, give = [] }) => {
+      const c = await read(id)
+      const pile = findPile(c, pileId)
+      if (pile.awardedAt) throw new ToolError(`“${pile.name}” was already awarded.`)
+      const members = linkedOf(c)
+      const lib = await library()
+      const list = await itemList(lib)
+      // Split the pile: what each character gets, the rest to party loot.
+      const left = new Map(pile.items.map((i) => [i.id, Number(i.quantity) || 1]))
+      let coinsLeft = { ...emptyCoins(), ...pile.coins }
+      const shares = give.map((g) => {
+        const member = members.find((m) => m.characterId === g.characterId)
+        if (!member) throw new ToolError(`No player’s character “${g.characterId}” in this campaign. Use get_party_loot for their ids.`)
+        const items = (g.items || []).map(({ pileItemId, quantity }) => {
+          const item = pile.items.find((i) => i.id === pileItemId)
+          if (!item) throw new ToolError(`No item “${pileItemId}” in “${pile.name}”. Use list_loot_piles for item ids.`)
+          const n = quantity ?? left.get(pileItemId)
+          if (n > left.get(pileItemId)) throw new ToolError(`Only ${left.get(pileItemId)} ${item.name} left to give.`)
+          left.set(pileItemId, left.get(pileItemId) - n)
+          return pileItemEntry({ ...item, quantity: n }, list, lib.items)
+        })
+        const coins = { ...emptyCoins(), ...g.coins }
+        try {
+          coinsLeft = takeCoins(coinsLeft, coins)
+        } catch {
+          throw new ToolError(`The pile doesn’t have that many coins to give (${coinsText(addCoins(coinsLeft, {})) || 'none left'}).`)
+        }
+        return { characterId: g.characterId, name: member.name, coins, items }
+      })
+      const toParty = pile.items.filter((i) => left.get(i.id) > 0).map((i) => pileItemEntry({ ...i, quantity: left.get(i.id) }, list, lib.items))
+      const { partyLoot } = await dmLootMove(db, userId, id, { action: 'award', name: pile.name, pile: { coins: coinsLeft, items: toParty }, shares })
+      const line = (items, coins) => [coinsText(coins), ...items.map((e) => itemText(e))].filter(Boolean).join(', ')
+      const handedOut = shares.filter((s) => s.items.length || hasCoins(s.coins)).map((s) => `${s.name}: ${line(s.items, s.coins)}`)
+      if (handedOut.length && (toParty.length || hasCoins(coinsLeft))) handedOut.push(`Party loot: ${line(toParty, coinsLeft)}`)
+      const { result } = await change(id, (fresh) => {
+        const next = withLootAwarded(fresh, findPile(fresh, pileId), handedOut)
         return { campaign: next, result: pileSummary(findPile(next, pileId)) }
       })
-      return result
+      return { pile: result, handedOut, partyLoot: partyLootView(partyLoot) }
+    },
+  )
+
+  tool(
+    'get_party_loot',
+    {
+      title: 'Get party loot',
+      description: 'The party loot: the shared pile of coins and items the players see and take from, its recent moves, and the players’ characters in the campaign (who loot can be given to).',
+      inputSchema: z.object({ campaignId }),
+    },
+    async ({ campaignId: id }) => {
+      const c = await read(id)
+      return { ...partyLootView(c.partyLoot), characters: linkedOf(c).map((m) => ({ characterId: m.characterId, name: m.name, player: m.playerName || '' })) }
+    },
+  )
+
+  tool(
+    'give_from_party_loot',
+    {
+      write: true,
+      title: 'Give party loot to a player',
+      description: 'Moves an item (or some of a stack) and/or coins from the party loot onto a player’s character sheet.',
+      inputSchema: z.object({
+        campaignId,
+        characterId: z.string().describe('A player’s character in the campaign (get_party_loot)'),
+        itemId: z.string().optional().describe('A party loot item id (get_party_loot)'),
+        count: z.number().int().min(1).optional().describe('How many of the item; default all of it'),
+        coins: coinsSchema.optional(),
+      }),
+    },
+    async ({ campaignId: id, characterId, itemId, count, coins }) => {
+      const { partyLoot } = await dmLootMove(db, userId, id, { action: 'give', characterId, itemId, count, coins })
+      return partyLootView(partyLoot)
+    },
+  )
+
+  tool(
+    'remove_from_party_loot',
+    {
+      write: true,
+      destructive: true,
+      title: 'Remove party loot',
+      description: 'Takes an item (or some of a stack) and/or coins out of the party loot without giving them to anyone (sold, lost, a mistake). Confirm with the DM first.',
+      inputSchema: z.object({
+        campaignId,
+        itemId: z.string().optional().describe('A party loot item id (get_party_loot)'),
+        count: z.number().int().min(1).optional(),
+        coins: coinsSchema.optional(),
+      }),
+    },
+    async ({ campaignId: id, itemId, count, coins }) => {
+      const { partyLoot } = await dmLootMove(db, userId, id, { action: 'remove', itemId, count, coins })
+      return partyLootView(partyLoot)
     },
   )
 }

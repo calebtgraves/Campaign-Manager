@@ -5,7 +5,8 @@
  * this code runs. Only the paths listed in `run_worker_first` in
  * wrangler.jsonc reach it:
  *
- *   /api/*          the app's API (Hono): auth, campaigns, worlds, homebrew library, characters, playing in campaigns
+ *   /api/*          the app's API (Hono): auth, campaigns, worlds, homebrew library, characters, playing in campaigns,
+ *                   and /api/live/:campaignId, the WebSocket to a campaign's live room (worker/live)
  *   /mcp            the MCP server for AI assistants (OAuth bearer token required)
  *   /authorize      the consent page MCP clients send the DM to
  *   /oauth/*        OAuth token and client registration endpoints
@@ -25,6 +26,10 @@ import characters from './routes/characters'
 import library from './routes/library'
 import play from './routes/play'
 import worlds from './routes/worlds'
+import { connectLive, pokeAfterWrites } from './live'
+
+// The Durable Object class each campaign's live room runs (wrangler.jsonc durable_objects).
+export { CampaignRoom } from './live/room'
 
 /* ---------- the app's API ---------- */
 
@@ -46,12 +51,15 @@ api.get('/health', async (c) => {
 
 // Everything below needs a signed-in user.
 api.use('*', loadSession, requireUser)
+// After a write, open apps on the campaign it touched are told to look (worker/live).
+api.use('*', pokeAfterWrites)
 
 api.get('/me', (c) => {
   const { id, name, email, image } = c.get('user')
   return c.json({ id, name, email, image })
 })
 
+api.get('/live/:campaignId', connectLive)
 api.route('/campaigns', campaigns)
 api.route('/library', library)
 api.route('/worlds', worlds)

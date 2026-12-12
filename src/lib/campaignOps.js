@@ -92,17 +92,22 @@ export function withNpcRemoved(campaign, npcId) {
   }
 }
 
-/** A short or long rest, as on the Party page: a long rest restores HP for characters tracked in the app. */
+/**
+ * A short or long rest, as on the Party page: a long rest restores HP for characters tracked in the app.
+ * Players' linked characters rest on their own sheets (worker/domain/players.js restLinkedCharacters,
+ * lib/character.js withCharacterRest); callers do that separately, since it changes the characters, not the campaign.
+ */
 export function withRest(campaign, kind) {
+  const linked = campaign.party.some((m) => m.tracking === 'linked' && m.active !== false)
   if (kind === 'long') {
     const rested = { ...campaign, party: campaign.party.map((m) => (m.tracking === 'app' ? { ...m, hp: m.maxHp } : m)) }
     return withLogEntry(withClockMoved(rested, 8 * 60), {
       type: 'rest',
       title: 'The party took a long rest',
-      body: 'Hit points restored for characters tracked in the Codex. 8 hours passed.',
+      body: `Hit points restored for characters tracked in the Codex${linked ? ' and on players’ sheets (with spell slots, uses and half their hit dice)' : ''}. 8 hours passed.`,
     })
   }
-  return withLogEntry(withClockMoved(campaign, 60), { type: 'rest', title: 'The party took a short rest', body: '1 hour passed.' })
+  return withLogEntry(withClockMoved(campaign, 60), { type: 'rest', title: 'The party took a short rest', body: `${linked ? 'Short-rest uses are back on players’ sheets. ' : ''}1 hour passed.` })
 }
 
 /** Applies a change to the combat state and appends lines to the combat log, as the Combat page does. */
@@ -145,9 +150,13 @@ export function withCombatEnded(campaign, { logIt = true, advanceClock = campaig
   return { campaign: { ...next, combat: emptyCombat() }, xp, xpEach: Math.floor(xp / pcs), defeated: defeated.map((d) => d.name), died: died.map((n) => n.name) }
 }
 
-/** Awards a loot pile: journal entry, and the pile saved as awarded, as the Loot page's "Award" does. */
-export function withLootAwarded(campaign, pile) {
-  const next = withLogEntry(campaign, { type: 'loot', title: `Treasure found: ${pile.name}`, body: pileToText(pile), pileId: pile.id })
+/**
+ * Awards a loot pile: journal entry, and the pile saved as awarded, as the Loot page's "Award" does.
+ * handedOut: lines saying who got what ("Mira: 50 gp, Dagger"), when some went straight to players.
+ */
+export function withLootAwarded(campaign, pile, handedOut = []) {
+  const body = [pileToText(pile), handedOut.length && handedOut.join('\n')].filter(Boolean).join('\n\n')
+  const next = withLogEntry(campaign, { type: 'loot', title: `Treasure found: ${pile.name}`, body, pileId: pile.id })
   const awarded = { ...pile, awardedAt: Date.now(), savedAt: pile.savedAt || Date.now() }
   const piles = next.loot.piles.some((p) => p.id === pile.id) ? next.loot.piles.map((p) => (p.id === pile.id ? awarded : p)) : [awarded, ...next.loot.piles]
   return { ...next, loot: { ...next.loot, piles } }

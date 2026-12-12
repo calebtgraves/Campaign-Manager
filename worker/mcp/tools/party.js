@@ -4,6 +4,7 @@ import { formatGameDate } from '../../../src/lib/calendar'
 import { withPartyHp, withRest } from '../../../src/lib/campaignOps'
 import { uid } from '../../../src/lib/util'
 import { campaignId, partyDetail, partySummary, ToolError } from '../shared'
+import { restLinkedCharacters } from '../../domain/players'
 
 /** A new character with the Party page's defaults. */
 function blankMember() {
@@ -63,7 +64,7 @@ function toMember(fields) {
   return out
 }
 
-export default function register({ tool, read, change }) {
+export default function register({ tool, read, change, db, userId }) {
   const findMember = (c, characterId) => {
     const member = c.party.find((m) => m.id === characterId)
     if (!member) throw new ToolError(`No character with id “${characterId}”. Use list_party.`)
@@ -170,11 +171,12 @@ export default function register({ tool, read, change }) {
       write: true,
       title: 'Take a rest',
       description:
-        'The party takes a short rest (1 hour passes) or a long rest (8 hours pass, and characters tracked in the app go back to full HP). Logged in the journal. Spending hit dice is up to the players.',
+        'The party takes a short rest (1 hour passes) or a long rest (8 hours pass, and characters tracked in the app go back to full HP). Players’ characters linked to the campaign and at the table rest on their own sheets: a short rest brings back short-rest uses and pact slots; a long rest restores HP, spell slots, uses, death saves and half their hit dice. Logged in the journal. Spending hit dice on a short rest is up to the players.',
       inputSchema: z.object({ campaignId, kind: z.enum(['short', 'long']) }),
     },
     async ({ campaignId: id, kind }) => {
       const { campaign } = await change(id, (c) => withRest(c, kind))
+      if (campaign.party.some((m) => m.tracking === 'linked' && m.active !== false)) await restLinkedCharacters(db, userId, id, kind)
       return { inGameNow: formatGameDate(campaign.calendar.now, campaign.calendar.config), party: campaign.party.map(partySummary) }
     },
   )

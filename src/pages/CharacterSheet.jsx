@@ -13,6 +13,7 @@ import { derive } from '../lib/characterRules'
 import { useStickyPanel } from '../lib/useStickyPanel'
 import { usePlayerView } from '../state/usePlay'
 import PlayCampaignPanel from '../components/PlayCampaignPanel'
+import { PartyLootProvider, PlayerPartyLoot } from '../components/PartyLoot'
 import { cx } from '../lib/util'
 
 /** Whether the campaign column beside the sheet is open (per browser; open unless closed). */
@@ -45,18 +46,19 @@ import '../styles/characters.css'
  * The campaign the character plays in, in a sticky column beside the sheet. It can be closed
  * to a slim rail (remembered per browser), which still shows when combat is on.
  */
-function CampaignSide({ view, status, open, setOpen }) {
+function CampaignSide({ view, status, room, reload, open, setOpen }) {
   const ref = useRef(null)
   useStickyPanel(ref)
   if (status === 'gone') return null
   const fighting = !!view?.combat.active
+  const needsInitiative = fighting && view.combat.combatants.some((c) => c.mine && (c.initiative === null || c.initiative === undefined))
   if (!open) {
     return (
       <aside ref={ref} className="sheet-with-campaign__side sheet-with-campaign__side--closed">
         <button type="button" className={cx('sheet-rail', fighting && 'is-fighting')} onClick={() => setOpen(true)} title={`Show ${view?.name || 'the campaign'}`} aria-label={`Show ${view?.name || 'the campaign'}`}>
           <PanelRightOpen size={17} aria-hidden="true" />
           <Compass size={17} aria-hidden="true" />
-          <span className="sheet-rail__label">{fighting ? 'Combat' : view?.name || 'Campaign'}</span>
+          <span className="sheet-rail__label">{needsInitiative ? 'Initiative!' : fighting ? 'Combat' : view?.name || 'Campaign'}</span>
           {fighting && <span className="sheet-rail__pulse" aria-hidden="true" />}
         </button>
       </aside>
@@ -68,13 +70,21 @@ function CampaignSide({ view, status, open, setOpen }) {
     </button>
   )
   return (
-    <aside ref={ref} className="sheet-with-campaign__side card card--pad">
-      {view ? (
-        <PlayCampaignPanel view={view} actions={close} />
-      ) : (
-        <div className="play-panel__title-row">
-          <p className="faint small">{status === 'error' ? 'Couldn’t load the campaign.' : 'Loading the campaign…'}</p>
-          {close}
+    <aside ref={ref} className="sheet-with-campaign__side">
+      <div className="card card--pad">
+        {view ? (
+          <PlayCampaignPanel view={view} room={room} reload={reload} actions={close} loot={false} />
+        ) : (
+          <div className="play-panel__title-row">
+            <p className="faint small">{status === 'error' ? 'Couldn’t load the campaign.' : 'Loading the campaign…'}</p>
+            {close}
+          </div>
+        )}
+      </div>
+      {/* Party loot: its own card under the campaign, closing with it. */}
+      {view?.partyLoot && (
+        <div className="card card--pad sheet-with-campaign__loot">
+          <PlayerPartyLoot view={view} />
         </div>
       )}
     </aside>
@@ -84,7 +94,9 @@ function CampaignSide({ view, status, open, setOpen }) {
 function CharacterPage({ character, rules, update }) {
   const sheet = useMemo(() => derive(character, rules), [character, rules])
   const [panelOpen, setPanelOpenNow] = usePanelOpen()
-  const play = usePlayerView(character.campaignId)
+  const { refresh: refreshCharacters } = useCharacters()
+  // The live room's nudges also refresh the character (the DM's rest or conditions, loot from another player).
+  const play = usePlayerView(character.campaignId, { onChanged: refreshCharacters })
   // The player's homebrew the DM declined (worker/domain/homebrewReview.js): the sheet marks it in red.
   const declined = useMemo(() => (play.view?.homebrew || []).filter((h) => h.status === 'declined' && (!h.characterId || h.characterId === character.id)), [play.view, character.id])
   // Opening and closing animate (styles/play.css), but not what the page opens with.
@@ -110,12 +122,14 @@ function CharacterPage({ character, rules, update }) {
   )
   if (!character.campaignId) return page
   return (
-    <div className="sheet-page">
-      <div className={cx('sheet-with-campaign', !panelOpen && 'is-closed', animated && 'is-animated')}>
-        {page}
-        <CampaignSide view={play.view} status={play.status} open={panelOpen} setOpen={setPanelOpen} />
+    <PartyLootProvider view={play.view} reload={play.reload}>
+      <div className="sheet-page">
+        <div className={cx('sheet-with-campaign', !panelOpen && 'is-closed', animated && 'is-animated')}>
+          {page}
+          <CampaignSide view={play.view} status={play.status} room={play.room} reload={play.reload} open={panelOpen} setOpen={setPanelOpen} />
+        </div>
       </div>
-    </div>
+    </PartyLootProvider>
   )
 }
 

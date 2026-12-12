@@ -16,6 +16,8 @@ import { useAsync } from '../lib/hooks'
 import { clamp, cx, uid } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
 import { useUi } from '../state/UiContext'
+import { useActions } from '../state/useActions'
+import { OnlineDot } from '../components/LivePresence'
 import ComboField from '../components/ComboField'
 import InviteControls from '../components/InviteControls'
 import { EmptyState, Field, Modal, PageHeader, Segmented, Toggle } from '../components/ui'
@@ -287,7 +289,7 @@ function HpControl({ member, onChange, readOnly }) {
 }
 
 export default function Party() {
-  const { campaign, campaigns, update, addLog, advanceTime, refresh } = useCampaign()
+  const { campaign, campaigns, update, addLog, advanceTime, refresh, room } = useCampaign()
   const isOwner = campaigns.find((c) => c.id === campaign.id)?.role === 'owner'
   const { toast, confirm } = useUi()
   const [editing, setEditing] = useState(null)
@@ -330,18 +332,7 @@ export default function Party() {
     if (ok) update((c) => ({ ...c, party: c.party.filter((m) => m.id !== member.id) }))
   }
 
-  const rest = (kind) => {
-    if (kind === 'long') {
-      update((c) => ({ ...c, party: c.party.map((m) => (m.tracking === 'app' ? { ...m, hp: m.maxHp } : m)) }))
-      advanceTime(8 * 60)
-      addLog({ type: 'rest', title: 'The party took a long rest', body: 'Hit points restored for characters tracked in the Codex. 8 hours passed.' })
-      toast('Long rest taken — HP restored and 8 hours passed', { tone: 'success' })
-    } else {
-      advanceTime(60)
-      addLog({ type: 'rest', title: 'The party took a short rest', body: '1 hour passed.' })
-      toast('Short rest — 1 hour passed', { tone: 'success' })
-    }
-  }
+  const { rest } = useActions()
 
   const active = party.filter((m) => m.active !== false)
   const tracked = active.filter((m) => m.tracking === 'app' || m.tracking === 'linked')
@@ -451,7 +442,9 @@ export default function Party() {
                   <header className="member-card__header">
                     <div className="member-card__avatar">{initials(m.name)}</div>
                     <div className="grow">
-                      <h3>{m.name}</h3>
+                      <h3>
+                        {m.tracking === 'linked' && room.connected && <OnlineDot online={room.people.some((p) => p.userId === m.userId)} name={m.name} />} {m.name}
+                      </h3>
                       <p className="muted small">
                         Level {m.level} {m.race} {m.className}
                         {m.playerName && <span className="faint"> · {m.playerName}</span>}

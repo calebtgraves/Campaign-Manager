@@ -12,10 +12,11 @@ import { defaultStartMinutes } from './calendar'
 import { emptyCombat } from './combat'
 import { SHARE_DEFAULTS } from './library'
 import { defaultLootConfig } from './loot'
+import { emptyPartyLoot, migratePartyLoot } from './partyLoot'
 import { uid } from './util'
 
 /** The parts of a campaign saved separately on the server. */
-export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations', 'factions', 'playerHomebrew']
+export const SECTIONS = ['settings', 'party', 'encounters', 'combat', 'npcs', 'loot', 'journal', 'calendar', 'homebrew', 'locations', 'factions', 'playerHomebrew', 'partyLoot']
 
 export function newCampaign(name = 'My Campaign') {
   return {
@@ -46,6 +47,9 @@ export function newCampaign(name = 'My Campaign') {
     // approved: [{ section, key, hash, entry, from: { userId, playerName, characterName }, at }], shared with everyone in the campaign;
     // declined: [{ userId, section, key, hash, at }]. Either one is for that version (hash) of the entry.
     playerHomebrew: { approved: [], declined: [] },
+    // The pile every player can see and take from (lib/partyLoot.js). Changed only by server operations
+    // (worker/domain/partyLoot.js), never by the app's section saves, since players change it too.
+    partyLoot: emptyPartyLoot(),
   }
 }
 
@@ -75,6 +79,7 @@ export function migrate(campaign) {
     locations: migrateLocations({ ...base.locations, ...campaign.locations }),
     factions: campaign.factions || [],
     playerHomebrew: { ...base.playerHomebrew, ...campaign.playerHomebrew },
+    partyLoot: migratePartyLoot(campaign.partyLoot),
   }
 }
 

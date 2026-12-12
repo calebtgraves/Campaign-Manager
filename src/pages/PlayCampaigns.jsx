@@ -11,15 +11,22 @@ import { usePlayerCampaigns, usePlayerView } from '../state/usePlay'
 import { useUi } from '../state/UiContext'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui'
 import PlayCampaignPanel from '../components/PlayCampaignPanel'
+import { PartyLootProvider } from '../components/PartyLoot'
 import '../styles/play.css'
 
 function CampaignCard({ campaign, onLeave }) {
-  const { view, status } = usePlayerView(campaign.id)
+  const { view, status, reload, room } = usePlayerView(campaign.id)
   const { characters } = useCharacters()
   const mine = characters.filter((c) => campaign.characterIds.includes(c.id))
   return (
     <article className="play-campaign card card--pad">
-      {view ? <PlayCampaignPanel view={view} /> : <h2 className="play-panel__title">{campaign.name}</h2>}
+      {view ? (
+        <PartyLootProvider view={view} reload={reload}>
+          <PlayCampaignPanel view={view} room={room} reload={reload} />
+        </PartyLootProvider>
+      ) : (
+        <h2 className="play-panel__title">{campaign.name}</h2>
+      )}
       {status === 'error' && <p className="faint small">Couldn’t load the campaign just now.</p>}
       <div className="play-campaign__character">
         <span className="small">

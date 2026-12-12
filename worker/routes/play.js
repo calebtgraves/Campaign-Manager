@@ -8,9 +8,13 @@
  *   GET    /campaigns/:id          the player view of a campaign
  *   GET    /campaigns/:id/version  { version }: changes whenever the player view might (polled)
  *   DELETE /campaigns/:id          leave the campaign
+ *   POST   /campaigns/:id/initiative  call out initiative { initiative } -> { initiative }
+ *   POST   /campaigns/:id/party-loot  move party loot { action: 'take' | 'put' | 'give', … } -> { partyLoot, character }
  */
 import { Hono } from 'hono'
 import { DomainError } from '../domain/errors'
+import { playerLootMove } from '../domain/partyLoot'
+import { setMyInitiative } from '../domain/players'
 import { joinCampaign, leaveCampaign, listPlayerCampaigns, playerView, playerViewVersion, previewInvite } from '../domain/players'
 
 const play = new Hono()
@@ -24,6 +28,10 @@ play.post('/join', async (c) => c.json(await joinCampaign(c.env.DB, c.get('user'
 play.get('/campaigns/:id/version', async (c) => c.json(await playerViewVersion(c.env.DB, c.get('user').id, c.req.param('id'))))
 
 play.get('/campaigns/:id', async (c) => c.json(await playerView(c.env.DB, c.get('user').id, c.req.param('id'))))
+
+play.post('/campaigns/:id/initiative', async (c) => c.json(await setMyInitiative(c.env.DB, c.get('user').id, c.req.param('id'), (await c.req.json())?.initiative)))
+
+play.post('/campaigns/:id/party-loot', async (c) => c.json(await playerLootMove(c.env.DB, c.get('user').id, c.req.param('id'), await c.req.json())))
 
 play.delete('/campaigns/:id', async (c) => {
   await leaveCampaign(c.env.DB, c.get('user').id, c.req.param('id'))

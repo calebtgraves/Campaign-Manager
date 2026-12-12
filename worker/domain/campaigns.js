@@ -9,7 +9,7 @@
 import { migrate, SECTIONS, splitCampaign } from '../../src/lib/campaign'
 import { convertCalendarTime, DEFAULT_CALENDAR } from '../../src/lib/calendar'
 import { uid } from '../../src/lib/util'
-import { sameCalendar, storedCalendar, withWorld } from '../../src/lib/world'
+import { storedCalendar, withWorld } from '../../src/lib/world'
 import { DomainError, forbidden, invalid, NotFoundError } from './errors'
 import { ensureWorlds, worldForNewCampaign, worldOfCampaign } from './worlds'
 import { campaignCharacters, campaignCharacterVersions } from './characters'
@@ -20,7 +20,7 @@ export { DomainError, NotFoundError }
 const MAX_SECTION_BYTES = 1_900_000
 const MAX_NAME_LENGTH = 120
 
-const CAN_EDIT = ['owner', 'editor']
+export const CAN_EDIT = ['owner', 'editor']
 
 
 /* ---------- helpers ---------- */
@@ -31,14 +31,10 @@ function cleanName(name) {
 }
 
 /**
- * TEMPORARY BRIDGE (remove once no tab from before worlds is still open, about a week after
- * worlds go live): app code from before worlds reads the calendar's layout from
- * campaign.calendar.config, so the server still sends it there, filled in from the world.
- * Today's app ignores it (lib/campaign.js migrate drops it; lib/world.js withWorld adds the
- * world's). To remove: make this return { now: data.now } only, and drop the legacy-config
- * branch in saveSections.
+ * The calendar section as sent: just the campaign's date. The layout is the world's (sent as
+ * `world`, put back in by lib/world.js withWorld); rows from before worlds may still hold an old copy.
  */
-const calendarForClient = (data, world) => (data ? { ...data, config: world.calendar } : data)
+const calendarForClient = (data) => (data ? storedCalendar(data) : data)
 
 function serializeSection(section, data) {
   if (!SECTIONS.includes(section)) throw invalid(`Unknown section “${section}”`)
@@ -109,7 +105,7 @@ async function readCampaign(db, campaignId) {
   const sections = {}
   for (const s of results) sections[s.section] = { data: JSON.parse(s.data), version: s.version }
   const world = await worldOfCampaign(db, campaignId)
-  if (sections.calendar) sections.calendar.data = calendarForClient(sections.calendar.data, world)
+  if (sections.calendar) sections.calendar.data = calendarForClient(sections.calendar.data)
   return { ...row, worldId: world.id, world, sections }
 }
 
@@ -158,8 +154,35 @@ async function readSections(db, campaignId, names) {
   for (const s of results) out[s.section] = { data: JSON.parse(s.data), version: s.version }
   // A section that has no row at all can be created with baseVersion 0.
   for (const name of names) out[name] ??= { data: null, version: 0 }
-  if (out.calendar?.data) out.calendar.data = calendarForClient(out.calendar.data, await worldOfCampaign(db, campaignId))
+  if (out.calendar?.data) out.calendar.data = calendarForClient(out.calendar.data)
   return out
+}
+
+/**
+ * One section for server operations that change it together with other tables in one batch
+ * (worker/domain/partyLoot.js): { data, version } (version 0, data null: no row yet). No access check.
+ */
+export async function readSection(db, campaignId, section) {
+  return (await readSections(db, campaignId, [section]))[section]
+}
+
+/**
+ * Statements that save one section only if it's still at baseVersion, for a caller's db.batch():
+ * a guard (fails the whole batch, as an error mentioning malformed JSON, if the version moved) and the write.
+ */
+export function sectionStatements(db, campaignId, section, data, baseVersion) {
+  const json = serializeSection(section, data)
+  const now = Date.now()
+  return [
+    db
+      .prepare(`SELECT CASE WHEN COALESCE((SELECT "version" FROM "campaign_section" WHERE "campaignId" = ? AND "section" = ?), 0) = ? THEN 1 ELSE json('') END`)
+      .bind(campaignId, section, baseVersion),
+    baseVersion === 0
+      ? db.prepare('INSERT INTO "campaign_section" ("campaignId", "section", "data", "version", "updatedAt") VALUES (?, ?, ?, 1, ?)').bind(campaignId, section, json, now)
+      : db
+          .prepare('UPDATE "campaign_section" SET "data" = ?, "version" = "version" + 1, "updatedAt" = ? WHERE "campaignId" = ? AND "section" = ? AND "version" = ?')
+          .bind(json, now, campaignId, section, baseVersion),
+  ]
 }
 
 /* ---------- writes ---------- */
@@ -248,20 +271,6 @@ export async function saveSections(db, userId, campaignId, changes, { atomic = f
   )
   const statements = []
 
-  // TEMPORARY BRIDGE (see calendarForClient): app code from before worlds still sends the
-  // calendar's layout with its date. Such an edit goes to the campaign's world, so it isn't lost.
-  const legacyConfig = changes?.sections?.calendar?.data?.config
-  if (legacyConfig && Array.isArray(legacyConfig.months)) {
-    const world = await worldOfCampaign(db, campaignId)
-    if (!sameCalendar(world.calendar, legacyConfig)) {
-      statements.push(
-        db
-          .prepare(`UPDATE "world" SET "data" = json_set("data", '$.calendar', json(?)), "version" = "version" + 1, "updatedAt" = ? WHERE "id" = ?`)
-          .bind(JSON.stringify(legacyConfig), now, world.id),
-      )
-    }
-  }
-
   // Guards first: each fails the statement (and so rolls back the whole batch) if a
   // section's version has moved. json('') is used because it's an error in SQLite.
   if (atomic) {
@@ -334,7 +343,7 @@ export async function loadCampaign(db, userId, campaignId) {
   for (const [key, section] of Object.entries(server.sections)) raw[key] = section.data
   const versions = {}
   for (const key of SECTIONS) versions[key] = server.sections[key]?.version ?? 0
-  return { campaign: withWorld({ ...migrate(raw), worldId: server.worldId }, server.world), role: server.role, versions, world: server.world }
+  return { campaign: withWorld({ ...migrate(raw), worldId: server.worldId }, server.world), role: server.role, versions, world: server.world, characters: server.characters || [] }
 }
 
 /**

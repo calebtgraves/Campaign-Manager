@@ -54,6 +54,7 @@ import { WeatherChip } from './Weather'
 import ErrorBoundary from './ErrorBoundary'
 import SideSwitch from './SideSwitch'
 import { HomebrewReviewPill } from './HomebrewReview'
+import { PlayersOnlinePill } from './LivePresence'
 
 // The details panel (stat blocks, items, spells…) loads the first time it's opened.
 const DetailsHost = lazy(() => import('./Details'))
@@ -319,6 +320,7 @@ function CampaignBar() {
       )}
 
       <HomebrewReviewPill />
+      <PlayersOnlinePill />
     </>
   )
 }

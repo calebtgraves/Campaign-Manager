@@ -9,6 +9,8 @@ import { useUi } from './UiContext'
 import { emptyCombat, monsterCombatants, npcCombatant, numberDuplicates, partyCombatant, withAutoInitiative } from '../lib/combat'
 import { toPileItem } from '../lib/loot'
 import { uid } from '../lib/util'
+import { restLinked } from '../lib/campaignApi'
+import { withRest } from '../lib/campaignOps'
 
 export function newEncounter(name = 'Untitled encounter') {
   return { id: uid(), name, monsters: [], notes: '', partyIds: null, createdAt: Date.now(), updatedAt: Date.now(), timesRun: 0 }
@@ -32,7 +34,7 @@ function encounterMonster(monster, count = 1) {
 }
 
 export function useActions() {
-  const { campaign, update, addLog } = useCampaign()
+  const { campaign, update, addLog, takeLinkedCharacters } = useCampaign()
   const { toast } = useUi()
   const navigate = useNavigate()
 
@@ -142,5 +144,27 @@ export function useActions() {
     [update, toast, navigate],
   )
 
-  return { campaign, addMonsterToEncounter, addMonsterToCombat, addNpcToCombat, runEncounter, addItemToLoot }
+  /**
+   * A short or long rest (Party and Journal pages): the clock and journal (lib/campaignOps.js withRest),
+   * and the players' linked characters at the table rest on their own sheets (worker/domain/players.js).
+   */
+  const rest = useCallback(
+    async (kind) => {
+      update((c) => withRest(c, kind))
+      const linked = campaign.party.some((m) => m.tracking === 'linked' && m.active !== false)
+      let failed = false
+      if (linked) {
+        try {
+          takeLinkedCharacters((await restLinked(campaign.id, kind)).characters)
+        } catch (error) {
+          failed = true
+          toast(`The rest was logged, but players’ sheets weren’t updated: ${error.message}`, { tone: 'danger', duration: 8000 })
+        }
+      }
+      if (!failed) toast(kind === 'long' ? `Long rest taken: HP restored${linked ? ', players’ sheets too,' : ''} and 8 hours passed` : `Short rest: ${linked ? 'players’ short-rest uses are back and ' : ''}1 hour passed`, { tone: 'success' })
+    },
+    [campaign.id, campaign.party, update, takeLinkedCharacters, toast],
+  )
+
+  return { campaign, rest, addMonsterToEncounter, addMonsterToCombat, addNpcToCombat, runEncounter, addItemToLoot }
 }

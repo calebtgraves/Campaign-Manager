@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../lib/campaignApi'
+import { LIVE_POLL_DELAY, useCampaignRoom } from './useCampaignRoom'
 
 /** Runs fn now, on focus / tab visible, and (with every) on an interval while visible. */
 function useWhenVisible(fn, every) {
@@ -47,10 +48,12 @@ export function usePlayerCampaigns() {
 }
 
 /**
- * The player view of a campaign (null id: none). { view, status, error, reload }.
+ * The player view of a campaign (null id: none). { view, status, error, reload, room }.
  * status 'gone' when the player isn't in it any more (they left, or the DM removed them).
+ * room: the campaign's live room (state/useCampaignRoom.js): who's online. While it's connected
+ * its nudges replace most polling; onChanged (e.g. the character list's refresh) runs on each nudge too.
  */
-export function usePlayerView(campaignId) {
+export function usePlayerView(campaignId, { onChanged } = {}) {
   const [view, setView] = useState(null)
   const [status, setStatus] = useState(campaignId ? 'loading' : 'idle')
   const [error, setError] = useState(null)
@@ -77,8 +80,10 @@ export function usePlayerView(campaignId) {
     load()
   }, [campaignId, load])
 
+  const lastCheck = useRef(0)
   const check = useCallback(async () => {
     if (!campaignId || busy.current) return
+    lastCheck.current = Date.now()
     busy.current = true
     try {
       const { version: v } = await api.fetchPlayerViewVersion(campaignId)
@@ -90,7 +95,19 @@ export function usePlayerView(campaignId) {
       busy.current = false
     }
   }, [campaignId, load])
-  useWhenVisible(check, api.POLL_DELAY)
+  const nudged = useRef(onChanged)
+  nudged.current = onChanged
+  const room = useCampaignRoom(status === 'gone' ? null : campaignId, () => {
+    check()
+    nudged.current?.()
+  })
+  const live = useRef(false)
+  live.current = room.connected
+  const poll = useCallback(() => {
+    if (live.current && Date.now() - lastCheck.current < LIVE_POLL_DELAY) return
+    check()
+  }, [check])
+  useWhenVisible(poll, api.POLL_DELAY)
 
-  return { view, status, error, reload: load }
+  return { view, status, error, reload: load, room }
 }

@@ -440,3 +440,15 @@
   color: var(--gold);
 }
 
+
+/* The sheet's party loot card, under the campaign card (the loot itself drops its inner frame). */
+.sheet-with-campaign__loot {
+  margin-top: 0.75rem;
+}
+
+.sheet-with-campaign__loot .play-loot {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}

@@ -23,6 +23,7 @@ import CoinTypes, { enabledCoins } from '../components/CoinTypes'
 import { ChipGroup, EmptyState, Field, OpenTarget, PageHeader, RarityBadge, Segmented, Stepper, Toggle } from '../components/ui'
 import '../styles/loot.css'
 import Autocomplete from '../components/Autocomplete'
+import { AwardLootDialog, DmPartyLoot } from '../components/PartyLoot'
 
 const MAGIC_CATEGORIES = ['Armor', 'Weapon', 'Ammunition', 'Potion', 'Ring', 'Rod', 'Scroll', 'Staff', 'Wand', 'Wondrous Items']
 const RARITIES = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary']
@@ -149,14 +150,21 @@ export default function Loot() {
     toast(`Saved “${pile.name}”`, { tone: 'success' })
   }
 
-  const award = () => {
-    addLog({ type: 'loot', title: `Treasure found: ${pile.name}`, body: pileToText(pile), pileId: pile.id })
+  // Linked party members (players who joined with a character) can be handed loot on the Award screen.
+  const members = campaign.party.filter((m) => m.tracking === 'linked' && m.characterId && m.active !== false)
+  const [awarding, setAwarding] = useState(false)
+
+  /** After the Award screen: the journal entry (with who got what) and the pile marked awarded. */
+  const awarded = ({ shares }) => {
+    const handed = shares.length > 1 || (shares.length === 1 && shares[0].name !== 'Party loot')
+    const body = [pileToText(pile), handed && shares.map((s) => `${s.name}: ${s.text}`).join('\n')].filter(Boolean).join('\n\n')
+    addLog({ type: 'loot', title: `Treasure found: ${pile.name}`, body, pileId: pile.id })
     setLoot((l) => {
       const awarded = { ...pile, awardedAt: Date.now(), savedAt: Date.now() }
       const exists = l.piles.some((p) => p.id === pile.id)
       return { ...l, piles: exists ? l.piles.map((p) => (p.id === pile.id ? awarded : p)) : [awarded, ...l.piles], draft: emptyPile() }
     })
-    toast('Treasure awarded and written to the journal', { tone: 'success', action: { label: 'Journal', onClick: () => navigate('/journal') } })
+    toast('Treasure awarded: it’s in the party loot and the journal', { tone: 'success', action: { label: 'Journal', onClick: () => navigate('/journal') } })
   }
 
   const copy = async () => {
@@ -432,7 +440,7 @@ export default function Loot() {
                 <button className="btn btn--subtle" onClick={savePile}>
                   <Save size={16} /> Save
                 </button>
-                <button className="btn btn--gold" onClick={award}>
+                <button className="btn btn--gold" onClick={() => setAwarding(true)}>
                   <Award size={16} /> Award to party
                 </button>
               </div>
@@ -440,6 +448,8 @@ export default function Loot() {
           </div>
 
           <div className="loot-lower">
+            <DmPartyLoot partyLoot={campaign.partyLoot} members={members} campaignId={campaign.id} />
+
             <div className="card">
               <div className="card__header">
                 <h2 className="card__title">
@@ -513,6 +523,7 @@ export default function Loot() {
         </section>
       </div>
 
+      {awarding && <AwardLootDialog open pile={pile} itemList={items || []} homebrew={customItems} members={members} campaignId={campaign.id} onAwarded={awarded} onClose={() => setAwarding(false)} />}
       <HomebrewItemEditor open={itemEditor.open} editing={itemEditor.item} onClose={() => setItemEditor({ open: false, item: null })} />
     </div>
   )

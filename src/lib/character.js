@@ -118,7 +118,54 @@ export function characterSummary(sheet) {
     passiveInvestigation: sheet.passive?.investigation ?? null,
     spellDc: sheet.casting?.[0]?.dc ?? null,
     languages: (sheet.languages || []).join(', '),
+    // What comes back on a short rest (resource ids), so a DM's rest needs no rules engine (withCharacterRest).
+    shortRest: (sheet.resources || []).filter((r) => r.reset === 'short').map((r) => r.id),
   }
+}
+
+/**
+ * A rest the DM calls for a character playing in their campaign (worker/domain/players.js
+ * restLinkedCharacters). Short: uses that come back on a short rest (and warlock pact slots);
+ * spending hit dice is the player's. Long: hit points to maximum, death saves cleared, every
+ * spell slot and use back, and half the character's hit dice (at least one), biggest first.
+ * Hit points come from the sheet's summary; a character whose sheet was never opened keeps them.
+ */
+export function withCharacterRest(c, kind) {
+  const short = new Set([...(c.summary?.shortRest || []), 'pact'])
+  if (kind === 'short') {
+    const resources = Object.fromEntries(Object.entries(c.resources || {}).filter(([id]) => !short.has(id)))
+    return { ...c, resources }
+  }
+  let regain = Math.max(1, Math.floor(characterLevel(c) / 2))
+  const hitDiceUsed = { ...c.hitDiceUsed }
+  for (const die of Object.keys(hitDiceUsed).sort((a, b) => Number(b) - Number(a))) {
+    const back = Math.min(regain, Number(hitDiceUsed[die]) || 0)
+    hitDiceUsed[die] = (Number(hitDiceUsed[die]) || 0) - back
+    regain -= back
+  }
+  const maxHp = c.summary?.maxHp
+  return {
+    ...c,
+    hp: { ...c.hp, current: Number.isFinite(maxHp) ? maxHp : c.hp.current },
+    deathSaves: { successes: 0, failures: 0 },
+    resources: {},
+    spells: { ...c.spells, slotsUsed: {} },
+    hitDiceUsed,
+  }
+}
+
+/** Conditions as the combat tracker keeps them: [{ index, name, rounds }] (rounds: null until removed). */
+export function cleanConditions(list) {
+  if (!Array.isArray(list)) return []
+  const seen = new Set()
+  const out = []
+  for (const x of list) {
+    if (!x || typeof x.index !== 'string' || typeof x.name !== 'string' || seen.has(x.index)) continue
+    seen.add(x.index)
+    const rounds = Math.floor(Number(x.rounds))
+    out.push({ index: x.index.slice(0, 60), name: x.name.slice(0, 60), rounds: rounds > 0 ? rounds : null })
+  }
+  return out.slice(0, 20)
 }
 
 /** An inventory entry from an item list summary (lib/api.js getItemList, or homebrew): the numbers the sheet needs are copied in. */
@@ -137,6 +184,8 @@ export function inventoryItem(item, count = 1, id) {
     ...(item.armor && { armor: item.armor, armorCategory: item.armorCategory }),
     ...(item.armorCategory === 'Shield' && { armorCategory: 'Shield', armor: item.armor || { base: 2 } }),
     ...(item.damage && { damage: item.damage, weaponCategory: item.weaponCategory, weaponRange: item.weaponRange, properties: item.properties || [] }),
+    // A magic item's effects while equipped (lib/itemEffects.js): AC, attack and damage, saves, set scores.
+    ...(item.effects && { effects: item.effects }),
   }
 }
 

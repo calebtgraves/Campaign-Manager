@@ -87,7 +87,15 @@ export async function saveCharacter(db, userId, id, { name, data, baseVersion } 
     .prepare('UPDATE "character" SET "name" = ?, "data" = ?, "version" = "version" + 1, "updatedAt" = ? WHERE "id" = ? AND "ownerId" = ? AND "version" = ?')
     .bind(nextName, nextData, Date.now(), id, userId, baseVersion)
     .run()
-  return { saved: meta.changes === 1, character: await getCharacter(db, userId, id) }
+  const saved = meta.changes === 1
+  const character = await getCharacter(db, userId, id)
+  // A player's HP change during their campaign's combat goes in the battle log (players.js; imported
+  // here on demand, as players.js imports this file).
+  if (saved && data !== undefined && row.campaignId) {
+    const { logLinkedHp } = await import('./players')
+    await logLinkedHp(db, row.campaignId, id, JSON.parse(row.data), character)
+  }
+  return { saved, character }
 }
 
 /**
@@ -171,6 +179,48 @@ export async function charactersOfIn(db, userId, campaignId) {
  */
 export async function setCharacterCampaign(db, id, campaignId) {
   await db.prepare('UPDATE "character" SET "campaignId" = ?, "version" = "version" + 1, "updatedAt" = ? WHERE "id" = ?').bind(campaignId, Date.now(), id).run()
+}
+
+/** Characters by id, whoever owns them, as the app's shape (no access check: callers check campaignId / ownerId). */
+export async function charactersByIds(db, ids) {
+  if (!ids.length) return []
+  const { results } = await db.prepare(`SELECT * FROM "character" WHERE "id" IN (${ids.map(() => '?').join(', ')})`).bind(...ids).all()
+  return results.map((row) => ({ ...toCharacter(row), ownerId: row.ownerId }))
+}
+
+/**
+ * Statements that save a character's data only if it's still at baseVersion, for a caller's
+ * db.batch() (worker/domain/partyLoot.js): a guard that fails the whole batch if it moved, and the write.
+ */
+export function characterStatements(db, id, data, baseVersion) {
+  return [
+    db.prepare(`SELECT CASE WHEN (SELECT "version" FROM "character" WHERE "id" = ?) = ? THEN 1 ELSE json('') END`).bind(id, baseVersion),
+    db.prepare('UPDATE "character" SET "data" = ?, "version" = "version" + 1, "updatedAt" = ? WHERE "id" = ? AND "version" = ?').bind(serialize(data), Date.now(), id, baseVersion),
+  ]
+}
+
+/**
+ * mutateCharacter for server code acting for someone other than the owner (a DM's rest or
+ * condition on a character in their campaign): no access check, the caller has done it.
+ * fn(character) returns the next character, or the same one for no change. Returns the character as saved.
+ */
+export async function mutateCharacterAsSystem(db, id, fn) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * (15 + Math.random() * 35)))
+    const row = await db.prepare('SELECT * FROM "character" WHERE "id" = ?').bind(id).first()
+    if (!row) throw new NotFoundError('Character')
+    const current = toCharacter(row)
+    const next = fn(current)
+    if (!next || next === current) return current
+    try {
+      await db.batch(characterStatements(db, id, next, current.version))
+    } catch (error) {
+      if (/malformed JSON/i.test(String(error?.message))) continue // the player's sheet saved first
+      throw error
+    }
+    return toCharacter(await db.prepare('SELECT * FROM "character" WHERE "id" = ?').bind(id).first())
+  }
+  throw new DomainError('This character is being changed too quickly elsewhere. Try again in a moment.', 409)
 }
 
 export { ownedRow as ownedCharacterRow, toCharacter }

@@ -31,6 +31,23 @@
 			"database_id": "ffdef704-bd4b-4594-a4e2-3f50c3d84b74"
 		}
 	],
+	// One live room per campaign (worker/live/room.js): presence and "something changed" pushes over WebSockets.
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "CAMPAIGN_ROOM",
+				"class_name": "CampaignRoom"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"CampaignRoom"
+			]
+		}
+	],
 	// OAuth clients, grants and tokens for the MCP server (@cloudflare/workers-oauth-provider).
 	"kv_namespaces": [
 		{

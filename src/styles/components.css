@@ -3375,3 +3375,312 @@ input[type='number'] {
 .review-list .open-target__meta {
   text-transform: none;
 }
+
+/* ---------- Party loot (components/PartyLoot.jsx): DM's Loot page and player pages ---------- */
+
+.modal--xl {
+  max-width: 1120px;
+}
+
+.loot-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.loot-entry__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.loot-entry__name .open-target__meta {
+  text-transform: none;
+}
+
+.loot-coins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+
+.loot-coins__coin {
+  display: grid;
+  grid-template-columns: auto 4.5rem;
+  align-items: center;
+  gap: 0.1rem 0.35rem;
+}
+
+.loot-coins__coin .faint {
+  grid-column: 2;
+  font-size: 0.72rem;
+}
+
+.loot-coins__name {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.loot-coins__input {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  text-align: right;
+}
+
+.loot-log summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.loot-log ul {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.loot-move__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.loot-move__to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* The Award screen: party loot, then a column per player, drag items between them */
+.award__intro {
+  margin: 0 0 0.85rem;
+}
+
+.award__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.award-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 9rem;
+  padding: 0.7rem;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-2);
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.award-col--party {
+  /* Everything starts here: it spans the dialog, with each player underneath. */
+  grid-column: 1 / -1;
+  border-style: solid;
+  border-color: var(--gold-soft);
+}
+
+.award-col.is-over {
+  border-color: var(--gold);
+  background: var(--tint);
+}
+
+.award-col__header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--gold);
+}
+
+.award-col__header strong {
+  font-family: var(--font-display);
+  color: var(--text);
+}
+
+.award-col__coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.award-col__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+/* Items sit side by side, each only as wide as its name. */
+.award-unit {
+  max-width: 100%;
+}
+
+.award-col__empty {
+  margin: auto 0;
+  text-align: center;
+}
+
+.award-unit {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 0.3rem 0.4rem;
+  cursor: grab;
+}
+
+.award-unit:active {
+  cursor: grabbing;
+}
+
+.award-unit.is-moving {
+  border-color: var(--gold-soft);
+}
+
+.award-unit__row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.award-unit__grip {
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.award-unit__row .open-target {
+  flex: 1;
+  min-width: 0;
+}
+
+.award-unit__row .open-target__meta {
+  text-transform: none;
+}
+
+.award-unit__move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0 0.15rem 1.2rem;
+}
+
+/* In a player's campaign panel */
+/* Party loot: its own card at the foot of the player's campaign panel; a long list scrolls. */
+.play-loot {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.play-loot__list {
+  max-height: 420px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  /* Room for the item names' hover highlight (OpenTarget reaches past its row), so it never counts as overflow. */
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* ---------- Live presence (components/LivePresence.jsx) ---------- */
+
+.online-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  vertical-align: middle;
+}
+
+.online-dot.is-online {
+  background: #3fae6a;
+  box-shadow: 0 0 0 3px rgba(63, 174, 106, 0.18);
+}
+
+.online-pill {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 36px;
+  padding: 0 0.8rem;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.online-pill .online-dot {
+  background: var(--border-strong);
+  box-shadow: none;
+}
+
+.online-pill.is-online .online-dot {
+  background: #3fae6a;
+  box-shadow: 0 0 0 3px rgba(63, 174, 106, 0.18);
+}
+
+.online-pill.is-offline {
+  opacity: 0.6;
+}
+
+/* The player's initiative card in their campaign panel */
+.play-init-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--crimson-soft);
+  background: var(--tint);
+  animation: rise 0.22s var(--ease);
+}
+
+.play-init-card__title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--red-text);
+}
+
+.play-init-card__row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.play-init-card__input {
+  width: 4.5rem;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+}

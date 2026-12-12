@@ -27,28 +27,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { migrate, newCampaign, SECTIONS } from '../lib/campaign'
 import * as api from '../lib/campaignApi'
 import { withLinkedParty } from '../lib/party'
-import { uid } from '../lib/util'
+import { mergeEdits, uid } from '../lib/util'
 import { storedCalendar, withWorld } from '../lib/world'
 import { useAuth } from './AuthContext'
 import { useLibrary } from './LibraryContext'
 import { useUi } from './UiContext'
+import { LIVE_POLL_DELAY, useCampaignRoom } from './useCampaignRoom'
 
 /** Where campaigns lived before accounts existed. Offered for import once per browser. */
 const LEGACY_KEY = 'codex:store:v1'
 const SAVE_DELAY = 600
 const RETRY_DELAY = 5000
-
-const SECTION_LABELS = {
-  settings: 'settings',
-  party: 'party',
-  encounters: 'encounters',
-  combat: 'combat',
-  npcs: 'NPCs',
-  loot: 'loot',
-  journal: 'journal',
-  calendar: 'calendar',
-  homebrew: 'homebrew (old copy)',
-}
 
 /* ---------- pure helpers ---------- */
 
@@ -125,6 +114,8 @@ export function CampaignProvider({ children }) {
   const worldSaving = useRef(null)
   const worldTimer = useRef(null)
   const refreshRef = useRef(null)
+  const lastCheck = useRef(0) // when we last checked for changes made elsewhere
+  const checkAfterSave = useRef(false) // a change was announced while we had unsaved edits
   const [reviewVersion, setReviewVersion] = useState('') // changes when players' homebrew awaiting review might (components/HomebrewReview.jsx)
   const [linked, setLinked] = useState([]) // the players' characters in the active campaign (worker/domain/characters.js toLinked)
   const linkedRef = useRef([])
@@ -135,6 +126,14 @@ export function CampaignProvider({ children }) {
     if (sameVersions(versionsOf(list), versionsOf(linkedRef.current)) && list.length === linkedRef.current.length) return
     linkedRef.current = list
     setLinked(list)
+  }, [])
+
+  /** Takes the server's copy of linked characters it just changed (a DM's condition or rest), without waiting for the poll. */
+  const takeLinkedCharacters = useCallback((changed = []) => {
+    const byId = new Map(changed.filter(Boolean).map((ch) => [ch.id, ch]))
+    if (!byId.size) return
+    linkedRef.current = linkedRef.current.map((ch) => (byId.has(ch.id) && byId.get(ch.id).version >= ch.version ? byId.get(ch.id) : ch))
+    setLinked(linkedRef.current)
   }, [])
 
   /** The party as pages see it: linked members with their character's live numbers. Same array for the same inputs. */
@@ -220,24 +219,29 @@ export function CampaignProvider({ children }) {
           next.versions[key] = version
         }
 
-        // Sections changed elsewhere since we loaded them: take the server's copy.
+        // Sections changed elsewhere since we loaded them (a player's initiative or loot move, an AI
+        // assistant, another tab): the server's copy becomes our base, with our edits merged over it
+        // (lib/util.js mergeEdits); the loop then saves what we added.
         const reloaded = []
         for (const [key, { data, version }] of Object.entries(result.conflicts)) {
           next.versions[key] = version
           if (data === null) continue // the row is missing; the next pass recreates it
           const fixed = migrate({ ...campaignRef.current, [key]: data })[key]
+          const merged = mergeEdits(base.sections[key], campaignRef.current[key], fixed)
           next.sections[key] = fixed
-          campaignRef.current = { ...campaignRef.current, [key]: fixed }
+          campaignRef.current = { ...campaignRef.current, [key]: merged }
           reloaded.push(key)
         }
         synced.current = next
         if (reloaded.length) {
           setCampaign((prev) => (prev?.id === current.id ? { ...prev, ...Object.fromEntries(reloaded.map((key) => [key, campaignRef.current[key]])) } : prev))
-          const names = reloaded.map((key) => SECTION_LABELS[key] || key).join(', ')
-          toast(`The ${names} changed somewhere else, so the latest version was loaded. Your most recent edit there wasn’t kept.`, { duration: 8000 })
         }
       }
       setSaveState('saved')
+      if (checkAfterSave.current) {
+        checkAfterSave.current = false
+        setTimeout(() => refreshRef.current?.(), 0)
+      }
       return true
     }
 
@@ -370,6 +374,8 @@ export function CampaignProvider({ children }) {
    */
   const refresh = useCallback(async ({ withList = false } = {}) => {
     const current = campaignRef.current
+    lastCheck.current = Date.now()
+    if (current && (saving.current || isDirty(current, synced.current))) checkAfterSave.current = true // look once our edits are saved
     if (!current || refreshing.current || saving.current || isDirty(current, synced.current)) return
     refreshing.current = true
     try {
@@ -421,12 +427,22 @@ export function CampaignProvider({ children }) {
   }, [load, toast, takeWorld, reloadWorlds, takeLinked])
   refreshRef.current = refresh
 
+  // The campaign's live room (worker/live): who has it open, and a nudge when something was saved.
+  const room = useCampaignRoom(campaign?.id, () => refreshRef.current?.())
+  const liveRef = useRef(false)
+  liveRef.current = room.connected
+
   // Check straight away when the tab comes back, and every few seconds while it's visible
   // (so changes show up even with the app side by side with an AI chat).
   useEffect(() => {
     const onVisible = () => document.visibilityState === 'visible' && refresh({ withList: true })
     const onFocus = () => refresh({ withList: true })
-    const poll = setInterval(() => document.visibilityState === 'visible' && refresh(), api.POLL_DELAY)
+    // While the live room is connected it tells us when to look; poll only now and then.
+    const poll = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      if (liveRef.current && Date.now() - lastCheck.current < LIVE_POLL_DELAY) return
+      refresh()
+    }, api.POLL_DELAY)
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onFocus)
     return () => {
@@ -552,6 +568,9 @@ export function CampaignProvider({ children }) {
     () => ({
       campaign: shownCampaign,
       characters: linked,
+      takeLinkedCharacters,
+      /** Who has the campaign open right now: { connected, people: [{ userId, name, role }] } (worker/live). */
+      room,
       reviewVersion,
       /** Checks for changes made elsewhere now (e.g. after removing a player). */
       refresh,
@@ -667,7 +686,7 @@ export function CampaignProvider({ children }) {
         }
       },
     }),
-    [shownCampaign, linked, reviewVersion, refresh, campaigns, world, worlds, updateWorld, worldSaveState, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary, reloadWorlds],
+    [shownCampaign, linked, takeLinkedCharacters, room, reviewVersion, refresh, campaigns, world, worlds, updateWorld, worldSaveState, status, loadError, saveState, load, update, addLog, advanceTime, legacyCount, importLegacy, settle, activate, deactivate, summaries, toast, refreshLibrary, reloadWorlds],
   )
 
   return <CampaignContext.Provider value={value}>{children}</CampaignContext.Provider>

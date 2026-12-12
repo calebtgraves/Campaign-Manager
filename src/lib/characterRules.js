@@ -509,11 +509,18 @@ export function derive(character, rules) {
     for (const pick of ch?.picks || []) if (improvement[pick] !== undefined) improvement[pick] += ch.from.find((o) => o.index === pick)?.bonus || 1
   }
 
+  // Equipped items' effects (lib/itemEffects.js): a belt that sets Strength to 21, a ring's +1 to AC and saves.
+  const equipped = c.inventory.filter((it) => it.equipped)
+  const itemFx = equipped.map((it) => it.effects).filter(Boolean)
+  const itemScore = (a) => Math.max(0, ...itemFx.map((fx) => fx.scores?.[a] || 0))
+  const itemBonus = (key) => itemFx.reduce((sum, fx) => sum + (Number(fx[key]) || 0), 0)
+
   const abilities = {}
   for (const a of ABILITIES) {
     const base = c.abilities.base[a]
     const set = base !== null && base !== undefined && base !== ''
-    const score = ov(`score.${a}`, set ? Math.min(20, Number(base) + racial[a] + improvement[a]) : null)
+    // An item that sets a score only helps if it's higher ("no effect if your Strength is already 19 or higher").
+    const score = ov(`score.${a}`, set ? Math.max(itemScore(a), Math.min(20, Number(base) + racial[a] + improvement[a])) : null)
     abilities[a] = { base: set ? Number(base) : null, racial: racial[a], improvement: improvement[a], score, mod: ov(`mod.${a}`, score === null ? 0 : abilityMod(score)) } // a typed modifier (a house rule) feeds everything that uses it
   }
   const mod = (a) => abilities[a].mod
@@ -566,7 +573,7 @@ export function derive(character, rules) {
     const rulesState = saveProfs.has(a) ? 'proficient' : 'none'
     const mark = marks[`save.${a}`]
     const proficient = (mark || rulesState) === 'proficient'
-    return [a, { proficient, rules: rulesState, ...(mark && { marked: true }), value: ov(`save.${a}`, mod(a) + (proficient ? profBonus : 0)) }]
+    return [a, { proficient, rules: rulesState, ...(mark && { marked: true }), value: ov(`save.${a}`, mod(a) + (proficient ? profBonus : 0) + itemBonus('saves')) }]
   }))
 
   const skills = rules.skills.map((s) => {
@@ -603,7 +610,6 @@ export function derive(character, rules) {
 
   /* ---------- armor class, speed, initiative ---------- */
 
-  const equipped = c.inventory.filter((it) => it.equipped)
   const armor = equipped.find((it) => it.armor && it.armorCategory !== 'Shield')
   const shield = equipped.some((it) => it.armorCategory === 'Shield')
   const dex = mod('dex')
@@ -620,6 +626,7 @@ export function derive(character, rules) {
     ac = Math.max(...options)
   }
   if (shield) ac += 2
+  ac += itemBonus('ac') // magic armor and shields (+1…), rings and cloaks of protection
   ac = ov('ac', ac)
 
   let speed = race?.speed ?? 30
@@ -754,9 +761,9 @@ export function derive(character, rules) {
       const ranged = it.weaponRange === 'Ranged'
       const ability = ranged ? 'dex' : props.includes('finesse') && mod('dex') > mod('str') ? 'dex' : 'str'
       const proficient = weaponProficient(it)
-      const toHit = mod(ability) + (proficient ? profBonus : 0)
+      const toHit = mod(ability) + (proficient ? profBonus : 0) + (it.effects?.attack || 0)
       const [dice, ...type] = String(it.damage).split(' ')
-      const dmgMod = mod(ability)
+      const dmgMod = mod(ability) + (it.effects?.damage || 0)
       return { id: it.id, name: it.name, ability, proficient, toHit: ov(`attack.${it.id}`, toHit), damage: `${dice}${dmgMod ? (dmgMod > 0 ? `+${dmgMod}` : dmgMod) : ''}`, damageType: type.join(' '), properties: it.properties || [] }
     })
 

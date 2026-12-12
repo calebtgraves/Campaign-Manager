@@ -103,3 +103,43 @@ export function isTypingTarget(event) {
   const tag = el.tagName
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
+
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const sameValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
+const byIds = (list) => Array.isArray(list) && list.every((x) => isPlain(x) && (typeof x.id === 'string' || typeof x.id === 'number'))
+
+/**
+ * Three-way merge of immutable data: `local` is `base` with this tab's edits (unchanged parts
+ * keep their references), `server` is what someone else saved meanwhile. Each part keeps
+ * whichever side changed it; where both changed the same value, the local edit wins.
+ * Objects merge key by key; lists of { id } items merge item by item (adds and removals
+ * from either side both apply); anything else is taken whole.
+ */
+export function mergeEdits(base, local, server) {
+  if (local === base) return server
+  if (sameValue(server, base) || sameValue(server, local)) return local
+  if (isPlain(base) && isPlain(local) && isPlain(server)) {
+    const out = {}
+    for (const key of new Set([...Object.keys(server), ...Object.keys(local)])) {
+      const inLocal = key in local
+      const inBase = key in base
+      if (!inLocal && inBase) continue // removed here
+      if (!(key in server) && inBase && local[key] === base[key]) continue // removed there, untouched here
+      out[key] = key in server ? mergeEdits(base[key], local[key], server[key]) : local[key]
+    }
+    return out
+  }
+  if (byIds(base) && byIds(local) && byIds(server)) {
+    const find = (list, id) => list.find((x) => x.id === id)
+    const out = []
+    for (const s of server) {
+      const b = find(base, s.id)
+      const l = find(local, s.id)
+      if (b && !l) continue // removed here
+      out.push(b && l ? mergeEdits(b, l, s) : l || s)
+    }
+    for (const l of local) if (!find(base, l.id) && !find(server, l.id)) out.push(l) // added here
+    return out
+  }
+  return local
+}

@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Package, PenLine, Shield, Skull, Sword } from 'lucide-react'
 import { getItemList, imageUrl } from '../lib/api'
+import { enrichItem } from '../lib/itemEffects'
 import { useAsync } from '../lib/hooks'
 import { cx } from '../lib/util'
 import { CRBadge, RarityBadge, SearchInput } from './ui'
@@ -215,7 +216,7 @@ const ownItem = (q) => ({ id: '__own', own: true, name: q })
 export function ItemPicker({ onSelect, customItems = [], placeholder = 'Add an item…', magicOnly = false, allowOwn = false }) {
   const { data, loading } = useAsync(getItemList, [])
   const items = useMemo(() => {
-    const custom = customItems.map((c) => ({ ...c, custom: true, source: 'custom' }))
+    const custom = customItems.map((c) => enrichItem({ ...c, custom: true, source: 'custom' }, data || []))
     const all = [...custom, ...(data || [])]
     return magicOnly ? all.filter((i) => i.source === 'magic' || i.kind === 'magic') : all
   }, [data, customItems, magicOnly])

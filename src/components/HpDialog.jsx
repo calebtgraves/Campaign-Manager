@@ -2,18 +2,22 @@
  * The damage / heal / temp HP dialog: a NumberWheel amount and Temp, Heal and Damage
  * buttons (Enter applies damage). Used by the combat tracker and the player's sheet, so
  * hit points change the same way on both sides. onApply(mode, value): mode is 'damage',
- * 'heal' or 'temp'. children go under the wheel (combat's area-effect targets).
+ * 'heal' or 'temp'. children go under the wheel (combat's damage type and area-effect targets);
+ * a function child gets the amount, for previews. damageLabel names the Damage button.
  */
 import { useEffect, useState } from 'react'
 import { Heart, HeartCrack, ShieldPlus } from 'lucide-react'
 import { Modal } from './ui'
 import NumberWheel from './NumberWheel'
 
-export default function HpDialog({ open, onClose, title, aside, onApply, children }) {
-  const [amount, setAmount] = useState('')
+export default function HpDialog({ open, onClose, title, aside, onApply, children, size = 'sm', damageLabel = 'Damage', amount: controlled, onAmountChange }) {
+  // The amount can be held by the caller (combat's split damage types set it to their total).
+  const [own, setOwn] = useState('')
   useEffect(() => {
-    if (open) setAmount('')
+    if (open) setOwn('')
   }, [open])
+  const amount = controlled ?? own
+  const setAmount = onAmountChange ?? setOwn
 
   const value = Math.max(0, Math.floor(Number(amount) || 0))
   const apply = (mode) => {
@@ -27,7 +31,7 @@ export default function HpDialog({ open, onClose, title, aside, onApply, childre
       open={open}
       onClose={onClose}
       title={title}
-      size="sm"
+      size={size}
       aside={aside}
       footer={
         <>
@@ -38,7 +42,7 @@ export default function HpDialog({ open, onClose, title, aside, onApply, childre
             <Heart size={16} /> Heal
           </button>
           <button className="btn btn--danger" onClick={() => apply('damage')}>
-            <HeartCrack size={16} /> Damage
+            <HeartCrack size={16} /> {damageLabel}
           </button>
         </>
       }
@@ -52,7 +56,7 @@ export default function HpDialog({ open, onClose, title, aside, onApply, childre
       >
         <NumberWheel value={amount} onChange={setAmount} label="Amount" max={999} autoFocus />
         <p className="small faint">Scroll or drag the number (Shift for 10s), or type it. Enter applies damage. Temp HP replaces the current temp HP.</p>
-        {children}
+        {typeof children === 'function' ? children(value) : children}
         <button type="submit" hidden />
       </form>
     </Modal>

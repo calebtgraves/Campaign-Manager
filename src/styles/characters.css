@@ -1220,8 +1220,23 @@ button.ps-pill__mark.is-on {
   opacity: 0;
 }
 
-.ps-item:hover .ps-item__remove {
+.ps-item:hover .ps-item__remove,
+.ps-item:hover .ps-item__send,
+.ps-item__send:focus-visible {
   opacity: 1;
+}
+
+.ps-item__send {
+  color: var(--text-faint);
+  opacity: 0;
+}
+
+.ps-item__send:hover {
+  color: var(--gold);
+}
+
+.ps-coins__send {
+  align-self: flex-start;
 }
 
 .ps-item__remove:hover {
@@ -2834,4 +2849,60 @@ button.ps-pill__mark.is-on {
 .ps-row.is-marked .ps-row__dot {
   outline: 1px dashed var(--gold);
   outline-offset: 4px;
+}
+
+/* Conditions (the DM sets them from the combat tracker; the player can too) */
+.ps-conditions__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+}
+
+.ps-condition {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--crimson-soft, var(--border-strong));
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.ps-condition__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--red-text, var(--text));
+}
+
+.ps-condition__name:hover {
+  color: var(--gold);
+}
+
+.ps-condition__rounds {
+  min-width: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--tint);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.ps-condition__remove {
+  display: inline-flex;
+  padding: 0.3rem 0.45rem 0.3rem 0.2rem;
+  color: var(--text-faint);
+}
+
+.ps-condition__remove:hover {
+  color: var(--parchment-red, #b3463f);
+}
+
+.ps-conditions__add {
+  flex: 1;
+  min-width: 9rem;
 }
