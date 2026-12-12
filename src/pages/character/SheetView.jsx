@@ -15,7 +15,7 @@
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowDownUp, ArrowRight, ArrowDownCircle, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, characterFile, inventoryDetails, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
@@ -31,10 +31,10 @@ import { baseFields, baseOptions, refreshEntry } from '../../lib/itemEffects'
 import { useAsync } from '../../lib/hooks'
 import { Field, Modal, Segmented } from '../../components/ui'
 import HpDialog from '../../components/HpDialog'
-import LevelUp, { canLevelUp } from './LevelUp'
+import LevelUp, { canLevelDown, canLevelUp, LevelDown } from './LevelUp'
 import { useLibrary } from '../../state/LibraryContext'
-import { useBigNumber } from '../../state/usePlayerSettings'
-import { spellOutside, withHpChange } from '../../lib/characterBuild'
+import { FEATURE_SORTS, useBigNumber, useFeatureSort } from '../../state/usePlayerSettings'
+import { spellOutside, withHpChange, withOtherList } from '../../lib/characterBuild'
 import { featureUses } from '../../lib/featureUses'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
 import { SECTION_NOUNS } from '../../lib/library'
@@ -135,16 +135,16 @@ function Uses({ max, used, onChange, label, round = false }) {
 }
 
 /** A box label that opens a build step: "Skills 🔨", or "Skills · ✦ Choose skills" while a choice is open. */
-function EditLabel({ label, todo, onEdit }) {
+function EditLabel({ label, todo, onEdit, icon: Icon = Hammer, title }) {
   return (
-    <button type="button" className={cx('ps-box__edit', todo && 'is-todo')} onClick={onEdit} title={todo ? `${label}: ${todo}` : `Change your build: ${label}`}>
+    <button type="button" className={cx('ps-box__edit', todo && 'is-todo')} onClick={onEdit} title={todo ? `${label}: ${todo}` : title || `Change your build: ${label}`}>
       {label}
       {todo ? (
         <span className="ps-box__todo">
           <Sparkles size={11} aria-hidden="true" /> {todo}
         </span>
       ) : (
-        <Hammer size={10} aria-hidden="true" />
+        <Icon size={10} aria-hidden="true" />
       )}
     </button>
   )
@@ -155,14 +155,14 @@ function EditLabel({ label, todo, onEdit }) {
  * label opens a build step; with todo the box is outlined and its label says what's left.
  * `tools` (the section's edit pencil) sits on the top edge.
  */
-function Box({ label, className, children, onEdit, todo, tools }) {
+function Box({ label, className, children, onEdit, todo, tools, editIcon, editTitle }) {
   return (
     <section className={cx('ps-box', className, todo && 'is-todo')}>
       {tools}
       <div className="ps-box__body">{children}</div>
       {onEdit ? (
         <h3 className="ps-box__label">
-          <EditLabel label={label} todo={todo} onEdit={onEdit} />
+          <EditLabel label={label} todo={todo} onEdit={onEdit} icon={editIcon} title={editTitle} />
         </h3>
       ) : (
         <h3 className="ps-box__label">{label}</h3>
@@ -441,14 +441,25 @@ function Combat({ character, sheet, update, numProps }) {
       </Box>
       <HpDialog open={hpOpen} onClose={() => setHpOpen(false)} title={`Hit points · ${c.name}`} onApply={(mode, value) => update((x) => withHpChange(x, sheet.maxHp, mode, value))} />
       <div className="ps-pair">
-        <Box label="Hit dice" className="ps-small">
+        <Box label="Hit dice" className="ps-small ps-hitdice">
           <div className="ps-hp__max">Total {sheet.hitDice.map((h) => `${h.count}d${h.die}`).join(' + ') || '—'}</div>
-          {sheet.hitDice.map(({ die, count }) => (
-            <div key={die} className="ps-tracker">
-              <span>d{die}</span>
-              <Uses max={count} used={Number(c.hitDiceUsed[die]) || 0} label={`d${die} hit dice spent`} onChange={(n) => update((x) => ({ ...x, hitDiceUsed: { ...x.hitDiceUsed, [die]: n } }))} />
-            </div>
-          ))}
+          <div className="ps-hitdice__rows">
+            {sheet.hitDice.map(({ die, count }) => {
+              // One kind of die: no label, so up to 12 boxes fit, in two even rows past 6.
+              // With a label beside them (multiclass), 6. More become "left / total".
+              const alone = sheet.hitDice.length === 1
+              return (
+                <div key={die} className={cx('ps-tracker', alone && 'ps-tracker--alone')} style={{ '--cols': count > 6 ? Math.ceil(count / 2) : count }}>
+                  {!alone && <span>d{die}</span>}
+                  <Tracker
+                    r={{ label: `d${die} hit dice`, max: count, pool: count > (alone ? 12 : 6) }}
+                    used={Number(c.hitDiceUsed[die]) || 0}
+                    setUsed={(n) => update((x) => ({ ...x, hitDiceUsed: { ...x.hitDiceUsed, [die]: n } }))}
+                  />
+                </div>
+              )
+            })}
+          </div>
         </Box>
         <Box label="Death saves" className="ps-small">
           {['successes', 'failures'].map((k) => (
@@ -737,15 +748,44 @@ function BaseItemDialog({ item, options, onClose, onPick }) {
 
 /** A limited-use tracker: bubbles for a few uses, or a number for a pool of points (or many uses). */
 function Tracker({ r, used, setUsed }) {
-  if (r.pool || r.max > 12) {
-    return (
-      <span className="ps-pool">
-        <input className="ps-pool__input" inputMode="numeric" aria-label={`${r.label} left`} value={r.max - used} onChange={(e) => setUsed(Math.max(0, r.max - (Number(e.target.value.replace(/\D/g, '')) || 0)))} />
-        <span className="muted">/ {r.max}</span>
-      </span>
-    )
-  }
+  if (r.pool || r.max > 12) return <PoolInput r={r} used={used} setUsed={setUsed} />
   return <Uses max={r.max} used={used} label={r.label} onChange={setUsed} />
+}
+
+/**
+ * "N left / max" for pools and big counts. What's typed is kept as typed until the box is left
+ * (or Enter), then clamped to 0..max: clamping each keystroke made it impossible to type over.
+ */
+function PoolInput({ r, used, setUsed }) {
+  const left = Math.max(0, r.max - used)
+  const [draft, setDraft] = useState(null)
+  const commit = () => {
+    if (draft === null) return
+    const n = Number(draft.replace(/\D/g, ''))
+    if (draft.trim() !== '' && Number.isFinite(n)) setUsed(r.max - Math.min(r.max, Math.max(0, n)))
+    setDraft(null)
+  }
+  return (
+    <span className="ps-pool">
+      <input
+        className="ps-pool__input"
+        inputMode="numeric"
+        aria-label={`${r.label} left`}
+        value={draft ?? left}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            setDraft(null)
+            requestAnimationFrame(() => e.target.blur())
+          }
+        }}
+      />
+      <span className="muted">/ {r.max}</span>
+    </span>
+  )
 }
 
 /** Shown beside a "Uses" box: the number the text gives, if any (as on the homebrew editor). */
@@ -850,6 +890,18 @@ function Features({ sheet, character, update, build }) {
   const setUsed = (key, n) => update((x) => ({ ...x, resources: { ...x.resources, [key]: n } }))
   const byFeature = new Map(sheet.resources.filter((r) => r.feature).map((r) => [r.feature, r]))
   const shown = new Set(sheet.features.map((f) => `${f.kind}:${f.index}`))
+  // derive lists them in the order they were gained; the player can sort by name or by source instead
+  const [sort, setSort] = useFeatureSort()
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const matches = (f) => !q || [f.name, f.source, f.desc, f.picked].some((t) => String(t || '').toLowerCase().includes(q))
+  const KIND_ORDER = { trait: 0, feature: 1, background: 2, feat: 3, custom: 4 }
+  const sorted =
+    sort === 'name'
+      ? [...sheet.features].sort((a, b) => a.name.localeCompare(b.name))
+      : sort === 'source'
+        ? [...sheet.features].sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.source.localeCompare(b.source, undefined, { numeric: true }) || a.name.localeCompare(b.name))
+        : sheet.features
   const loose = sheet.resources.filter((r) => !r.feature || !shown.has(r.feature))
   return (
     <Box label="Features & traits" className="ps-features" onEdit={() => build.open(featureTodo?.step || 'class')} todo={featureTodo && (featureTodo.label || stepNeed('class', character, sheet))}>
@@ -866,8 +918,15 @@ function Features({ sheet, character, update, build }) {
           ))}
         </div>
       )}
+      {sheet.features.length > 1 && (
+        <div className="ps-features__sort">
+          <input className="input ps-features__search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search features…" aria-label="Search features" />
+          <FeatureSort sort={sort} setSort={setSort} />
+        </div>
+      )}
+      {q && !sorted.some(matches) && <p className="muted small">No features match “{query.trim()}”.</p>}
       <ul className="ps-feature-list">
-        {sheet.features.map((f) => {
+        {sorted.filter(matches).map((f) => {
           const r = byFeature.get(`${f.kind}:${f.index}`)
           return (
             <li key={`${f.kind}:${f.index}`} className={cx((r || f.featHost || f.customId) && 'has-uses', declined.is(f.from) && 'is-declined')}>
@@ -918,12 +977,8 @@ const ARMOR = /armor|shield/i
 const WEAPON = /weapon|sword|bow|axe|hammer|dagger|dart|sling|staff|crossbow|club|mace|spear|javelin|sickle|scimitar|rapier|whip|flail|lance|maul|pike|trident|morningstar|glaive|halberd|net/i
 
 function OtherProficiencies({ character, sheet, update, build }) {
+  const [open, setOpen] = useState(false)
   const profTodo = sheet.todo.find((ch) => ch.kind === 'language' || (ch.kind === 'proficiency' && !ch.from.some((o) => o.index.startsWith('skill-'))))
-  const list = (field) => ({
-    value: (character[field] || []).join(', '),
-    onChange: (e) => update((x) => ({ ...x, [field]: e.target.value.split(',').map((t) => t.trimStart()) })),
-    onBlur: () => update((x) => ({ ...x, [field]: x[field].map((t) => t.trim()).filter(Boolean) })),
-  })
   const armor = sheet.proficiencies.filter((p) => ARMOR.test(p.name))
   const weapons = sheet.proficiencies.filter((p) => !ARMOR.test(p.name) && WEAPON.test(p.name))
   const other = sheet.proficiencies.filter((p) => !ARMOR.test(p.name) && !WEAPON.test(p.name))
@@ -933,7 +988,14 @@ function OtherProficiencies({ character, sheet, update, build }) {
     ['Tools and other', other],
   ]
   return (
-    <Box label="Other proficiencies & languages" className="ps-other" onEdit={() => build.open(profTodo?.step || 'background')} todo={profTodo?.label}>
+    <Box
+      label="Other proficiencies & languages"
+      className="ps-other"
+      onEdit={() => setOpen(true)}
+      todo={profTodo?.label}
+      editIcon={Pencil}
+      editTitle="Edit your proficiencies and languages"
+    >
       {groups.map(([label, ps]) =>
         ps.length ? (
           <p key={label} className="ps-other__group">
@@ -944,15 +1006,160 @@ function OtherProficiencies({ character, sheet, update, build }) {
       <p className="ps-other__group">
         <strong>Languages.</strong> {sheet.languages.join(', ') || '—'}
       </p>
-      <label className="ps-other__more">
-        <span>More proficiencies</span>
-        <input className="ps-line" placeholder="Separate with commas" aria-label="More proficiencies" {...list('extraProficiencies')} />
-      </label>
-      <label className="ps-other__more">
-        <span>More languages</span>
-        <input className="ps-line" placeholder="Separate with commas" aria-label="More languages" {...list('extraLanguages')} />
-      </label>
+      <OtherProficienciesDialog open={open} onClose={() => setOpen(false)} sheet={sheet} update={update} todo={profTodo} build={build} />
     </Box>
+  )
+}
+
+/**
+ * Edit the list as written, like a paper sheet: anything can be added, and anything taken off, even
+ * what the rules give (withOtherList keeps track of both). An open rules choice is offered too.
+ */
+// Quick picks in the Proficiencies & languages dialog, spelled as the SRD spells them (so a pick
+// matches a proficiency the rules give rather than sitting beside it). Anything else can be typed.
+const COMMON_PROFICIENCIES = [
+  'Light Armor', 'Medium Armor', 'Heavy Armor', 'Shields', 'Simple Weapons', 'Martial Weapons',
+  "Thieves' Tools", 'Herbalism Kit', 'Disguise Kit', 'Forgery Kit', "Navigator's Tools", "Poisoner's Kit",
+  "Smith's Tools", "Tinker's Tools", "Alchemist's Supplies", "Brewer's Supplies", "Cook's Utensils",
+  "Carpenter's Tools", "Mason's Tools", "Leatherworker's Tools", "Calligrapher's Supplies", "Cartographer's Tools",
+  'Dice Set', 'Playing Card Set', 'Musical instrument', 'Vehicles (Land)', 'Vehicles (Water)',
+]
+const COMMON_LANGUAGES = ['Common', 'Dwarvish', 'Elvish', 'Giant', 'Gnomish', 'Goblin', 'Halfling', 'Orc', 'Abyssal', 'Celestial', 'Deep Speech', 'Draconic', 'Infernal', 'Primordial', 'Sylvan', 'Undercommon']
+
+/**
+ * Multi-select chips: the ones you have come first (selected), then the common picks and any
+ * the rules gave that you took off; a click toggles one. The box at the end adds a chip of
+ * your own, selected. `have` and `onChange` work in names (the whole list as it should read).
+ */
+function ChipPicker({ label, have, options, onChange }) {
+  const [draft, setDraft] = useState('')
+  const lower = new Set(have.map((n) => n.toLowerCase()))
+  const seen = new Set(lower)
+  const others = options.filter((o) => {
+    const k = o.toLowerCase()
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+  const toggle = (name) => onChange(lower.has(name.toLowerCase()) ? have.filter((n) => n.toLowerCase() !== name.toLowerCase()) : [...have, name])
+  const add = () => {
+    const names = draft.split(',').map((t) => t.trim()).filter((t) => t && !lower.has(t.toLowerCase()))
+    if (names.length) onChange([...have, ...names])
+    setDraft('')
+  }
+  return (
+    <div className="ps-chips" role="group" aria-label={label}>
+      {[...have.map((n) => [n, true]), ...others.map((n) => [n, false])].map(([name, on]) => (
+        <button key={name} type="button" className={cx('chip ps-chips__chip', on && 'is-active')} aria-pressed={on} onClick={() => toggle(name)}>
+          {on && <Check size={12} aria-hidden="true" />} {name}
+        </button>
+      ))}
+      <input
+        className="ps-chips__add"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ',') {
+            e.preventDefault()
+            add()
+          }
+        }}
+        onBlur={add}
+        placeholder="+ Add…"
+        aria-label={`Add a ${label.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '')}`}
+      />
+    </div>
+  )
+}
+
+function OtherProficienciesDialog({ open, onClose, sheet, update, todo, build }) {
+  const set = (kind) => (names) => update((x) => withOtherList(x, sheet, kind, names))
+  const profNames = sheet.proficiencies.map((p) => p.name)
+  const langNames = sheet.languageList.map((l) => l.name)
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="md"
+      title="Proficiencies & languages"
+      footer={
+        <button type="button" className="btn btn--primary" onClick={onClose}>
+          <Check size={16} /> Done
+        </button>
+      }
+    >
+      <div className="ps-other-edit">
+        <p className="muted small">
+          Tap to add or take off; yours are at the top. Add anything else at the end. A skill or saving throw typed here (“Stealth”) marks that circle instead.
+        </p>
+        {todo && (
+          <div className="ps-other-edit__todo">
+            <Sparkles size={15} aria-hidden="true" />
+            <span className="grow">
+              Still to choose: <strong>{todo.label}</strong>
+            </span>
+            <button
+              type="button"
+              className="btn btn--gold btn--sm"
+              onClick={() => {
+                onClose()
+                build.open(todo.step)
+              }}
+            >
+              Choose <ArrowRight size={14} />
+            </button>
+          </div>
+        )}
+        {/* A div, not Field: a <label> passes clicks on its blank space to its first button (a chip) */}
+        <div className="field">
+          <span className="field__label">Proficiencies</span>
+          <ChipPicker label="Proficiencies" have={profNames} options={[...sheet.proficienciesRemoved.map((r) => r.name), ...COMMON_PROFICIENCIES]} onChange={set('proficiencies')} />
+        </div>
+        <div className="field">
+          <span className="field__label">Languages</span>
+          <ChipPicker label="Languages" have={langNames} options={[...sheet.languagesRemoved.map((r) => r.name), ...COMMON_LANGUAGES]} onChange={set('languages')} />
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/** The sort icon in Features & traits: a click floats the sort switch beside it. */
+function FeatureSort({ sort, setSort }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e) => !ref.current?.contains(e.target) && setOpen(false)
+    const esc = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away, true)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const current = FEATURE_SORTS.find((o) => o.value === sort)?.label
+  return (
+    <span className="ps-features__sort-wrap" ref={ref}>
+      <button type="button" className={cx('btn btn--ghost btn--icon btn--sm', open && 'is-active')} onClick={() => setOpen((o) => !o)} title={`Sort: ${current}`} aria-label={`Sort features (now ${current})`} aria-expanded={open}>
+        <ArrowDownUp size={15} />
+      </button>
+      {open && (
+        <div className="menu ps-features__sort-menu">
+          <Segmented
+            size="sm"
+            label="Sort features"
+            value={sort}
+            onChange={(v) => {
+              setSort(v)
+              setOpen(false)
+            }}
+            options={FEATURE_SORTS}
+          />
+        </div>
+      )}
+    </span>
   )
 }
 
@@ -1137,6 +1344,7 @@ export default function SheetView({ character, sheet, rules, update, declined: d
   const [editing, setEditing] = useState(null) // the build step open in the dialog
   const [big] = useBigNumber() // set on the Player settings page
   const [levelling, setLevelling] = useState(false)
+  const [unlevelling, setUnlevelling] = useState(false)
   const { library } = useLibrary()
   const { toast } = useUi()
   const declined = useMemo(() => {
@@ -1198,6 +1406,11 @@ export default function SheetView({ character, sheet, rules, update, declined: d
         {canLevelUp(sheet) && (
           <button type="button" className="btn btn--sm btn--gold" onClick={() => setLevelling(true)} title="Take a new level, step by step">
             <ArrowUpCircle size={15} /> Level up
+          </button>
+        )}
+        {canLevelDown(sheet) && (
+          <button type="button" className="btn btn--sm btn--subtle btn--icon" onClick={() => setUnlevelling(true)} title="Remove a level (undo a level up)" aria-label="Remove a level">
+            <ArrowDownCircle size={15} />
           </button>
         )}
         <button type="button" className="btn btn--sm btn--subtle" onClick={exportCharacter} title="Download this character as a file">
@@ -1392,6 +1605,7 @@ export default function SheetView({ character, sheet, rules, update, declined: d
         )}
       </Modal>
       <LevelUp open={levelling} onClose={() => setLevelling(false)} character={character} sheet={sheet} rules={rules} update={update} />
+      <LevelDown open={unlevelling} onClose={() => setUnlevelling(false)} character={character} sheet={sheet} rules={rules} update={update} />
     </div>
     </DeclinedContext.Provider>
   )

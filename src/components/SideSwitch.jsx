@@ -23,7 +23,7 @@ export default function SideSwitch({ side, onNavigate, onChange, className }) {
         onChange={(next) => {
           if (next === side) return
           if (onChange) return onChange(next)
-          navigate(next === 'player' ? PLAYER_HOME : '/')
+          navigate(next === 'player' ? PLAYER_HOME : '/', next === 'dm' ? { state: { chosen: true } } : undefined) // chosen: Welcome won't send them back
           onNavigate?.()
         }}
       />

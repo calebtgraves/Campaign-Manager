@@ -35,7 +35,8 @@ function moved(list, from, to) {
   return next
 }
 
-export default function TagListEditor({ values, onChange, label = 'item', min = 1, placeholder }) {
+/** numbered: show each chip's position (weekdays, moon phases); off for plain lists like proficiencies. */
+export default function TagListEditor({ values, onChange, label = 'item', min = 1, placeholder, numbered = true, wrap = false }) {
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState(null) // index being renamed
   const [editText, setEditText] = useState('')
@@ -212,7 +213,7 @@ export default function TagListEditor({ values, onChange, label = 'item', min = 
   const shown = drag ? moved(order, drag.from, drag.to) : order
 
   return (
-    <div className={cx('tag-list', drag && 'is-dragging')}>
+    <div className={cx('tag-list', wrap && 'tag-list--wrap', drag && 'is-dragging')}>
       <div className={cx('tag-list__scroll', edges.left && 'fade-left', edges.right && 'fade-right')} ref={scrollRef} onScroll={updateEdges}>
         {shown.map(({ v, i }, position) =>
           editing === i ? (
@@ -244,7 +245,7 @@ export default function TagListEditor({ values, onChange, label = 'item', min = 
               onPointerDown={(e) => onChipPointerDown(e, i)}
             >
               <GripVertical size={12} className="tag-list__grip" aria-hidden="true" />
-              <span className="tag-list__order">{position + 1}</span>
+              {numbered && <span className="tag-list__order">{position + 1}</span>}
               <button type="button" className="tag-list__name" onClick={() => startEdit(i)} title={`Rename ${v} (or drag to reorder)`}>
                 {v}
               </button>

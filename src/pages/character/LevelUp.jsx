@@ -18,6 +18,7 @@ import { cx } from '../../lib/util'
 import { useUi } from '../../state/UiContext'
 import { Modal, Segmented } from '../../components/ui'
 import { BuildStep, STEPS, stepDone } from './Builder'
+import { withLevelRemoved } from '../../lib/characterBuild'
 
 // The steps a new level can leave choices in, in the order they're asked.
 const CHOICE_STEPS = ['class', 'abilities', 'spells']
@@ -272,5 +273,42 @@ function LevelOption({ title, meta, warn, onSelect, onDetails }) {
         <Eye size={15} />
       </button>
     </div>
+  )
+}
+
+export const canLevelDown = (sheet) => sheet.level > 1
+
+/**
+ * Removes a level (an undo for a level up, or a mistake): asks which class when there are
+ * several, then confirms. What goes is worked out by withLevelRemoved.
+ */
+export function LevelDown({ open, onClose, character, sheet, rules, update }) {
+  const { confirm } = useUi()
+  const remove = async (k) => {
+    onClose()
+    const last = k.level === 1
+    const ok = await confirm({
+      title: `Remove ${k.def.name} ${k.level}?`,
+      message: `${character.name} goes back to level ${sheet.level - 1}${last ? `, without ${k.def.name}` : ''}. The level’s hit points and the choices only it gave (subclass, Ability Score Improvement or feat, features) go too. Spells picked for it stay, marked over the count.`,
+      confirmLabel: 'Remove level',
+      tone: 'danger',
+    })
+    if (ok) update((c) => withLevelRemoved(c, rules, k.index))
+  }
+  useEffect(() => {
+    if (open && sheet.classes.length === 1) remove(sheet.classes[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  return (
+    <Modal open={open && sheet.classes.length > 1} onClose={onClose} title="Remove a level" size="sm">
+      <p className="muted">Which class loses its last level?</p>
+      <div className="levelup-down">
+        {sheet.classes.map((k) => (
+          <button key={k.index} type="button" className="btn btn--subtle" onClick={() => remove(k)}>
+            {k.def.name} {k.level} → {k.level - 1 || 'removed'}
+          </button>
+        ))}
+      </div>
+    </Modal>
   )
 }

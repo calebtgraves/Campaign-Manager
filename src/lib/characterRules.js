@@ -546,6 +546,13 @@ export function derive(character, rules) {
     else if (sv) profs.set(`saving-throw-${sv}`, `Saving Throw: ${ABILITY_NAMES[sv]}`)
     else profs.set(`extra:${name.toLowerCase()}`, name)
   }
+  // Ones the player took off the list (not skills or saves: those are the circles' marks).
+  const proficienciesRemoved = []
+  for (const index of c.removedProficiencies || []) {
+    if (index.startsWith('skill-') || index.startsWith('saving-throw-') || !profs.has(index)) continue
+    proficienciesRemoved.push({ index, name: profs.get(index) })
+    profs.delete(index)
+  }
   // Expertise is only for proficiencies you have (the SRD lists every skill), and not ones
   // another Expertise choice already doubled. A pick that stops fitting stays listed so it can be undone.
   for (const ch of allChoices) {
@@ -646,11 +653,17 @@ export function derive(character, rules) {
   for (const l of [...(race?.languages || []), ...(subrace?.languages || [])]) languages.set(l.index, l.name)
   for (const ch of allChoices) if (ch.kind === 'language') for (const pick of ch.picks) languages.set(pick, ch.from.find((o) => o.index === pick)?.name || pick)
   for (const name of c.extraLanguages || []) if (name) languages.set(`extra:${name.toLowerCase()}`, name)
+  const languagesRemoved = []
+  for (const key of c.removedLanguages || []) {
+    if (!languages.has(key)) continue
+    languagesRemoved.push({ index: key, name: languages.get(key) })
+    languages.delete(key)
+  }
 
   /* ---------- features ---------- */
 
   // from: the library entry (section:index) each one comes from, so the sheet can mark homebrew its DM declined.
-  const features = [
+  const unsortedFeatures = [
     ...raceTraits.map((t) => {
       const sub = subrace && subrace.traits.includes(t.index)
       return { index: t.index, name: t.name, desc: t.desc, source: sub ? subrace.name : race.name, kind: 'trait', from: sub ? `subraces:${subrace.index}` : `races:${race.index}`, ...(t.uses && { uses: t.uses }) }
@@ -664,6 +677,32 @@ export function derive(character, rules) {
     ...(c.customFeatures || []).map((f) => ({ index: `custom:${f.id}`, name: f.name, desc: f.desc || '', source: 'Your own', kind: 'custom', customId: f.id, ...(f.uses && { uses: f.uses }) })),
     ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: f.givenBy ? `Feat · ${f.givenBy}` : 'Feat', kind: 'feat', from: `feats:${f.index}`, ...(f.uses && { uses: f.uses }), ...(f.homebrew && !f.shared && { homebrewFeat: f.index }), featHost: f.host, ...(f.asiLabel && { asiLabel: f.asiLabel }) })),
   ]
+  // When each was gained, as a character level, for the sheet's chronological order. Levels taken
+  // aren't recorded in order, so a multiclass character counts its first class's levels first.
+  // Race, class and background come at level 1 (in that order); feats given outside an
+  // Ability Score Improvement and the player's own features go last, in the order they were added.
+  const levelBefore = {}
+  classes.reduce((sum, k) => ((levelBefore[k.index] = sum), sum + k.level), 0)
+  const atClassLevel = (classIndex, lv) => (levelBefore[classIndex] ?? 0) + (Number(lv) || 1)
+  const gainedAt = (f) => {
+    if (f.kind === 'trait') return [1, 0]
+    if (f.kind === 'background') return [1, 2]
+    if (f.kind === 'feature') {
+      const cf = classFeatures.find((x) => x.index === f.index)
+      if (cf) return [atClassLevel(cf.classIndex, cf.level), 1]
+      const chosen = chosenFeatures.find((x) => x.index === f.index)
+      return [chosen ? atClassLevel(chosen.class, chosen.level) : 1, 1]
+    }
+    if (f.kind === 'feat' && f.featHost?.startsWith('asi:')) {
+      const [, classIndex, lv] = f.featHost.split(':')
+      return [atClassLevel(classIndex, lv), 1]
+    }
+    return [Infinity, 3]
+  }
+  const features = unsortedFeatures
+    .map((f, i) => ({ f, i, at: gainedAt(f) }))
+    .sort((x, y) => x.at[0] - y.at[0] || x.at[1] - y.at[1] || x.i - y.i)
+    .map(({ f, at }) => ({ ...f, gained: Number.isFinite(at[0]) ? at[0] : null }))
 
   /* ---------- spellcasting ---------- */
 
@@ -807,6 +846,10 @@ export function derive(character, rules) {
     initiative,
     proficiencies: proficiencyList,
     languages: [...languages.values()],
+    // The same with their keys ("extra:<name>" for typed ones), and the rules' ones the player took off.
+    languageList: [...languages.entries()].map(([index, name]) => ({ index, name })),
+    proficienciesRemoved,
+    languagesRemoved,
     // The same, as language indexes ("elvish"), to grey out ones already known in a choice list.
     languageIndexes: [...languages.keys()].map((k) => (k.startsWith('extra:') ? k.slice(6).trim().replace(/\s+/g, '-') : k)),
     features,

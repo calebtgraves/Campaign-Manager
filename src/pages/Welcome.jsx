@@ -5,7 +5,7 @@
  * campaign with an invite code (or open the characters they already have).
  */
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Castle, Compass, Feather, Moon, ScrollText, Sun, Swords, Upload, UserRound } from 'lucide-react'
 import { readBackup } from '../lib/backup'
 import * as api from '../lib/campaignApi'
@@ -173,6 +173,30 @@ export default function Welcome() {
   const [busy, setBusy] = useState(false)
   const [side, setSide] = useState('dm')
 
+  // Someone with characters but no campaigns of their own is a player: open their characters,
+  // unless they chose the DM side themselves (SideSwitch passes { chosen: true }). Switching
+  // to Player here then opens them too; with none, the player's first steps show in place.
+  const { state } = useLocation()
+  const [checking, setChecking] = useState(!state?.chosen)
+  const [hasCharacters, setHasCharacters] = useState(false)
+  useEffect(() => {
+    let live = true
+    api
+      .listCharacters()
+      .then((list) => {
+        if (!live) return
+        if (list?.length && !state?.chosen) return navigate(PLAYER_HOME, { replace: true })
+        setHasCharacters(!!list?.length)
+        setChecking(false)
+      })
+      .catch(() => live && setChecking(false))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const chooseSide = (next) => (next === 'player' && hasCharacters ? navigate(PLAYER_HOME) : setSide(next))
+
   const create = async (event) => {
     event.preventDefault()
     if (!name.trim() || busy) return
@@ -194,6 +218,7 @@ export default function Welcome() {
     }
   }
 
+  if (checking) return null
   return (
     <div className="welcome">
       <button
@@ -216,7 +241,7 @@ export default function Welcome() {
         </section>
 
         <section className="welcome__body">
-          <SideSwitch side={side} onChange={setSide} className="welcome__side" />
+          <SideSwitch side={side} onChange={chooseSide} className="welcome__side" />
           {side === 'player' ? (
             <PlayerStart />
           ) : (

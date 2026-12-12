@@ -475,6 +475,9 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
   const { roll } = useUi()
   const method = character.abilities.method
   const base = character.abilities.base
+  // Scores already set when the step opens (a level up, a later visit): keep the base-score table
+  // folded away so the step leads with what's still to choose; "Change base scores" opens it.
+  const [showBase, setShowBase] = useState(() => ABILITIES.some((a) => base[a] === null || base[a] === undefined))
   const setBase = (a, value) => update((c) => ({ ...c, abilities: { ...c.abilities, base: { ...c.abilities.base, [a]: value } } }))
   const setMethod = (m) =>
     update((c) => ({
@@ -492,6 +495,25 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
     for (const a of ABILITIES) next[a] = roll('4d6kh3', ABILITY_NAMES[a], { silent: true })?.total ?? null
     update((c) => ({ ...c, abilities: { ...c.abilities, base: next } }))
   }
+
+  if (!showBase)
+    return (
+      <div className="build-step">
+        <div className="build-scores">
+          <span className="build-scores__list">
+            {ABILITIES.map((a) => (
+              <span key={a} className="build-scores__item">
+                <span className="build-scores__name">{a.toUpperCase()}</span> {sheet.abilities[a].score ?? '—'}
+              </span>
+            ))}
+          </span>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowBase(true)}>
+            Change base scores
+          </button>
+        </div>
+        <AbilityChoices sheet={sheet} rules={rules} setChoice={setChoice} />
+      </div>
+    )
 
   return (
     <div className="build-step">
@@ -593,6 +615,15 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
         })}
       </div>
 
+      <AbilityChoices sheet={sheet} rules={rules} setChoice={setChoice} />
+    </div>
+  )
+}
+
+/** The racial picks and Ability Score Improvements under the scores. */
+function AbilityChoices({ sheet, rules, setChoice }) {
+  return (
+    <>
       {sheet.choices.abilities
         .filter((ch) => ch.kind === 'ability' && !ch.asiId)
         .map((ch) => (
@@ -603,7 +634,7 @@ function AbilitiesStep({ character, sheet, rules, update, setChoice }) {
         .map((ch) => (
           <AsiChoice key={ch.id} choice={ch} rules={rules} sheet={sheet} onChange={(v) => setChoice(ch.id, v)} setChoice={setChoice} />
         ))}
-    </div>
+    </>
   )
 }
 

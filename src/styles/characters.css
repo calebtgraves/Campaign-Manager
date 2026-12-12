@@ -1293,6 +1293,11 @@ button.ps-pill__mark.is-on {
   padding: 0;
   display: flex;
   flex-direction: column;
+  /* a long list scrolls inside the box rather than stretching the sheet */
+  max-height: 56rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .ps-feature {
@@ -1333,24 +1338,6 @@ button.ps-pill__mark.is-on {
 
 .ps-other__group {
   margin: 0;
-}
-
-.ps-other__more {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ps-label);
-}
-
-.ps-other__more .ps-line {
-  font-size: 0.86rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 /* Page 2 */
@@ -2928,4 +2915,149 @@ button.ps-pill__mark.is-on {
 .ps-conditions__add {
   flex: 1;
   min-width: 9rem;
+}
+
+/* The Proficiencies & languages dialog (OtherProficienciesDialog in SheetView) */
+.ps-other-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ps-other-edit__todo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(242, 207, 114, 0.45);
+  border-radius: 10px;
+  background: var(--gold-soft);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.ps-other-edit__todo > svg {
+  flex: none;
+  color: var(--gold);
+}
+
+/* Ability scores step with scores already set: one line in place of the base-score table */
+.build-scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.build-scores__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  font-weight: 650;
+}
+
+.build-scores__name {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+/* Features & traits: the sort control above the list */
+.ps-features__sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ps-features__search {
+  flex: 1 1 10rem;
+  min-width: 0;
+  height: 30px;
+  font-size: 0.85rem;
+}
+
+.ps-features__sort-wrap {
+  position: relative;
+  flex: none;
+}
+
+.ps-features__sort-menu {
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* Proficiencies & languages dialog: multi-select chips (ChipPicker), selected first */
+.ps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ps-chips__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ps-chips__add {
+  width: 9rem;
+  min-height: 30px;
+  padding: 0 0.7rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.ps-chips__add:focus {
+  outline: none;
+  border-style: solid;
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.levelup-down {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Hit dice: the rows sit in the middle of the space under the total. One kind of die has no
+   label, so its boxes are centred, in two even rows (--cols each) past 6. */
+.ps-hitdice .ps-box__body {
+  display: flex;
+  flex-direction: column;
+}
+
+.ps-hitdice__rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+}
+
+.ps-small .ps-tracker.ps-tracker--alone {
+  justify-content: center;
+  align-items: center;
+}
+
+/* Wrapped at --cols boxes; an odd one out sits centred under the row above */
+.ps-hitdice .sheet-uses {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(var(--cols) * 1rem + (var(--cols) - 1) * 0.25rem);
 }

@@ -1,3 +1,4 @@
+import { derive } from './characterRules'
 /**
  * Character building steps that change a character, shared by the app's builder and sheet
  * (pages/character/Builder.jsx, SheetView.jsx) and the MCP tools (worker/mcp/tools/characters.js),
@@ -274,4 +275,69 @@ export function spellChoiceOptions(ch, spells, character) {
       (!f.class || (sp.classes || []).includes(f.class)) &&
       (!known || known.has(sp.index)),
   )
+}
+
+/**
+ * The sheet's Proficiencies & languages dialog (and MCP set_other_proficiencies), like a paper sheet:
+ * `want` is the whole list as the player wants it to read. A rules entry left out is taken off
+ * (removedProficiencies / removedLanguages), a typed one is written in (extraProficiencies /
+ * extraLanguages), and naming one taken off before puts it back. kind: 'proficiencies' | 'languages'.
+ * A typed skill or saving throw ("Stealth") still counts as that one (derive), so it shows in Skills.
+ */
+export function withOtherList(character, sheet, kind, want) {
+  const prof = kind === 'proficiencies'
+  const current = prof ? sheet.proficiencies : sheet.languageList
+  const takenOff = (prof ? sheet.proficienciesRemoved : sheet.languagesRemoved) || []
+  const extraKey = prof ? 'extraProficiencies' : 'extraLanguages'
+  const removedKey = prof ? 'removedProficiencies' : 'removedLanguages'
+  const norm = (s) => String(s).trim().toLowerCase()
+  const wanted = new Map()
+  for (const w of want) if (String(w).trim()) wanted.set(norm(w), String(w).trim())
+
+  let extras = [...(character[extraKey] || [])]
+  const removed = new Set(character[removedKey] || [])
+  for (const e of current) {
+    if (wanted.has(norm(e.name))) continue
+    if (e.index.startsWith('extra:')) extras = extras.filter((x) => norm(x) !== norm(e.name))
+    else removed.add(e.index)
+  }
+  const have = new Set(current.map((e) => norm(e.name)))
+  for (const [key, name] of wanted) {
+    if (have.has(key)) continue
+    const back = takenOff.find((t) => norm(t.name) === key)
+    if (back) removed.delete(back.index)
+    else if (!extras.some((x) => norm(x) === key)) extras.push(name)
+  }
+  return { ...character, [extraKey]: extras, [removedKey]: [...removed] }
+}
+
+/**
+ * Undoes a level: the class's last level goes (the class itself at level 1, unless it's the
+ * only one), with what that level brought: its hit point roll, a subclass it no longer
+ * reaches, and the choices only it asked (ASI or feat, invocations, expertise…). Current HP
+ * drops by what the maximum lost. Spells picked for it stay, flagged over the count, as on paper.
+ */
+export function withLevelRemoved(character, rules, classIndex) {
+  const had = character.classes.find((k) => k.index === classIndex)
+  if (!had) return character
+  const level = Number(had.level) || 1
+  if (level <= 1 && character.classes.length === 1) return character
+  const def = rules.classes[classIndex]
+  const classes =
+    level <= 1
+      ? character.classes.filter((k) => k.index !== classIndex)
+      : character.classes.map((k) => (k.index !== classIndex ? k : { ...k, level: level - 1, ...(def?.subclassLevel && level - 1 < def.subclassLevel && { subclass: null }) }))
+  const rolls = { ...character.hp.rolls }
+  delete rolls[`${classIndex}:${level}`]
+  let next = { ...character, classes, hp: { ...character.hp, rolls } }
+  const before = derive(character, rules)
+  const after = derive(next, rules)
+  const ids = (s) => new Set(Object.values(s.choices).flat().map((ch) => ch.id))
+  const still = ids(after)
+  const choices = { ...next.choices }
+  for (const id of ids(before)) if (!still.has(id)) delete choices[id]
+  next = { ...next, choices }
+  const lost = before.maxHp - derive(next, rules).maxHp
+  if (lost > 0 && next.hp.current !== null && next.hp.current !== undefined) next = { ...next, hp: { ...next.hp, current: Math.max(0, next.hp.current - lost) } }
+  return next
 }

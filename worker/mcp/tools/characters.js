@@ -20,12 +20,14 @@ import {
   gpToCoins,
   kitOf,
   multiclassNote,
+  withLevelRemoved,
   spellCounts,
   spellOutside,
   spellPoolFor,
   spellsKnownElsewhere,
   STARTING_WEALTH,
   withHpChange,
+  withOtherList,
   withOverlaps,
   withSpellToggled,
   spellChoiceOptions,
@@ -153,8 +155,9 @@ function sheetView(character, sheet, rules, { featureText = false } = {}) {
     coins: c.coins,
     details: c.details,
     notes: c.notes,
-    extraProficiencies: c.extraProficiencies,
-    extraLanguages: c.extraLanguages,
+    // Written in by hand, and rules ones taken off (set them with update_character_details' proficiencies / languages).
+    writtenIn: { proficiencies: c.extraProficiencies, languages: c.extraLanguages },
+    takenOff: { proficiencies: sheet.proficienciesRemoved.map((r) => r.name), languages: sheet.languagesRemoved.map((r) => r.name) },
     overrides: Object.fromEntries(Object.entries(c.overrides).map(([k, v]) => [k, { value: v, worksOutTo: sheet.computed[k] ?? null }])),
     stillToDo: checklist(c, sheet),
   }
@@ -482,6 +485,28 @@ export default function register(ctx) {
         await change(id, (c) => {
           if (!c.classes.some((k) => k.index === classIndex)) throw new ToolError(`The character has no class “${classIndex}”.`)
           return { ...c, classes: c.classes.filter((k) => k.index !== classIndex) }
+        }),
+      ),
+  )
+
+  tool(
+    'remove_character_level',
+    {
+      write: true,
+      destructive: true,
+      title: 'Remove a level from a character',
+      description:
+        'Undoes a level, as the sheet’s Remove a level: the named class (default: the one with most levels) loses its last level (at level 1 the class goes, unless it’s the only one). That level’s hit point roll, a subclass the class no longer reaches and the choices only that level asked (ASI or feat, features) go; current HP drops by what the maximum lost. Spells picked for it stay, flagged over the count. Confirm with the user first.',
+      inputSchema: z.object({ characterId, class: z.string().optional().describe('Class index to take the level from') }),
+    },
+    async ({ characterId: id, class: classIndex }) =>
+      reply(
+        await change(id, (c, { rules }) => {
+          const sheet = derive(c, rules)
+          if (sheet.level <= 1) throw new ToolError('The character is level 1: there is no level to remove.')
+          const k = classIndex ? sheet.classes.find((x) => x.index === classIndex) : sheet.classes.reduce((best, x) => (x.level > best.level ? x : best), sheet.classes[0])
+          if (!k) throw new ToolError(`The character has no class “${classIndex}”.`)
+          return withLevelRemoved(c, rules, k.index)
         }),
       ),
   )
@@ -1060,7 +1085,7 @@ export default function register(ctx) {
       write: true,
       title: 'Change a character’s details',
       description:
-        'Name, alignment, appearance, personality, ideals, bonds, flaws, backstory, allies, notes, experience points, inspiration, and proficiencies or languages from elsewhere (the sheet’s free lists). Background suggestions for personality and so on are in get_character_option for the background.',
+        'Name, alignment, appearance, personality, ideals, bonds, flaws, backstory, allies, notes, experience points, inspiration, and the sheet’s Other proficiencies & languages list. Background suggestions for personality and so on are in get_character_option for the background.',
       inputSchema: z.object({
         characterId,
         name: z.string().min(1).max(MAX_CHARACTER_NAME).optional(),
@@ -1069,22 +1094,28 @@ export default function register(ctx) {
         notes: z.string().optional(),
         xp: z.number().int().min(0).max(10000000).optional(),
         inspiration: z.boolean().optional(),
-        extraProficiencies: z.array(z.string()).optional().describe('The whole list, replacing it'),
-        extraLanguages: z.array(z.string()).optional().describe('The whole list, replacing it'),
+        proficiencies: z
+          .array(z.string())
+          .optional()
+          .describe('Armor, weapon and tool proficiencies: the whole list as the sheet should read (get_character’s proficiencies, changed). Like the sheet’s dialog and a paper sheet: names left out are taken off even if the rules give them, new names are written in, a name taken off before comes back. A skill or saving throw named here marks that one instead (better: mark_character_proficiencies)'),
+        languages: z.array(z.string()).optional().describe('The whole list as the sheet should read (get_character’s languages, changed), the same way'),
       }),
     },
-    async ({ characterId: id, name, alignment, details, notes, xp, inspiration, extraProficiencies, extraLanguages }) =>
+    async ({ characterId: id, name, alignment, details, notes, xp, inspiration, proficiencies, languages }) =>
       reply(
-        await change(id, (c) => ({
-          ...c,
-          ...(name !== undefined ? { name: name.trim() } : {}),
-          details: { ...c.details, ...Object.fromEntries(Object.entries(details || {}).filter(([, v]) => v !== undefined)), ...(alignment ? { alignment } : {}) },
-          ...(notes !== undefined ? { notes } : {}),
-          ...(xp !== undefined ? { xp } : {}),
-          ...(inspiration !== undefined ? { inspiration } : {}),
-          ...(extraProficiencies ? { extraProficiencies: extraProficiencies.map((s) => s.trim()).filter(Boolean) } : {}),
-          ...(extraLanguages ? { extraLanguages: extraLanguages.map((s) => s.trim()).filter(Boolean) } : {}),
-        })),
+        await change(id, (c, { rules }) => {
+          let x = c
+          if (proficiencies) x = withOtherList(x, derive(x, rules), 'proficiencies', proficiencies)
+          if (languages) x = withOtherList(x, derive(x, rules), 'languages', languages)
+          return {
+            ...x,
+            ...(name !== undefined ? { name: name.trim() } : {}),
+            details: { ...c.details, ...Object.fromEntries(Object.entries(details || {}).filter(([, v]) => v !== undefined)), ...(alignment ? { alignment } : {}) },
+            ...(notes !== undefined ? { notes } : {}),
+            ...(xp !== undefined ? { xp } : {}),
+            ...(inspiration !== undefined ? { inspiration } : {}),
+          }
+        }),
       ),
   )
 

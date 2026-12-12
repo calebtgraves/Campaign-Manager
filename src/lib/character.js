@@ -19,6 +19,9 @@
  *   extraFeats: [{ id, index, name, source }] feats given outside an Ability Score Improvement
  *   proficiencyMarks: { 'skill.<index>': 'none' | 'proficient' | 'expert', 'save.<ability>': 'none' | 'proficient' }
  *               the sheet's circles filled in (or rubbed out) by hand, outside the rules; they win
+ *   extraProficiencies / extraLanguages: [name] written in by the player
+ *   removedProficiencies / removedLanguages: [index] ones the rules give that the player took off
+ *               (the Proficiencies & languages dialog: like a paper sheet, the list says what it says)
  *   customFeatures: [{ id, name, desc, uses?: { max, reset } }] features the player wrote on the sheet
  *               themselves (a DM's boon, a house rule), shown in Features & traits with a tracker
  *   summary:    the sheet's main numbers (characterSummary), kept up to date by the open sheet,
@@ -57,6 +60,8 @@ export function newCharacterData() {
     notes: '',
     extraProficiencies: [], // typed in by the player (from a feat, training, the DM…)
     extraLanguages: [],
+    removedProficiencies: [], // ones the rules give, taken off by the player: proficiency indexes
+    removedLanguages: [], // language indexes
     ammo: {}, // ammunition left for a weapon with no matching ammunition in the inventory: { [inventory id]: n }
     extraFeats: [], // feats not from an Ability Score Improvement (a variant race, a DM's gift): [{ id, index, name, source }]
     proficiencyMarks: {}, // circles marked by hand: { 'skill.stealth': 'expert', 'save.dex': 'proficient' }
@@ -95,6 +100,8 @@ export function migrateCharacterData(data) {
     notes: typeof d.notes === 'string' ? d.notes : '',
     extraProficiencies: arr(d.extraProficiencies).filter((x) => typeof x === 'string'),
     extraLanguages: arr(d.extraLanguages).filter((x) => typeof x === 'string'),
+    removedProficiencies: arr(d.removedProficiencies).filter((x) => typeof x === 'string'),
+    removedLanguages: arr(d.removedLanguages).filter((x) => typeof x === 'string'),
     ammo: obj(d.ammo) || {},
     extraFeats: arr(d.extraFeats).filter((f) => f && typeof f === 'object' && typeof f.index === 'string' && f.id),
     proficiencyMarks: obj(d.proficiencyMarks) || {},
