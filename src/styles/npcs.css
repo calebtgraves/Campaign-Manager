@@ -96,6 +96,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.4rem;
 }
@@ -435,7 +436,7 @@
 
 @media (max-width: 1200px) {
   .npc-card__groups {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .npc-group + .npc-group {
@@ -446,7 +447,7 @@
 
 @media (max-width: 960px) {
   .npcs__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .npcs__layout > .is-sticky {
@@ -463,6 +464,45 @@
 
   .npc-options__actions .btn {
     flex: 1;
+  }
+}
+
+/* Phones: the crest shares a row with the corner controls, and the name gets the full width below. */
+@media (max-width: 600px) {
+  .npc-card__header {
+    flex-wrap: wrap;
+    padding: 1rem 1rem 1.1rem;
+    gap: 0.8rem;
+  }
+
+  .npc-card__header > .grow {
+    flex-basis: 100%;
+  }
+
+  .npc-card__crest {
+    width: 56px;
+    height: 56px;
+    border-radius: 17px;
+    font-size: 2rem;
+  }
+
+  .npc-name-input {
+    font-size: 1.7rem;
+  }
+
+  /* doubled class: beats the Locations / Factions grids whatever order the sheets load in */
+  .npc-options.npc-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .npc-options.npc-options .npc-options__actions {
+    justify-content: stretch;
+  }
+
+  .npc-options__actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.6rem;
   }
 }
 

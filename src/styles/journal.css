@@ -385,6 +385,7 @@
 
 .timeline__meta {
   display: flex;
+  flex-wrap: wrap;
   font-weight: 400;
   align-items: center;
   gap: 0.35rem;
@@ -393,9 +394,25 @@
   color: var(--text-faint);
 }
 
+@media (max-width: 600px) {
+  /* room for the icons that sit on the line */
+  .timeline {
+    margin-left: 15px;
+    padding-left: 0.9rem;
+  }
+
+  .timeline__icon {
+    left: calc(-0.9rem - 15px);
+  }
+
+  .timeline__content {
+    padding: 0.7rem 0.75rem 0.75rem 1.1rem;
+  }
+}
+
 @media (max-width: 1000px) {
   .journal__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .journal__side {

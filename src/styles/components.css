@@ -454,6 +454,7 @@ input[type='number'] {
 
 .segmented {
   display: inline-flex;
+  max-width: 100%;
   padding: 3px;
   gap: 2px;
   border-radius: 11px;
@@ -496,6 +497,17 @@ input[type='number'] {
   min-height: 28px;
   padding: 0 0.6rem;
   font-size: 0.8rem;
+}
+
+/* Phones: options share the width and may wrap their words rather than push past the edge */
+@media (max-width: 600px) {
+  .segmented__option {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    padding: 0 0.55rem;
+  }
 }
 
 /* ---------- Badges ---------- */
@@ -883,6 +895,7 @@ input[type='number'] {
   inset: 0;
   z-index: 100;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 1rem;
   background: rgba(5, 3, 3, 0.72);
@@ -944,6 +957,35 @@ input[type='number'] {
   gap: 0.6rem;
   padding: 0.9rem 1.25rem;
   border-top: 1px solid var(--border);
+}
+
+/* Phones: less margin round the dialog, and dvh so the browser's own bars don't hide the footer. */
+@media (max-width: 600px) {
+  .modal-backdrop {
+    padding: 0.5rem;
+  }
+
+  .modal,
+  .modal-stack {
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .modal__header {
+    padding: 0.9rem 1rem 0.5rem;
+  }
+
+  .modal__header h2 {
+    font-size: 1.35rem;
+  }
+
+  .modal__body {
+    padding: 0.5rem 1rem 1rem;
+  }
+
+  .modal__footer {
+    flex-wrap: wrap;
+    padding: 0.75rem 1rem;
+  }
 }
 
 /* ---------- Drawer ---------- */
@@ -2286,10 +2328,14 @@ input[type='number'] {
   display: none;
 }
 
-/* No room side by side: keep the dialog, drop the panel. */
+/* No room side by side: keep the dialog, drop the panel, and let the dialog shrink to the screen. */
 @media (max-width: 860px) {
   .modal-aside {
     display: none;
+  }
+
+  .modal-stack > .modal {
+    min-width: 0;
   }
 }
 

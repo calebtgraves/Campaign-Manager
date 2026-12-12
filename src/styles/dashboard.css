@@ -322,7 +322,7 @@
 
 @media (max-width: 760px) {
   .dash-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .dash-journal {
@@ -340,4 +340,20 @@
 
 .dash-events__title {
   white-space: normal;
+}
+
+/* Phones: clear the gold corners, and the hero's buttons share the width */
+@media (max-width: 600px) {
+  .dash-hero {
+    padding: 3.1rem 1.9rem 2.4rem;
+    gap: 1.4rem;
+  }
+
+  .dash-hero__actions {
+    width: 100%;
+  }
+
+  .dash-hero__actions .btn {
+    flex: 1 1 auto;
+  }
 }

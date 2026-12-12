@@ -350,7 +350,7 @@
 
 @media (max-width: 960px) {
   .compendium__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .toolbar__filters-toggle {

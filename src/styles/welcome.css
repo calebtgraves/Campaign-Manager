@@ -161,8 +161,18 @@
 }
 
 @media (max-width: 760px) {
+  /* room above the card for the theme button, which would otherwise sit under it */
+  .welcome {
+    padding: 4rem 0.75rem 1.5rem;
+  }
+
+  .welcome__theme {
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+
   .welcome__card {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .welcome__cover {
@@ -174,7 +184,7 @@
   }
 
   .welcome__highlights {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

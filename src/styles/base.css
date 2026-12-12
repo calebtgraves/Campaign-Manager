@@ -250,6 +250,28 @@ kbd {
   color: var(--text-muted);
 }
 
+/* Keyboard hints mean nothing on a touch screen. */
+@media (hover: none) and (pointer: coarse) {
+  button kbd,
+  .kbd-hint,
+  .btn.kbd-hint {
+    display: none;
+  }
+}
+
+/* Controls that appear on hover elsewhere: touch screens can't hover, so show them.
+   :root raises specificity over the page stylesheets, which load later. */
+@media (hover: none) {
+  :root .timeline__actions,
+  :root .ps-item__remove,
+  :root .ps-item__send,
+  :root .ps-feature__remove,
+  :root .ps-edit-toggle,
+  :root .condition--add {
+    opacity: 1;
+  }
+}
+
 /* Scrollbars */
 * {
   scrollbar-width: thin;

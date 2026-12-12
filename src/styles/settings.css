@@ -85,7 +85,7 @@
 
 @media (max-width: 600px) {
   .month-editor {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -523,4 +523,12 @@ body.is-grabbing * {
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: 0.6rem 1rem;
   margin-top: 0.5rem;
+}
+
+/* Phones: the month labels shrink to fit their slice of the season strip */
+@media (max-width: 600px) {
+  .season-strip__months {
+    font-size: 0.56rem;
+    letter-spacing: 0;
+  }
 }

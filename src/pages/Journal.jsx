@@ -390,7 +390,11 @@ export default function Journal() {
             />
             <div className="composer__footer">
               <span className="faint small">
-                Stamped {formatGameDate(calendar.now, calendar.config)} · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to save
+                Stamped {formatGameDate(calendar.now, calendar.config)}
+                <span className="kbd-hint">
+                  {' '}
+                  · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to save
+                </span>
               </span>
               <div className="row">
                 {editingId && (

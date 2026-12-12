@@ -1078,7 +1078,7 @@ export default function Combat() {
               </button>
             </>
           )}
-          <button className="btn btn--ghost btn--icon" onClick={() => setShowKeys((s) => !s)} title="Keyboard shortcuts (?)">
+          <button className="btn btn--ghost btn--icon kbd-hint" onClick={() => setShowKeys((s) => !s)} title="Keyboard shortcuts (?)">
             <Keyboard size={18} />
           </button>
           <button className="btn btn--danger" onClick={() => setEndOpen(true)}>

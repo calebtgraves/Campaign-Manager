@@ -299,8 +299,7 @@ function CampaignBar() {
   const { combat } = campaign
   const current = combat.combatants.find((c) => c.id === combat.turnId)
   return (
-    <>
-
+    <div className="topbar__chips">
       <button className="clock-chip" onClick={() => navigate('/journal')} title="In-game date and time — open the journal">
         <CalendarDays size={16} aria-hidden="true" />
         <span className="clock-chip__date">
@@ -314,14 +313,15 @@ function CampaignBar() {
       {combat.active && (
         <button className="combat-pill" onClick={() => navigate('/combat')}>
           <span className="combat-pill__pulse" aria-hidden="true" />
-          {combat.round > 0 ? `Round ${combat.round}` : 'Rolling initiative'}
+          <span className="combat-pill__label">{combat.round > 0 ? `Round ${combat.round}` : 'Rolling initiative'}</span>
+          <span className="combat-pill__short">{combat.round > 0 ? `R${combat.round}` : 'Initiative'}</span>
           {current && <span className="combat-pill__turn">· {current.name}</span>}
         </button>
       )}
 
       <HomebrewReviewPill />
       <PlayersOnlinePill />
-    </>
+    </div>
   )
 }
 

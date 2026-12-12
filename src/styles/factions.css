@@ -191,7 +191,7 @@
 
 @media (max-width: 700px) {
   .fac-options {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .fac-standing__row {

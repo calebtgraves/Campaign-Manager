@@ -65,7 +65,7 @@ export function HomebrewReviewPill() {
       {pending.length > 0 && (
         <button className="review-pill" onClick={() => setOpen(true)} title="Your players’ homebrew, waiting for your approval">
           <FlaskConical size={15} aria-hidden="true" />
-          Homebrew to review
+          <span className="review-pill__label">Homebrew to review</span>
           <span className="review-pill__count">{pending.length}</span>
         </button>
       )}

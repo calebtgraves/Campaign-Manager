@@ -819,7 +819,7 @@
 
 @media (max-width: 1200px) {
   .combat__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .combat__side {
@@ -830,7 +830,7 @@
 
 @media (max-width: 900px) {
   .combat-start {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -871,6 +871,47 @@
 
   .combat__toolbar {
     flex-wrap: wrap;
+  }
+
+  /* search gets its own line, the three add buttons share the next */
+  .combat__toolbar > .grow {
+    flex: 1 1 100%;
+  }
+
+  .combat__toolbar > .btn {
+    flex: 1 1 0;
+  }
+
+  .combat-header {
+    gap: 0.9rem;
+    padding: 0.9rem;
+  }
+
+  .combat-header__round {
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+  }
+
+  .combat-header__round strong {
+    font-size: 1.8rem;
+  }
+
+  .combat-header__info {
+    min-width: 0;
+    flex-basis: calc(100% - 60px - 0.9rem);
+  }
+
+  .combat-header__name {
+    font-size: 1.45rem;
+  }
+
+  .combat-header__controls {
+    width: 100%;
+  }
+
+  .combat-header__controls .btn--primary {
+    flex: 1;
   }
 }
 

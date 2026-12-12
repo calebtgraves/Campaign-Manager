@@ -1395,7 +1395,7 @@ button.ps-pill__mark.is-on {
 
 /* Page 3: spellcasting */
 .ps-header__box--spells {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ps-spell-stats {
@@ -1641,7 +1641,7 @@ button.ps-pill__mark.is-on {
   .ps-main,
   .ps-header,
   .ps-details {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
 
@@ -1654,8 +1654,14 @@ button.ps-pill__mark.is-on {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* two narrow columns: let "Choose a background" or "Fighter 3 / Wizard 2" wrap rather than cut off */
+  .ps-header__value:not(.ps-header__value--name) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .ps-allies {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ability-table__row {

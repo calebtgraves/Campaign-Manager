@@ -28,7 +28,8 @@ export function PlayersOnlinePill() {
       title={room.connected ? (names.length ? `Online: ${names.join(', ')}` : 'No players have the campaign open') : 'Live updates are reconnecting'}
     >
       <span className="online-dot is-online" aria-hidden="true" />
-      {here.length}/{linked.length} online
+      {here.length}/{linked.length}
+      <span className="online-pill__word">online</span>
     </button>
   )
 }
