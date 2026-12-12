@@ -117,8 +117,8 @@ function CampaignSwitcher() {
   useEffect(() => {
     if (!open) return undefined
     const close = (e) => !e.target.closest('.campaign-switcher') && setOpen(false)
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('pointerdown', close, true)
+    return () => document.removeEventListener('pointerdown', close, true)
   }, [open])
 
   return (

@@ -1096,31 +1096,14 @@ export default function register(ctx) {
   }
   const usesOf = (max, reset, old) => (max === undefined ? (reset && old ? { ...old, reset } : old) : { max, reset: reset || old?.reset || 'long' })
 
-  tool(
-    'add_custom_feature',
-    {
-      write: true,
-      title: 'Write a feature on the sheet',
-      description:
-        'Like writing on a paper sheet: a feature that isn’t in any rules option (a DM’s boon, a magic blessing, a house rule) with its text and, if it has limited uses, a tracker. It shows in Features & traits as "Your own". For a race, class, background or feat that others could use, make homebrew instead (save_homebrew_…).',
-      inputSchema: z.object({ characterId, name: z.string().min(1).max(120), text: z.string().max(5000).optional(), ...usesInput }),
-    },
-    async ({ characterId: id, name, text, usesMax, usesReset }) =>
-      reply(
-        await change(id, (c) => {
-          const uses = usesOf(usesMax, usesReset, null)
-          const f = { id: uid(), name: name.trim(), desc: text?.trim() || '', ...(uses ? { uses } : {}) }
-          return { character: { ...c, customFeatures: [...(c.customFeatures || []), f] }, result: { customFeatureId: f.id } }
-        }),
-      ),
-  )
-
+  // New "own features" are made as homebrew feats now (save_homebrew_feat + add_character_feat); these two
+  // only look after the ones characters already have.
   tool(
     'update_custom_feature',
     {
       write: true,
       title: 'Change a feature written on the sheet',
-      description: 'Changes the name, text or uses of a feature added with add_custom_feature (customFeatureId from get_character’s features).',
+      description: 'Changes the name, text or uses of a feature the player wrote on the sheet (customFeatureId from get_character’s features). New ones are made as a homebrew feat (save_homebrew_feat) given with add_character_feat.',
       inputSchema: z.object({ characterId, customFeatureId: z.string(), name: z.string().min(1).max(120).optional(), text: z.string().max(5000).optional(), ...usesInput }),
     },
     async ({ characterId: id, customFeatureId, name, text, usesMax, usesReset }) =>
@@ -1142,7 +1125,7 @@ export default function register(ctx) {
       write: true,
       destructive: true,
       title: 'Remove a feature written on the sheet',
-      description: 'Takes a feature added with add_custom_feature off the sheet, with its tracker.',
+      description: 'Takes a feature the player wrote on the sheet off it, with its tracker.',
       inputSchema: z.object({ characterId, customFeatureId: z.string() }),
     },
     async ({ characterId: id, customFeatureId }) =>

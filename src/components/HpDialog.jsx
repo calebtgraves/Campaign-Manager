@@ -55,7 +55,11 @@ export default function HpDialog({ open, onClose, title, aside, onApply, childre
         }}
       >
         <NumberWheel value={amount} onChange={setAmount} label="Amount" max={999} autoFocus />
-        <p className="small faint">Scroll or drag the number (Shift for 10s), or type it. Enter applies damage. Temp HP replaces the current temp HP.</p>
+        <p className="small faint">
+          <span className="kbd-hint">Scroll or drag the number (Shift for 10s), or type it. Enter applies damage. </span>
+          <span className="touch-hint">Drag the number or tap it to type. </span>
+          Temp HP replaces the current temp HP.
+        </p>
         {typeof children === 'function' ? children(value) : children}
         <button type="submit" hidden />
       </form>

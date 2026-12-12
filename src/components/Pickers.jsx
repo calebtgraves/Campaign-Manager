@@ -52,8 +52,8 @@ function Typeahead({ items, loading, placeholder, filter, renderOption, onSelect
   useEffect(() => {
     // Clicks in the box or in its floating results don't close it.
     const close = (e) => !rootRef.current?.contains(e.target) && !listRef.current?.contains(e.target) && setOpen(false)
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('pointerdown', close, true)
+    return () => document.removeEventListener('pointerdown', close, true)
   }, [])
 
   // Keep the highlighted result in view (scrolling only the list, never the page).

@@ -13,7 +13,7 @@
  */
 import { healthWord, sortCombatants } from '../../src/lib/combat'
 import { withCombat } from '../../src/lib/campaignOps'
-import { findPlace, regionOf } from '../../src/lib/location'
+import { findPlace, placePath, regionOf } from '../../src/lib/location'
 import { leftMember, linkedMember } from '../../src/lib/party'
 import { cleanConditions, withCharacterRest } from '../../src/lib/character'
 import { weatherOn } from '../../src/lib/weather'
@@ -350,6 +350,7 @@ function playerCombatant(c, hpView, myPartyIds, conditionsOf) {
  * What a player may see of a campaign:
  * { id, name, dmName, characterIds, settings: { temperatureUnit, playerHpView },
  *   calendar: { now, config }, moons, weather (today's, with its hours) | null,
+ *   location: { name, type, path } | null: where the party is (names only: "Thornwick, the Grey Marches, Valoria"),
  *   party: [{ id, name, playerName, race, className, level, mine, characterId, userId (linked members: who can be given things, who's online) }],
  *   dmId: the DM's user id (for presence),
  *   partyLoot: { coins, items, log } (lib/partyLoot.js),
@@ -387,6 +388,7 @@ export async function playerView(db, userId, campaignId) {
     calendar: { now: c.calendar.now, config: c.calendar.config },
     moons: world?.moons ?? null,
     weather,
+    location: place ? { name: place.name || `Unnamed ${place.type}`, type: place.type, path: placePath(c, place) } : null,
     party: party.map((m) => ({ id: m.id, name: m.name, playerName: m.playerName || '', race: m.race || '', className: m.className || '', level: m.level, mine: myPartyIds.has(m.id), ...(m.tracking === 'linked' && { characterId: m.characterId, userId: m.userId }) })),
     partyLoot: c.partyLoot,
     combat: c.combat.active

@@ -1917,6 +1917,23 @@ button.ps-pill__mark.is-on {
   color: var(--gold);
 }
 
+/* A narrow sheet: the Next button goes under the text instead of squeezing it */
+@container sheet (max-width: 560px) {
+  .ps-guide {
+    flex-wrap: wrap;
+  }
+
+  .ps-guide > .grow {
+    flex-basis: calc(100% - 18px - 0.75rem);
+  }
+
+  .ps-guide > .btn {
+    margin-left: calc(18px + 0.75rem);
+    white-space: normal;
+    text-align: left;
+  }
+}
+
 .ps-toolbar .segmented {
   flex: none;
 }

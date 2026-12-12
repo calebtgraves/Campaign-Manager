@@ -8,7 +8,7 @@
  * Shown beside a character's sheet and on the player's Campaigns page.
  */
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Crown, Dices, Send, Swords, Users } from 'lucide-react'
+import { CalendarDays, Crown, Dices, MapPin, Send, Swords, Users } from 'lucide-react'
 import * as api from '../lib/campaignApi'
 import { useCharacters } from '../state/CharacterContext'
 import { OnlineDot } from './LivePresence'
@@ -164,6 +164,15 @@ export default function PlayCampaignPanel({ view, room = null, reload = null, ti
           <CalendarDays size={15} aria-hidden="true" />
           {date.day} {date.monthName}, {formatClock(date)}
         </span>
+        {view.location && (
+          <span className="play-panel__fact" title={`The party is in ${view.location.path}`}>
+            <MapPin size={15} aria-hidden="true" />
+            <span className="play-panel__place">
+              <span>{view.location.name}</span>
+              {view.location.path !== view.location.name && <span className="play-panel__place-rest">{view.location.path.slice(view.location.name.length)}</span>}
+            </span>
+          </span>
+        )}
         {now && (
           <span className="play-panel__fact" title="The weather where the party is">
             <WeatherIcon weather={now} size={15} />

@@ -908,9 +908,7 @@ function Features({ sheet, character, update, build }) {
       >
         <Plus size={14} /> Add a feat
       </button>
-      <button type="button" className="btn btn--ghost btn--sm ps-features__add" onClick={() => setCustomEditing({})}>
-        <Plus size={14} /> Add your own feature
-      </button>
+      {/* New features of the player's own are homebrew feats now; the dialog still edits ones written before. */}
       <CustomFeatureDialog editing={customEditing} onClose={() => setCustomEditing(null)} onSave={saveCustom} onRemove={removeCustom} />
     </Box>
   )

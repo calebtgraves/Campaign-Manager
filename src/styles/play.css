@@ -40,6 +40,16 @@
   font-size: 0.88rem;
 }
 
+/* Where the party is: the place itself stands out, what it sits in follows quietly */
+.play-panel__place > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.play-panel__place-rest {
+  color: var(--text-faint);
+}
+
 .play-panel__heading {
   display: flex;
   align-items: center;

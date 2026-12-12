@@ -108,9 +108,16 @@ function ConditionPicker({ conditions, onAdd, onClose }) {
   const [rounds, setRounds] = useState('')
   const ref = useRef(null)
   useEffect(() => {
-    const close = (e) => !ref.current?.contains(e.target) && onClose()
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    // The wrapper holds the "+ Condition" button too: pressing it again toggles the picker shut
+    // (closing here as well would close, then reopen it on the click).
+    const close = (e) => !ref.current?.parentElement?.contains(e.target) && onClose()
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('pointerdown', close, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', close, true)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [onClose])
   return (
     <div className="condition-picker menu" ref={ref}>

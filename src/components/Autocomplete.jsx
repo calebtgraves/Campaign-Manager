@@ -119,6 +119,22 @@ export default function Autocomplete({
     }
   }, [open, variant])
 
+  // A press anywhere outside the box and its list closes it. Leaving the box (blur) usually does
+  // this, but some pages cancel mousedown (so focus never moves) and phones don't blur on a tap
+  // on plain content, which left the list stuck open until something was picked.
+  const commitRef = useRef(null)
+  useEffect(() => {
+    if (!open && !editing) return undefined
+    const onPointerDown = (e) => {
+      const inside = rootRef.current?.contains(e.target) || listRef.current?.contains(e.target)
+      if (inside) return
+      commitRef.current?.()
+      if (document.activeElement === inputRef.current) inputRef.current.blur()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [open, editing])
+
   const openList = () => {
     if (inactive) return
     setOpen(true)
@@ -146,6 +162,8 @@ export default function Autocomplete({
     }
     finish()
   }
+
+  commitRef.current = () => (editing ? commit() : finish())
 
   const cancel = () => {
     if (allowCustom && !same(startValue.current, value)) onChange(startValue.current ?? '')

@@ -250,12 +250,20 @@ kbd {
   color: var(--text-muted);
 }
 
-/* Keyboard hints mean nothing on a touch screen. */
+/* Keyboard hints mean nothing on a touch screen; .touch-hint is the touch screen's version. */
+.touch-hint {
+  display: none;
+}
+
 @media (hover: none) and (pointer: coarse) {
   button kbd,
   .kbd-hint,
   .btn.kbd-hint {
     display: none;
+  }
+
+  .touch-hint {
+    display: inline;
   }
 }
 
