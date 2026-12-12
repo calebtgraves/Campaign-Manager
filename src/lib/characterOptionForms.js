@@ -550,3 +550,29 @@ export function subclassFromForm(form, rules, existing = null, spellIndex = () =
 
 /** Ability name for a select: 'str' -> 'Strength'. */
 export const abilityOptions = ABILITIES.map((a) => ({ value: a, label: ABILITY_NAMES[a] }))
+
+/* ---------- duplicates ---------- */
+
+const PARENT_KEY = { subraces: 'race', subclasses: 'class' }
+const nameWords = (s) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
+
+/**
+ * One of the user's own homebrew entries that looks like the same thing as `entry` (a new one
+ * being saved): the same kind (and, for subraces / subclasses, the same parent) with the same name,
+ * or one name inside the other as whole words ("Path of the Lantern" / "TEST – Path of the Lantern").
+ * Typical cause: a class's subclassNames made an empty subclass, then a full one was saved separately.
+ * Returns { entry, empty } or null; empty = it has no text or features yet (a placeholder to fill in).
+ */
+export function similarOption(kind, list, entry) {
+  const parentKey = PARENT_KEY[kind]
+  const n = nameWords(entry.name)
+  if (n.trim().length < 3) return null
+  const found = (list || []).find((x) => {
+    if (x.index === entry.index || (parentKey && x[parentKey] !== entry[parentKey])) return false
+    const m = nameWords(x.name)
+    return m === n || (m.trim().length >= 4 && n.includes(m)) || (n.trim().length >= 4 && m.includes(n))
+  })
+  if (!found) return null
+  const empty = !String(found.desc || '').trim() && !(found.featureDefs || found.traitDefs || []).length && !(found.features || found.traits || []).length
+  return { entry: found, empty }
+}

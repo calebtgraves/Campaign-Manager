@@ -29,6 +29,7 @@ import {
   SIZES,
   subclassFromForm,
   subclassToForm,
+  similarOption,
 } from '../../../src/lib/characterOptionForms'
 import { parseOption } from '../../../src/lib/characterOptionParser'
 import {
@@ -341,9 +342,10 @@ export default function register(ctx) {
           copyFrom: z.string().optional().describe(`A ${one}’s index to start a new one from`),
           text: z.string().optional().describe(`A whole ${one} as copied from a page or PDF`),
           fields: schema.optional(),
+          evenIfSimilar: z.boolean().optional().describe(`Add a new ${one} even though one of the user’s own has the same or a very similar name (normally refused, to avoid duplicates)`),
         }),
       },
-      async ({ index, copyFrom, text, fields }) => {
+      async ({ index, copyFrom, text, fields, evenIfSimilar }) => {
         if (!index && !text && !fields?.name && !copyFrom) throw new ToolError(`Give the ${one}’s text, fields with at least a name, or copyFrom.`)
         const { library, merge } = await playerLibrary(ctx)
         const spells = await spellsFor(library)
@@ -380,6 +382,13 @@ export default function register(ctx) {
           if (!String(form.name || '').trim()) throw new ToolError(`The ${one} needs a name.`)
           if (parent && !form[parent]) throw new ToolError(`Say which ${parent} this ${one} belongs to (fields.${parent}).`)
           const entry = KIND[kind].fromForm(form, rules, existing, spellIndex)
+          // A new one that looks like one the user already has: most likely a duplicate (e.g. the
+          // empty subclass a class's subclassNames added, which should be filled in by its index).
+          const similar = !existing && !evenIfSimilar ? similarOption(kind, own[kind], entry) : null
+          if (similar) {
+            const what = `“${similar.entry.name}” (${similar.entry.index})${similar.empty ? ', still empty (added from its class’s subclassNames)' : ''}`
+            throw new ToolError(`The user already has a homebrew ${one} ${what}${parent ? ` for the same ${parent}` : ''}. To fill it in or change it, call save_homebrew_${one} again with index: "${similar.entry.index}". To add a separate ${one} anyway, pass evenIfSimilar: true.`)
+          }
           const list = existing ? own[kind].map((e) => (e.index === entry.index ? entry : e)) : [...own[kind], entry]
           let next = { ...own, [kind]: list }
           // A class's listed subclasses become homebrew subclasses of it (skipping names it already has).
@@ -396,7 +405,7 @@ export default function register(ctx) {
           const saved = findEntry(kind, after, entry.index) || entry
           return {
             library: next,
-            result: { saved: rowOf(kind, saved, after), ...(added.length ? { subclassesAdded: added } : {}), ...(warnings.length ? { warnings } : {}) },
+            result: { saved: rowOf(kind, saved, after), ...(added.length ? { subclassesAdded: added, next: 'These subclasses are empty: fill each one in with save_homebrew_subclass and its index (not a new subclass).' } : {}), ...(warnings.length ? { warnings } : {}) },
           }
         })
         return result

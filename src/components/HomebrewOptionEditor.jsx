@@ -33,6 +33,7 @@ import {
   subclassFromForm,
   subclassToForm,
   USES_PREVIEW,
+  similarOption,
 } from '../lib/characterOptionForms'
 import { parseOption } from '../lib/characterOptionParser'
 import { featureUses } from '../lib/featureUses'
@@ -750,7 +751,7 @@ export default function HomebrewOptionEditor({ kind, open, onClose, editing = nu
     return () => clearTimeout(t)
   }, [open, focus])
   const { rules } = useCharacterRules()
-  const { save } = useHomebrewOptions(kind)
+  const { save, list: ownList } = useHomebrewOptions(kind)
   const subclassStore = useHomebrewOptions('subclasses')
   const spells = useSpellList()
   const def = KIND[kind]
@@ -782,6 +783,8 @@ export default function HomebrewOptionEditor({ kind, open, onClose, editing = nu
   const preview = useMemo(() => (entry ? def.details(entry, withPreview(rules, kind, entry)) : null), [entry, def, rules, kind])
   const parentMissing = (kind === 'subraces' && !form.race) || (kind === 'subclasses' && !form.class)
   const canSave = !!form.name.trim() && !parentMissing
+  // A new one that looks like one already in the library (same parent): say so before saving.
+  const similar = useMemo(() => (!editing && entry ? similarOption(kind, (ownList || []).filter((x) => !x.shared), entry) : null), [editing, entry, kind, ownList])
 
   const readPaste = () => {
     const { form: parsed, warnings: found } = parseOption(kind, pasted, rules)
@@ -897,6 +900,15 @@ export default function HomebrewOptionEditor({ kind, open, onClose, editing = nu
           <Field label="Name">
             <input className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder={`Name your ${noun.one}`} autoFocus />
           </Field>
+          {similar && (
+            <div className="homebrew-warnings">
+              <TriangleAlert size={16} aria-hidden="true" />
+              <div>
+                You already have a {noun.one} called <strong>{similar.entry.name}</strong>
+                {similar.empty ? ', still empty (added with its class)' : ''}. Saving this adds a second one; to fill in or change that one, edit it instead.
+              </div>
+            </div>
+          )}
           {kind === 'feats' && <FeatForm form={form} set={set} rules={rules} />}
           {kind === 'backgrounds' && <BackgroundForm form={form} set={set} rules={rules} />}
           {(kind === 'races' || kind === 'subraces') && <RaceForm form={form} set={set} rules={rules} subrace={kind === 'subraces'} />}
