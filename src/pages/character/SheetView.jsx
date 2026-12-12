@@ -16,7 +16,7 @@
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
-import { ABILITIES, ABILITY_NAMES, characterFile, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
+import { ABILITIES, ABILITY_NAMES, characterFile, inventoryDetails, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
 import { COINS } from '../../lib/loot'
@@ -25,12 +25,13 @@ import { useAuth } from '../../state/AuthContext'
 import { useUi } from '../../state/UiContext'
 import { RollChip } from '../../components/Rollable'
 import { ItemPicker } from '../../components/Pickers'
-import { Modal } from '../../components/ui'
+import { Field, Modal, Segmented } from '../../components/ui'
 import HpDialog from '../../components/HpDialog'
 import LevelUp, { canLevelUp } from './LevelUp'
 import { useLibrary } from '../../state/LibraryContext'
 import { useBigNumber } from '../../state/usePlayerSettings'
-import { withHpChange } from '../../lib/characterBuild'
+import { spellOutside, withHpChange } from '../../lib/characterBuild'
+import { featureUses } from '../../lib/featureUses'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
 import { SECTION_NOUNS } from '../../lib/library'
 
@@ -247,8 +248,13 @@ function AbilityColumn({ character, sheet, numProps, build, bigScore }) {
         const ab = sheet.abilities[a]
         const check = ab.score === null ? null : d20(ab.mod)
         const checkLabel = `${character.name}: ${ABILITY_NAMES[a]} check`
-        const mod = <span className="ps-ability__mod">{ab.score === null ? '—' : signed(ab.mod)}</span>
-        const modShown = check && !editing ? <RollButton notation={check} label={checkLabel}>{mod}</RollButton> : mod
+        // The modifier can be typed over too (a house rule): Edit numbers turns it into an input like the score.
+        const modOverridden = `mod.${a}` in (sheet.computed || {})
+        const modShown = (
+          <span className="ps-ability__mod">
+            <Num {...numProps} section="abilities" size={bigScore ? undefined : 'big'} label={`${ABILITY_NAMES[a]} modifier`} value={ab.score === null && !modOverridden ? null : ab.mod} format={signed} overrideKey={`mod.${a}`} roll={check} rollLabel={checkLabel} />
+          </span>
+        )
         const score = <Num {...numProps} section="abilities" size={bigScore ? 'big' : undefined} label={`${ABILITY_NAMES[a]} score`} value={ab.score} overrideKey={`score.${a}`} roll={check} rollLabel={checkLabel} />
         return (
           <div key={a} className="ps-ability">
@@ -280,11 +286,28 @@ function AbilityColumn({ character, sheet, numProps, build, bigScore }) {
   )
 }
 
-/** A save or skill: click the number or the name to roll it. */
-function ProficiencyRow({ proficient, expert, dotTitle, value, name, roll, rollLabel, editing }) {
+const STATE_WORDS = { none: 'not proficient', proficient: 'proficient', expert: 'expertise' }
+
+/**
+ * A circle filled in by hand, like pencil on a paper sheet: each click moves to the next state
+ * (skills: none, proficient, expertise; saves: none, proficient). A mark that lands back on what
+ * the rules give is dropped. Returns the character's next proficiencyMarks.
+ */
+function nextMarks(marks, key, current, rulesState, states) {
+  const next = states[(states.indexOf(current) + 1) % states.length]
+  const out = { ...(marks || {}) }
+  if (next === rulesState) delete out[key]
+  else out[key] = next
+  return out
+}
+
+/** A save or skill: click the number or the name to roll it; click the circle to mark it by hand. */
+function ProficiencyRow({ proficient, expert, marked, rulesState, value, name, roll, rollLabel, editing, onMark, label }) {
+  const state = expert ? 'expert' : proficient ? 'proficient' : 'none'
+  const title = `${label}: ${STATE_WORDS[state]}${marked ? ` (marked by hand; the rules give ${STATE_WORDS[rulesState]})` : ''}. Click to change.`
   return (
-    <li className={cx('ps-row', proficient && 'is-proficient', expert && 'is-expert')}>
-      <span className="ps-row__dot" title={dotTitle} />
+    <li className={cx('ps-row', proficient && 'is-proficient', expert && 'is-expert', marked && 'is-marked')}>
+      <button type="button" className="ps-row__dot ps-row__dot--button" aria-label={title} title={title} onClick={onMark} />
       <span className="ps-row__value">{value}</span>
       {editing ? (
         <span className="ps-row__name">{name}</span>
@@ -321,7 +344,10 @@ function SavesAndSkills({ character, sheet, update, numProps, build }) {
               <ProficiencyRow
                 key={a}
                 proficient={save.proficient}
-                dotTitle={save.proficient ? 'Proficient' : undefined}
+                marked={save.marked}
+                rulesState={save.rules}
+                label={`${ABILITY_NAMES[a]} saving throw`}
+                onMark={() => update((c) => ({ ...c, proficiencyMarks: nextMarks(c.proficiencyMarks, `save.${a}`, save.proficient ? 'proficient' : 'none', save.rules, ['none', 'proficient']) }))}
                 editing={edit.is('saves')}
                 roll={d20(save.value)}
                 rollLabel={rollLabel}
@@ -341,7 +367,10 @@ function SavesAndSkills({ character, sheet, update, numProps, build }) {
                 key={s.index}
                 proficient={s.proficient}
                 expert={s.expert}
-                dotTitle={s.expert ? 'Expertise' : s.proficient ? 'Proficient' : undefined}
+                marked={s.marked}
+                rulesState={s.rules}
+                label={s.name}
+                onMark={() => update((c) => ({ ...c, proficiencyMarks: nextMarks(c.proficiencyMarks, `skill.${s.index}`, s.expert ? 'expert' : s.proficient ? 'proficient' : 'none', s.rules, ['none', 'proficient', 'expert']) }))}
                 editing={edit.is('skills')}
                 roll={d20(s.value)}
                 rollLabel={rollLabel}
@@ -552,7 +581,7 @@ function Equipment({ character, sheet, update, build }) {
             {c.inventory.map((it) => (
               <li key={it.id} className={cx('ps-item', declined.is(`items:${it.index}`) && 'is-declined')}>
                 <input className="ps-item__count" inputMode="numeric" aria-label={`How many ${it.name}`} value={it.count} onChange={(e) => setItem(it.id, { count: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })} />
-                <button type="button" className="ps-item__name" title={`View ${it.name}`} onClick={() => openDetails({ type: 'item', source: it.source === 'magic' ? 'magic' : 'mundane', index: it.index, name: it.name })}>
+                <button type="button" className="ps-item__name" title={`View ${it.name}`} onClick={() => openDetails(inventoryDetails(it))}>
                   {it.name}
                   {declined.is(`items:${it.index}`) && <DeclinedMark />}
                   <Eye size={13} className="ps-item__eye" aria-hidden="true" />
@@ -568,7 +597,7 @@ function Equipment({ character, sheet, update, build }) {
               </li>
             ))}
           </ul>
-          <ItemPicker customItems={library.items} onSelect={(item) => update((x) => ({ ...x, inventory: [...x.inventory, inventoryItem(item, 1, uid())] }))} placeholder="Add an item…" />
+          <ItemPicker allowOwn customItems={library.items} onSelect={(item) => update((x) => ({ ...x, inventory: [...x.inventory, inventoryItem(item, 1, uid())] }))} placeholder="Add an item…" />
         </div>
       </div>
     </Box>
@@ -588,9 +617,84 @@ function Tracker({ r, used, setUsed }) {
   return <Uses max={r.max} used={used} label={r.label} onChange={setUsed} />
 }
 
+/** Shown beside a "Uses" box: the number the text gives, if any (as on the homebrew editor). */
+const USES_HINT_CTX = { mod: () => 0, profBonus: 2, level: 1, classLevel: () => 1 }
+
+/**
+ * A feature the player writes on the sheet themselves, as on paper: a name, its text, and
+ * optionally how many uses it has (blank: read from the text) and when they come back.
+ */
+function CustomFeatureDialog({ editing, onClose, onSave, onRemove }) {
+  const [draft, setDraft] = useState(null)
+  const open = !!editing
+  const f = draft || { name: editing?.name || '', desc: editing?.desc || '', usesMax: editing?.uses ? String(editing.uses.max) : '', usesReset: editing?.uses?.reset || 'long' }
+  const set = (patch) => setDraft({ ...f, ...patch })
+  const close = () => {
+    setDraft(null)
+    onClose()
+  }
+  const fromText = featureUses(f.desc, USES_HINT_CTX)
+  const save = () => {
+    if (!f.name.trim()) return
+    const uses = f.usesMax.trim() !== '' ? { max: Math.max(0, Number(f.usesMax) || 0), reset: f.usesReset } : null
+    onSave({ id: editing.id || uid(), name: f.name.trim(), desc: f.desc.trim(), ...(uses && { uses }) })
+    close()
+  }
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title={editing?.id ? `Edit ${editing.name}` : 'Add your own feature'}
+      footer={
+        <>
+          {editing?.id && (
+            <button type="button" className="btn btn--ghost ps-custom__remove" onClick={() => { onRemove(editing); close() }}>
+              <Trash2 size={15} /> Remove
+            </button>
+          )}
+          <button type="button" className="btn btn--ghost" onClick={close}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn--primary" disabled={!f.name.trim()} onClick={save}>
+            <Check size={15} /> {editing?.id ? 'Save' : 'Add feature'}
+          </button>
+        </>
+      }
+    >
+      <div className="ps-custom">
+        <p className="muted">Anything you'd write on a paper sheet: a DM's boon, a house rule, a feature from another book. The app shows it with your features; it doesn't change other numbers (type those over with Edit numbers).</p>
+        <Field label="Name">
+          <input className="input" value={f.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Lucky charm" />
+        </Field>
+        <Field label="What it does">
+          <textarea className="textarea" rows={5} value={f.desc} onChange={(e) => set({ desc: e.target.value })} placeholder="Markdown works." />
+        </Field>
+        <div className="ps-custom__uses">
+          <Field label="Uses" hint={f.usesMax.trim() !== '' ? 'Set by hand. 0 means no tracker.' : fromText ? `From the text: ${fromText.max}. Type a number to change it.` : 'Leave empty for none, or type how many.'}>
+            <input className="input" inputMode="numeric" value={f.usesMax} placeholder={fromText ? String(fromText.max) : 'None'} onChange={(e) => set({ usesMax: e.target.value.replace(/[^0-9]/g, '') })} />
+          </Field>
+          <Field label="Comes back after a">
+            <Segmented value={f.usesReset} onChange={(usesReset) => set({ usesReset })} label="Comes back after a" options={[{ value: 'short', label: 'Short rest' }, { value: 'long', label: 'Long rest' }]} />
+          </Field>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 function Features({ sheet, character, update, build }) {
   const declined = useDeclined()
   const { openDetails, confirm } = useUi()
+  const [customEditing, setCustomEditing] = useState(null) // a custom feature being added ({}) or edited
+  const saveCustom = (f) => update((c) => ({ ...c, customFeatures: (c.customFeatures || []).some((x) => x.id === f.id) ? c.customFeatures.map((x) => (x.id === f.id ? f : x)) : [...(c.customFeatures || []), f] }))
+  const removeCustom = async (f) => {
+    if (!(await confirm({ title: `Remove ${f.name}?`, message: 'It comes off your sheet, with its tracker.', confirmLabel: 'Remove', tone: 'danger' }))) return
+    update((c) => {
+      const resources = { ...c.resources }
+      delete resources[`uses:custom:custom:${f.id}`] // its tracker
+      return { ...c, customFeatures: (c.customFeatures || []).filter((x) => x.id !== f.id), resources }
+    })
+  }
   // Taking a feat off: one given outside an improvement just goes; one taken at an Ability Score
   // Improvement leaves that improvement open again (the sheet then asks for scores or another feat).
   const removeFeat = async (f) => {
@@ -635,10 +739,11 @@ function Features({ sheet, character, update, build }) {
         {sheet.features.map((f) => {
           const r = byFeature.get(`${f.kind}:${f.index}`)
           return (
-            <li key={`${f.kind}:${f.index}`} className={cx((r || f.featHost) && 'has-uses', declined.is(f.from) && 'is-declined')}>
+            <li key={`${f.kind}:${f.index}`} className={cx((r || f.featHost || f.customId) && 'has-uses', declined.is(f.from) && 'is-declined')}>
               <button type="button" className="ps-feature" onClick={() => openDetails({ type: 'text', name: f.name, subtitle: f.source, desc: f.desc, ...(f.homebrewFeat && { homebrew: { kind: 'feats', index: f.homebrewFeat } }) })}>
                 <span className="ps-feature__name">
                   {f.name}
+                  {f.picked && <span className="ps-feature__picked">: {f.picked.join(', ')}</span>}
                   {declined.is(f.from) && <DeclinedMark />}
                 </span>
                 <span className="ps-feature__source">{f.source}</span>
@@ -654,6 +759,11 @@ function Features({ sheet, character, update, build }) {
                   <Trash2 size={13} />
                 </button>
               )}
+              {f.customId && (
+                <button type="button" className="ps-feature__remove" title={`Edit ${f.name}`} aria-label={`Edit ${f.name}`} onClick={() => setCustomEditing((character.customFeatures || []).find((x) => x.id === f.customId) || null)}>
+                  <Pencil size={13} />
+                </button>
+              )}
             </li>
           )
         })}
@@ -667,6 +777,10 @@ function Features({ sheet, character, update, build }) {
       >
         <Plus size={14} /> Add a feat
       </button>
+      <button type="button" className="btn btn--ghost btn--sm ps-features__add" onClick={() => setCustomEditing({})}>
+        <Plus size={14} /> Add your own feature
+      </button>
+      <CustomFeatureDialog editing={customEditing} onClose={() => setCustomEditing(null)} onSave={saveCustom} onRemove={removeCustom} />
     </Box>
   )
 }
@@ -748,7 +862,15 @@ function SpellPage({ character, sheet, update, numProps, build }) {
     return Math.min(9, type === 'half' ? Math.ceil(s.level / 4) : Math.ceil(s.level / 2))
   }
   const domain = sheet.classes.flatMap((k) => (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => ({ index: s.spell.index, name: s.spell.name, level: spellLevelOf(s, k), class: k.index, always: true })))
-  const race = raceSpellsOf(sheet).map((s) => ({ ...s, name: spellNames.get(s.index) || s.name }))
+  // A feature's spell of any level (Magical Secrets) takes its level from the spell list.
+  const race = raceSpellsOf(sheet).map((s) => ({ ...s, name: spellNames.get(s.index) || s.name, level: s.level ?? spellLevels.get(s.index) ?? 0 }))
+  const marks = sheet.spellMarks || {}
+  // A class spell from outside its list or level (allowed, as on paper) gets a note.
+  const outside = (s) => {
+    if (s.always || s.from || !allSpells.length) return null
+    const e = sheet.casting.find((x) => x.classIndex === s.class)
+    return e ? spellOutside(e, s, allSpells) : null
+  }
   const preparesFor = (classIndex) => (sheet.casting.find((e) => e.classIndex === classIndex)?.prepared ?? null) !== null
   const togglePrepared = (s) => update((x) => ({ ...x, spells: { ...x.spells, list: x.spells.list.map((y) => (y.index === s.index && y.class === s.class ? { ...y, prepared: !y.prepared } : y)) } }))
   const classLabel = sheet.casting.map((e) => e.className).join(' / ')
@@ -795,6 +917,8 @@ function SpellPage({ character, sheet, update, numProps, build }) {
                   {s.name}
                   {declined.spell(s) && <DeclinedMark />}
                   {s.from ? <span className="ps-spell-line__note"> {s.from}</span> : s.always && <span className="ps-spell-line__note"> always prepared</span>}
+                  {marks[s.index] && <span className="ps-spell-line__note"> · {marks[s.index]}</span>}
+                  {outside(s) && <span className="ps-spell-line__note ps-spell-line__note--outside" title="Allowed by your DM? It’s outside what your class offers."> · {outside(s)}</span>}
                   <Eye size={13} className="ps-item__eye" aria-hidden="true" />
                 </button>
               </li>

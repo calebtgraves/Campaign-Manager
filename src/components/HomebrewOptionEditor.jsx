@@ -150,6 +150,8 @@ function Entries({ value, onChange, noun, withLevel = false }) {
             </button>
           </div>
           <textarea className="textarea homebrew-section" value={e.desc} placeholder="What it does. Markdown works." aria-label={`${e.name || noun} text`} onChange={(ev) => set(i, { desc: ev.target.value })} />
+          {/* Limited uses, as for feats: read from the text unless a number is typed */}
+          <FeatUses form={e} set={(patch) => set(i, patch)} />
         </div>
       ))}
       <button type="button" className="btn btn--subtle btn--sm ho-add" onClick={() => onChange([...value, { name: '', ...(withLevel && { level: value[value.length - 1]?.level || 1 }), desc: '' }])}>

@@ -185,6 +185,51 @@ function slotsOf(sc) {
   return { cantrips: sc.cantrips_known ?? 0, known: sc.spells_known ?? null, slots }
 }
 
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+const skillOptions = async () => (await list('/skills')).map((s) => ({ index: `skill-${s.index}`, name: `Skill: ${s.name}` }))
+const languageOptions = async () => (await list('/languages')).map(ref)
+
+/**
+ * Choices the API only describes in words, by feature index. A spell choice has no options
+ * of its own (from: []): spellFrom says which spells it offers ({ class (name), level,
+ * maxLevel, known: only spells the character already has }), and the builder fills them in.
+ * countsAsKnown: the spells count against the class's spells known (Magical Secrets).
+ * marks: the picks are spells the character already has, marked rather than added (Spell Mastery).
+ */
+const spellChoice = (f, label, choose, spellFrom, extra = {}, id = `feature:${f.index}`) => ({ id, label, choose, kind: 'spell', from: [], spellFrom, ...extra })
+const TEXT_CHOICES = {
+  'bonus-proficiencies': async (f) => [{ id: `feature:${f.index}`, label: 'Bonus Proficiencies', choose: 3, kind: 'proficiency', from: await skillOptions() }],
+  'bonus-cantrip': (f) => [spellChoice(f, 'Bonus cantrip', 1, { class: 'Druid', level: 0 })],
+  'magical-secrets-1': (f) => [spellChoice(f, 'Magical Secrets', 2, { maxLevel: 5 }, { countsAsKnown: true })],
+  'magical-secrets-2': (f) => [spellChoice(f, 'Magical Secrets', 2, { maxLevel: 7 }, { countsAsKnown: true })],
+  'magical-secrets-3': (f) => [spellChoice(f, 'Magical Secrets', 2, { maxLevel: 9 }, { countsAsKnown: true })],
+  'additional-magical-secrets': (f) => [spellChoice(f, 'Additional Magical Secrets', 2, { maxLevel: 3 })],
+  'mystic-arcanum-6th-level': (f) => [spellChoice(f, 'Mystic Arcanum (6th level)', 1, { class: 'Warlock', level: 6 })],
+  'mystic-arcanum-7th-level': (f) => [spellChoice(f, 'Mystic Arcanum (7th level)', 1, { class: 'Warlock', level: 7 })],
+  'mystic-arcanum-8th-level': (f) => [spellChoice(f, 'Mystic Arcanum (8th level)', 1, { class: 'Warlock', level: 8 })],
+  'mystic-arcanum-9th-level': (f) => [spellChoice(f, 'Mystic Arcanum (9th level)', 1, { class: 'Warlock', level: 9 })],
+  'pact-of-the-tome': (f) => [spellChoice(f, 'Book of Shadows cantrips', 3, { level: 0 })],
+  'spell-mastery': (f) => [
+    spellChoice(f, 'Spell Mastery (1st level)', 1, { class: 'Wizard', level: 1, known: true }, { marks: 'Spell Mastery' }, `feature:${f.index}:1`),
+    spellChoice(f, 'Spell Mastery (2nd level)', 1, { class: 'Wizard', level: 2, known: true }, { marks: 'Spell Mastery' }, `feature:${f.index}:2`),
+  ],
+  'signature-spell': (f) => [spellChoice(f, 'Signature Spells', 2, { class: 'Wizard', level: 3, known: true }, { marks: 'Signature spell' })],
+}
+
+/** An API string-option list ("aberrations", "beasts"…) as a choice of kind option. */
+const optionChoice = (c, id, label) => ({ id, label, choose: c.choose || 1, kind: 'option', from: c.from.options.map((o) => (typeof o === 'string' ? o : o.string)).map((s) => ({ index: s, name: capital(s) })) })
+
+/** An invocation's prerequisites: { level, feature, spell } (indexes). */
+function requiresOf(f) {
+  const out = {}
+  for (const p of f.prerequisites || []) {
+    if (p.type === 'level' && p.level) out.level = p.level
+    if (p.type === 'feature' && p.feature) out.feature = p.feature.split('/').pop()
+    if (p.type === 'spell' && p.spell) out.spell = p.spell.split('/').pop()
+  }
+  return Object.keys(out).length ? out : null
+}
+
 async function buildFeature(index, features) {
   if (features[index] !== undefined) return
   features[index] = null // in progress
@@ -194,8 +239,18 @@ async function buildFeature(index, features) {
     return
   }
   let choice = null
+  let choices = []
   const spec = f.feature_specific || {}
   if (spec.subfeature_options) choice = await choiceOf(spec.subfeature_options, { id: `feature:${f.index}`, label: f.name, kind: 'feature' })
+  else if (spec.invocations?.length) {
+    // How many grows with the class table's "Invocations Known" column (countBy).
+    choice = { id: `feature:${f.index}`, label: f.name, choose: 2, countBy: 'invocations_known', kind: 'feature', from: spec.invocations.map(ref) }
+  } else if (spec.enemy_type_options) {
+    // Each Favored Enemy feature adds one enemy type and a language its creatures speak.
+    choice = optionChoice(spec.enemy_type_options, `feature:${f.index}`, 'Favored enemy')
+    choices = [{ id: `feature:${f.index}:language`, label: 'Favored enemy language', choose: 1, kind: 'language', from: await languageOptions() }]
+  } else if (spec.terrain_type_options) choice = optionChoice(spec.terrain_type_options, `feature:${f.index}`, 'Favored terrain')
+  else if (TEXT_CHOICES[f.index]) [choice, ...choices] = await TEXT_CHOICES[f.index](f)
   else if (spec.expertise_options) {
     // Expertise: "choose 2 of your skill proficiencies" (or Thieves' Tools)
     // Every SRD Expertise feature doubles two proficiencies (the API nests this as "one of several pairs").
@@ -212,6 +267,8 @@ async function buildFeature(index, features) {
     ...(f.parent && { parent: f.parent.index }),
     desc: text(f.desc),
     ...(choice && { choice }),
+    ...(choices.length && { choices }),
+    ...(requiresOf(f) && { requires: requiresOf(f) }),
   }
   if (choice?.kind === 'feature') await each(choice.from, (o) => buildFeature(o.index, features), 4)
 }
@@ -225,13 +282,19 @@ async function buildClass(r, features) {
     const sub = await get(`/subclasses/${s.index}`)
     const subLevels = (await get(`/subclasses/${s.index}/levels`)) || []
     for (const l of subLevels) await each(l.features, (f) => buildFeature(f.index, features), 6)
+    // Circle of the Land: each spell belongs to one land (a "circle-of-the-land-arctic" prerequisite).
+    // when: the land; the subclass then asks which land (a choice of kind option).
+    const landOf = (sp) => sp.prerequisites?.find((p) => p.type === 'feature' && p.index?.startsWith('circle-of-the-land-'))?.index.replace('circle-of-the-land-', '')
+    const spells = (sub.spells || []).map((sp) => ({ level: sp.prerequisites?.find((p) => p.type === 'level')?.index?.split('-').pop() * 1 || null, spell: ref(sp.spell), ...(landOf(sp) && { when: landOf(sp) }) }))
+    const lands = [...new Set(spells.map((sp) => sp.when).filter(Boolean))]
     return {
       index: sub.index,
       name: sub.name,
       flavor: sub.subclass_flavor,
       desc: text(sub.desc),
       levels: subLevels.filter((l) => l.features?.length).map((l) => ({ level: l.level, features: l.features.map((f) => f.index) })),
-      spells: (sub.spells || []).map((sp) => ({ level: sp.prerequisites?.find((p) => p.type === 'level')?.index?.split('-').pop() * 1 || null, spell: ref(sp.spell) })),
+      spells,
+      ...(lands.length && { choices: [{ id: `subclass:${sub.index}:land`, label: 'Your land', choose: 1, kind: 'option', from: lands.map((l) => ({ index: l, name: capital(l) })) }] }),
     }
   })
   const subclassLevel = Math.min(...subclasses.flatMap((s) => s.levels.map((l) => l.level)), 99)
@@ -295,6 +358,8 @@ async function buildFeat(r) {
   return { index: f.index, name: f.name, desc: text(f.desc), prerequisites: (f.prerequisites || []).map((p) => ({ ability: p.ability_score?.index, minimum: p.minimum_score })) }
 }
 
+const EQUIPMENT_CATEGORIES = ['simple-weapons', 'martial-weapons', 'simple-melee-weapons', 'simple-ranged-weapons', 'martial-melee-weapons', 'martial-ranged-weapons', 'melee-weapons', 'ranged-weapons', 'light-armor', 'medium-armor', 'heavy-armor', 'shields', 'musical-instruments', 'artisans-tools', 'gaming-sets', 'holy-symbols', 'arcane-foci', 'druidic-foci', 'equipment-packs', 'ammunition']
+
 async function main() {
   console.log('traits…')
   const traits = await buildTraits()
@@ -318,6 +383,14 @@ async function main() {
     const s = await get(`/skills/${r.index}`)
     return { index: s.index, name: s.name, ability: s.ability_score.index }
   })
+  // The items in each category homebrew equipment can name ("a martial weapon", "an artisan's tools"),
+  // so a homebrew class or background's "two simple weapons" becomes a pick (lib/characterOptionForms parseItems).
+  const equipmentCategories = Object.fromEntries(
+    await each(EQUIPMENT_CATEGORIES, async (index) => {
+      const cat = await get(`/equipment-categories/${index}`)
+      return [index, { name: cat.name, from: cat.equipment.filter((e) => !e.url?.includes('/magic-items/')).map(ref) }]
+    }, 4),
+  )
   const out = {
     source: 'SRD 5.1 (2014) via dnd5eapi.co',
     builtAt: new Date().toISOString().slice(0, 10),
@@ -330,6 +403,7 @@ async function main() {
     features: Object.fromEntries(Object.entries(features).filter(([, f]) => f)),
     backgrounds,
     feats,
+    equipmentCategories,
   }
   const file = new URL('../public/data/character-srd.json', import.meta.url)
   writeFileSync(file, JSON.stringify(out))

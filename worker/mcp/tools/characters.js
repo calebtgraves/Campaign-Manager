@@ -12,17 +12,23 @@ import { ABILITIES, ABILITY_NAMES, characterFile, CHARACTER_FILE_KIND, character
 import { asiDone, asiOf, averageHp, CUSTOM_BACKGROUND, derive, MAX_LEVEL, needsSubrace, POINT_BUY_BUDGET, POINT_BUY_COST, STANDARD_ARRAY } from '../../../src/lib/characterRules'
 import {
   asiScores,
+  entryText,
   equipmentChoicesOf,
+  equipmentOpen,
+  itemKey,
+  withKitCoins,
   gpToCoins,
   kitOf,
   multiclassNote,
   spellCounts,
+  spellOutside,
   spellPoolFor,
   spellsKnownElsewhere,
   STARTING_WEALTH,
   withHpChange,
   withOverlaps,
   withSpellToggled,
+  spellChoiceOptions,
 } from '../../../src/lib/characterBuild'
 import { roll } from '../../../src/lib/dice'
 import { mergeIntoLibrary } from '../../../src/lib/library'
@@ -58,6 +64,7 @@ function checklist(character, sheet) {
   if (!sheet.background) add('background', 'Choose a background', 'set_character_background')
   for (const t of sheet.todo) add(t.step, t.label, t.kind === 'asi' ? 'set_ability_score_improvement' : 'make_character_choices', { choiceId: t.id, ...(t.source && t.source !== t.label ? { from: t.source } : {}) })
   if (sheet.classes.length && !character.inventory.length) add('equipment', 'Starting equipment', 'choose_starting_equipment or use_starting_gold')
+  else for (const open of equipmentOpen(character, sheet)) add('equipment', `Pick the item for ${open}`, 'choose_starting_equipment')
   for (const x of spellCounts(character, sheet)) {
     if (x.cantrips.have < x.cantrips.need) add('spells', `${x.entry.className}: ${x.cantrips.need - x.cantrips.have} more cantrip${x.cantrips.need - x.cantrips.have === 1 ? '' : 's'}`, 'choose_character_spells', { class: x.entry.classIndex })
     if (x.spells.need !== null && x.spells.have < x.spells.need) add('spells', `${x.entry.className}: ${x.spells.need - x.spells.have} more spell${x.spells.need - x.spells.have === 1 ? '' : 's'} (${x.spells.label.toLowerCase()})`, 'choose_character_spells', { class: x.entry.classIndex })
@@ -96,8 +103,8 @@ function sheetView(character, sheet, rules, { featureText = false } = {}) {
       return [a, { score: x.score, mod: x.mod, base: x.base, racial: x.racial, improvements: x.improvement }]
     })),
     proficiencyBonus: sheet.profBonus,
-    savingThrows: Object.fromEntries(ABILITIES.map((a) => [a, `${signedText(sheet.saves[a].value)}${sheet.saves[a].proficient ? ' (proficient)' : ''}`])),
-    skills: Object.fromEntries(sheet.skills.map((s) => [s.name, `${signedText(s.value)}${s.expert ? ' (expertise)' : s.proficient ? ' (proficient)' : ''}`])),
+    savingThrows: Object.fromEntries(ABILITIES.map((a) => [a, `${signedText(sheet.saves[a].value)}${sheet.saves[a].proficient ? ' (proficient)' : ''}${sheet.saves[a].marked ? ' (marked by hand)' : ''}`])),
+    skills: Object.fromEntries(sheet.skills.map((s) => [s.name, `${signedText(s.value)}${s.expert ? ' (expertise)' : s.proficient ? ' (proficient)' : ''}${s.marked ? ' (marked by hand)' : ''}`])),
     passive: sheet.passive,
     ac: sheet.ac,
     initiative: sheet.initiative,
@@ -110,7 +117,7 @@ function sheetView(character, sheet, rules, { featureText = false } = {}) {
     xp: c.xp,
     proficiencies: sheet.proficiencies.map((p) => p.name),
     languages: sheet.languages,
-    features: sheet.features.map((f) => ({ name: f.name, source: f.source, kind: f.kind, ...(featureText ? { text: f.desc } : {}) })),
+    features: sheet.features.map((f) => ({ name: f.name, source: f.source, kind: f.kind, ...(f.customId ? { customFeatureId: f.customId } : {}), ...(f.picked ? { chosen: f.picked } : {}), ...(featureText || f.customId ? { text: f.desc } : {}) })),
     feats: sheet.featsTaken.map((t) => ({ index: t.index, name: rules.feats[t.index]?.name || t.index, at: t.at.startsWith('extra-feat:') ? `given: ${c.extraFeats.find((f) => `extra-feat:${f.id}` === t.at)?.source || 'no source given'}` : t.at })),
     limitedUses: sheet.resources.map((r) => ({ id: r.id, name: r.label, max: show(r.max), used: Number(c.resources?.[r.id]) || 0, reset: r.reset === 'short' ? 'short or long rest' : 'long rest', ...(r.pool ? { pool: true } : {}) })),
     attacks: sheet.attacks.map((a) => ({ inventoryId: a.id, name: a.name, toHit: signedText(a.toHit), damage: `${a.damage} ${a.damageType}`.trim(), ...(a.proficient ? {} : { notProficient: true }) })),
@@ -131,13 +138,17 @@ function sheetView(character, sheet, rules, { featureText = false } = {}) {
     }),
     spellSlots: sheet.slots.map((n, i) => (n ? { level: i + 1, total: n, used: Number(c.spells.slotsUsed?.[i + 1]) || 0 } : null)).filter(Boolean),
     ...(sheet.pact ? { pactSlots: { level: sheet.pact.level, total: sheet.pact.count, used: Number(c.resources?.pact) || 0 } } : {}),
-    spells: c.spells.list.map((s) => ({ index: s.index, name: s.name, level: s.level, class: s.class, ...(s.level > 0 ? { prepared: !!s.prepared } : {}) })),
-    otherSpells: [
-      ...sheet.featSpells.map((s) => ({ index: s.index, name: s.name, level: s.level, from: s.feat })),
+    // Every spell the character has, as the sheet's spell page lists them: class picks (with
+    // class and prepared) plus spells from the race, feats, features and subclass (with from).
+    // get_character fills in names and levels from the spell list and sorts by level.
+    spells: [
+      ...c.spells.list.map((s) => ({ index: s.index, name: s.name, level: s.level, class: s.class, from: sheet.casting.find((e) => e.classIndex === s.class)?.className || s.class, ...(s.level > 0 ? { prepared: !!s.prepared } : {}) })),
+      ...sheet.featSpells.map((s) => ({ index: s.index, name: s.name, ...(s.level != null ? { level: s.level } : {}), from: s.feat })),
       ...sheet.choices.race.filter((ch) => ch.kind === 'spell').flatMap((ch) => ch.picks.map((p) => ({ index: p, name: ch.from.find((o) => o.index === p)?.name || p, from: ch.label }))),
-      ...sheet.classes.flatMap((k) => (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => ({ index: s.spell.index, name: s.spell.name, from: `${k.subclass.name} (always prepared)` }))),
+      ...sheet.classes.flatMap((k) => (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => ({ index: s.spell.index, name: s.spell.name, from: k.subclass.name, alwaysPrepared: true }))),
     ],
-    inventory: c.inventory.map((it) => ({ id: it.id, name: it.name, count: it.count, ...(it.armor || it.damage ? { equipped: !!it.equipped } : {}), itemId: it.source === 'custom' ? `custom:${it.index}` : `${it.source === 'magic' ? 'magic' : 'gear'}:${it.index}` })),
+    ...(Object.keys(sheet.spellMarks || {}).length ? { spellMarks: Object.entries(sheet.spellMarks).map(([index, mark]) => ({ index, mark })) } : {}),
+    inventory: c.inventory.map((it) => ({ id: it.id, name: it.name, count: it.count, ...(it.armor || it.damage ? { equipped: !!it.equipped } : {}), ...(it.source === 'own' ? { ownItem: true, ...(it.notes ? { notes: it.notes } : {}) } : { itemId: it.source === 'custom' ? `custom:${it.index}` : `${it.source === 'magic' ? 'magic' : 'gear'}:${it.index}` }) })),
     coins: c.coins,
     details: c.details,
     notes: c.notes,
@@ -149,12 +160,13 @@ function sheetView(character, sheet, rules, { featureText = false } = {}) {
 }
 
 /** One choice as the AI sees it: what to pick and from what (spell choices get their options from the spell list). */
-function choiceView(ch, spells, sheet) {
+function choiceView(ch, spells, sheet, character) {
   if (ch.kind === 'asi') {
     return { id: ch.id, step: 'abilities', kind: 'ability score improvement', label: ch.label, done: asiDone(ch.value), current: ch.value || null, ...(ch.overlaps?.length ? { note: `${ch.overlaps[0].name} was already taken at ${ch.overlaps[0].source}: choose something else` } : {}) }
   }
-  const from = ch.spellFrom ? spellOptions(ch, spells).map((s) => ({ index: s.index, name: s.name })) : ch.from
-  const known = ch.kind === 'spell' ? new Set(sheet.knownSpells || []) : new Set(ch.taken || [])
+  const from = ch.spellFrom ? spellOptions(ch, spells, character).map((s) => ({ index: s.index, name: s.name })) : ch.from
+  // Spell Mastery picks from spells the character has, so "already have" doesn't apply there.
+  const known = ch.spellFrom?.known ? new Set() : ch.kind === 'spell' ? new Set(sheet.knownSpells || []) : new Set(ch.taken || [])
   return {
     id: ch.id,
     step: String(ch.asiId || '').startsWith('extra-feat:') ? 'feats' : ch.step,
@@ -169,7 +181,7 @@ function choiceView(ch, spells, sheet) {
   }
 }
 
-const spellOptions = (ch, spells) => spells.list.filter((sp) => sp.level === ch.spellFrom.level && (sp.classes || []).includes(ch.spellFrom.class))
+const spellOptions = (ch, spells, character) => spellChoiceOptions(ch, spells.list, character)
 
 const allChoices = (sheet) => Object.values(sheet.choices).flat()
 
@@ -181,7 +193,7 @@ function equipmentView(character, sheet) {
   const spent = character.inventory.reduce((sum, it) => sum + (it.costGp || 0) * (it.count || 0), 0)
   return {
     mode: character.choices['equip:mode'] === 'custom' ? 'starting gold' : 'class and background equipment',
-    fixed: fixed.map((e) => `${e.count > 1 ? `${e.count} × ` : ''}${e.name} (${e.from})`),
+    fixed: fixed.map((e) => `${entryText(e)} (${e.from})`),
     choices: choices.map((ch) => {
       const value = character.choices[`equip:${ch.id}`] || { option: 0, picks: {} }
       return {
@@ -191,7 +203,7 @@ function equipmentView(character, sheet) {
         chosenOption: value.option ?? 0,
         options: ch.options.map((o, i) => ({
           option: i,
-          entries: o.map((e, j) => (e.pick ? { entry: j, pick: e.pick.label, choose: e.pick.choose, from: e.pick.from.map((x) => x.index), picked: value.option === i ? value.picks?.[j] || [] : [] } : `${e.count > 1 ? `${e.count} × ` : ''}${e.name}`)),
+          entries: o.map((e, j) => (e.pick ? { entry: j, pick: e.pick.label, choose: e.pick.choose, from: e.pick.from.map((x) => x.index), picked: value.option === i ? value.picks?.[j] || [] : [] } : entryText(e))),
         })),
       }
     }),
@@ -261,10 +273,28 @@ export default function register(ctx) {
     async ({ characterId: id, featureText }) => {
       const [c, e] = await Promise.all([getCharacter(db, userId, id), env()])
       const view = sheetView(c, derive(c, e.rules), e.rules, { featureText })
-      // Spells picked for a feat are stored by index: name them.
-      if (view.otherSpells.some((s) => s.name === s.index)) {
+      if (view.spells.length) {
         const spells = await spellsFor(e.library)
-        view.otherSpells = view.otherSpells.map((s) => (s.name === s.index ? { ...s, name: spells.find(s.index)?.name || s.name } : s))
+        const sheet = derive(c, e.rules)
+        const seen = new Set()
+        view.spells = view.spells
+          .map((s) => {
+            const known = spells.find(s.index)
+            // Spells picked for a feat or race are stored by index: name them, and give every spell its level.
+            const named = { ...s, name: s.name === s.index ? known?.name || s.name : s.name, level: s.level ?? known?.level ?? null }
+            // A class spell from outside its list or level (allowed, as on paper) is marked, as on the sheet.
+            const entry = s.class && sheet.casting.find((x) => x.classIndex === s.class)
+            const why = entry && spellOutside(entry, s, spells.list)
+            return why ? { ...named, outside: why } : named
+          })
+          .filter((s) => {
+            // The same spell from the same source listed twice (e.g. a feature and its subclass) shows once.
+            const key = `${s.index}|${s.class || ''}`
+            if (seen.has(key)) return false
+            seen.add(key)
+            return true
+          })
+          .sort((a, b) => (a.level ?? 99) - (b.level ?? 99) || a.name.localeCompare(b.name))
       }
       if (c.campaignId) {
         try {
@@ -295,7 +325,7 @@ export default function register(ctx) {
       const spells = list.some((ch) => ch.spellFrom) ? await spellsFor(e.library) : null
       return {
         stillToDo: checklist(c, sheet),
-        choices: list.map((ch) => choiceView(ch, spells, sheet)),
+        choices: list.map((ch) => choiceView(ch, spells, sheet, c)),
         ...(sheet.classes.length ? { equipment: equipmentView(c, sheet) } : {}),
       }
     },
@@ -613,9 +643,8 @@ export default function register(ctx) {
       }),
     },
     async ({ characterId: id, choices }) => {
-      const needSpells = choices.some((x) => /:spells:\d+$/.test(x.id))
-      const lib = needSpells ? await playerLibrary(ctx) : null
-      const spells = needSpells ? await spellsFor(lib.library) : null
+      // Spell choices (a feat's spells, Magical Secrets, Mystic Arcanum…) check picks against the spell list.
+      const spells = await spellsFor((await playerLibrary(ctx)).library)
       return reply(
         await change(id, (c, { rules }) => {
           let next = c
@@ -628,15 +657,15 @@ export default function register(ctx) {
             let options = ch.from
             let picks = pick.picks
             if (ch.spellFrom) {
-              options = spellOptions(ch, spells).map((s) => ({ index: s.index, name: s.name }))
+              options = spellOptions(ch, spells, next).map((s) => ({ index: s.index, name: s.name }))
               picks = picks.map((p) => spells.find(p)?.index || p)
             }
             const max = Math.min(ch.choose, options.length || ch.choose)
             if (new Set(picks).size !== picks.length) throw new ToolError(`${ch.label}: the same option twice.`)
             if (picks.length > max) throw new ToolError(`${ch.label}: choose at most ${max}.`)
             const bad = picks.filter((p) => !options.some((o) => o.index === p))
-            if (bad.length) throw new ToolError(`${ch.label}: not an option: ${bad.join(', ')}. Options: ${options.map((o) => o.index).join(', ')}.`)
-            const taken = ch.kind === 'spell' ? new Set((sheet.knownSpells || []).filter((s) => !ch.picks.includes(s))) : new Set(ch.taken || [])
+            if (bad.length) throw new ToolError(`${ch.label}: not an option: ${bad.join(', ')}. ${options.length > 40 ? `It has ${options.length} options: see get_character_choices.` : `Options: ${options.map((o) => o.index).join(', ')}.`}`)
+            const taken = ch.spellFrom?.known ? new Set() : ch.kind === 'spell' ? new Set((sheet.knownSpells || []).filter((s) => !ch.picks.includes(s))) : new Set(ch.taken || [])
             const dup = picks.filter((p) => taken.has(p) && !ch.picks.includes(p))
             if (dup.length) throw new ToolError(`${ch.label}: the character already has ${dup.join(', ')} from elsewhere; pick another.`)
             next = { ...next, choices: { ...next.choices, [ch.id]: ch.kind === 'ability' ? picks : withOverlaps(ch, picks) } }
@@ -746,13 +775,16 @@ export default function register(ctx) {
     const list = await itemList(library)
     const byId = new Map(list.map((i) => [i.id, i]))
     const gear = new Map(list.filter((i) => i.source !== 'magic' && !i.custom).map((i) => [i.index, i]))
+    const gearByName = new Map(list.filter((i) => i.source !== 'magic' && !i.custom).map((i) => [itemKey(i.name), i]))
     const entry = (item, count) => (item.custom ? inventoryItem({ ...item, id: item.customId, index: undefined }, count, uid()) : inventoryItem(item, count, uid()))
     const need = (itemId) => {
       const item = byId.get(itemId)
       if (!item) throw new ToolError(`No item “${itemId}”. Use search_items for its id ("gear:…", "magic:…" or "custom:…").`)
       return item
     }
-    return { gear, entry, need }
+    // A kit entry: by index, else by name (homebrew kits name items in words: "Light crossbow").
+    const kitItem = (e) => gear.get(e.index) || gearByName.get(itemKey(e.name)) || { index: e.index, name: e.name, source: 'mundane' }
+    return { gear, entry, need, kitItem }
   }
 
   tool(
@@ -797,14 +829,12 @@ export default function register(ctx) {
           }
           if (!addToInventory) return next
           const kit = kitOf(next, sheet).map((e) => {
-            const entry = items.entry(items.gear.get(e.index) || { index: e.index, name: e.name, source: 'mundane' }, e.count)
+            const entry = items.entry(items.kitItem(e), e.count)
             return { ...entry, equipped: !!(entry.armor || entry.damage) }
           })
-          const openPicks = list.flatMap((ch) => {
-            const v = next.choices[`equip:${ch.id}`] || { option: 0, picks: {} }
-            return (ch.options[v.option ?? 0] || []).map((e, j) => (e.pick && (v.picks?.[j] || []).length < e.pick.choose ? `${ch.label}: ${e.pick.label}` : null)).filter(Boolean)
-          })
-          return { character: { ...next, inventory: kit }, result: { inventory: kit.map((it) => `${it.count > 1 ? `${it.count} × ` : ''}${it.name}`), ...(openPicks.length ? { notPicked: openPicks } : {}) } }
+          const openPicks = equipmentOpen(next, sheet)
+          const done = withKitCoins({ ...next, inventory: kit }, sheet)
+          return { character: done, result: { inventory: kit.map((it) => `${it.count > 1 ? `${it.count} × ` : ''}${it.name}`), coins: done.coins, ...(openPicks.length ? { notPicked: openPicks } : {}) } }
         }),
       )
     },
@@ -865,22 +895,37 @@ export default function register(ctx) {
     {
       write: true,
       title: 'Change a character’s inventory',
-      description: 'Adds items (ids from search_items: SRD gear, magic items, homebrew), changes counts or what’s equipped (armor, shields and weapons: equipped armor sets AC, equipped weapons are attacks), removes entries, and sets coins.',
+      description: 'Adds items (ids from search_items: SRD gear, magic items, homebrew; or, like writing on a paper sheet, just a name for an item of the player’s own with optional notes), changes counts, names/notes of own items, or what’s equipped (armor, shields and weapons: equipped armor sets AC, equipped weapons are attacks), removes entries, and sets coins. An own item has no rules numbers; for gear with stats, use search_items or a homebrew item.',
       inputSchema: z.object({
         characterId,
-        add: z.array(z.object({ itemId: z.string(), count: z.number().int().min(1).max(10000).optional(), equipped: z.boolean().optional() })).optional(),
-        change: z.array(z.object({ entryId: z.string().describe('Inventory entry id from get_character'), count: z.number().int().min(0).max(10000).optional(), equipped: z.boolean().optional() })).optional(),
+        add: z
+          .array(
+            z.object({
+              itemId: z.string().optional().describe('From search_items. Leave out and give name for an item of the player’s own'),
+              name: z.string().max(120).optional().describe('An own item’s name (with no itemId)'),
+              notes: z.string().max(2000).optional().describe('An own item’s notes'),
+              count: z.number().int().min(1).max(10000).optional(),
+              equipped: z.boolean().optional(),
+            }),
+          )
+          .optional(),
+        change: z.array(z.object({ entryId: z.string().describe('Inventory entry id from get_character'), count: z.number().int().min(0).max(10000).optional(), equipped: z.boolean().optional(), name: z.string().max(120).optional().describe('Own items only'), notes: z.string().max(2000).optional().describe('Own items only') })).optional(),
         remove: z.array(z.string()).optional().describe('Inventory entry ids'),
         coins: z.object(Object.fromEntries(COINS.map((k) => [k, z.number().int().min(0).optional()]))).optional().describe('Coins to set (others stay)'),
       }),
     },
     async ({ characterId: id, add = [], change: changes = [], remove = [], coins }) => {
       const { library } = await playerLibrary(ctx)
-      const items = add.length ? await itemFinder(library) : null
+      const items = add.some((a) => a.itemId) ? await itemFinder(library) : null
       return reply(
         await change(id, (c) => {
           let inventory = [...c.inventory]
           for (const a of add) {
+            if (!a.itemId) {
+              if (!a.name?.trim()) throw new ToolError('Give an itemId (search_items) or a name for an item of the player’s own.')
+              inventory.push(inventoryItem({ own: true, name: a.name, notes: a.notes?.trim() || undefined }, a.count || 1, uid()))
+              continue
+            }
             const entry = items.entry(items.need(a.itemId), a.count || 1)
             inventory.push(a.equipped && (entry.armor || entry.damage) ? { ...entry, equipped: true } : entry)
           }
@@ -888,7 +933,9 @@ export default function register(ctx) {
             const it = inventory.find((i) => i.id === x.entryId)
             if (!it) throw new ToolError(`No inventory entry “${x.entryId}”. Use get_character.`)
             if (x.equipped !== undefined && !(it.armor || it.damage)) throw new ToolError(`${it.name} isn’t armor, a shield or a weapon, so it isn’t equipped.`)
-            inventory = inventory.map((i) => (i.id === x.entryId ? { ...i, ...(x.count !== undefined ? { count: x.count } : {}), ...(x.equipped !== undefined ? { equipped: x.equipped } : {}) } : i))
+            if ((x.name !== undefined || x.notes !== undefined) && it.source !== 'own') throw new ToolError(`${it.name} comes from the item list, so its name and notes aren’t edited here.`)
+            const own = it.source === 'own' ? { ...(x.name?.trim() ? { name: x.name.trim() } : {}), ...(x.notes !== undefined ? { notes: x.notes.trim() } : {}) } : {}
+            inventory = inventory.map((i) => (i.id === x.entryId ? { ...i, ...own, ...(x.count !== undefined ? { count: x.count } : {}), ...(x.equipped !== undefined ? { equipped: x.equipped } : {}) } : i))
           }
           for (const r of remove) {
             if (!inventory.some((i) => i.id === r)) throw new ToolError(`No inventory entry “${r}”.`)
@@ -936,7 +983,7 @@ export default function register(ctx) {
       write: true,
       title: 'Choose a character’s spells',
       description:
-        'Adds spells to (or removes them from) one class’s cantrips and spells known / prepared / spellbook, as the builder’s Spells step: each must be on the class’s list (get_spell_options) and within its level and count. Wizard spellbook spells start unprepared; prepare them with prepare_character_spells.',
+        'Adds spells to (or removes them from) one class’s cantrips and spells known / prepared / spellbook, as the builder’s Spells step. Spells should be on the class’s list (get_spell_options) and within its level and count; like a paper sheet, others are still added (a DM’s ruling) with a warning, and the sheet marks them. Wizard spellbook spells start unprepared; prepare them with prepare_character_spells.',
       inputSchema: z.object({ characterId, class: z.string(), add: z.array(z.string()).optional().describe('Spell indexes or exact names'), remove: z.array(z.string()).optional() }),
     },
     async ({ characterId: id, class: classIndex, add = [], remove = [] }) => {
@@ -945,6 +992,7 @@ export default function register(ctx) {
       return reply(
         await change(id, (c, { rules }) => {
           let next = c
+          const warnings = []
           for (const ref of remove) {
             const s = spells.find(ref)
             const mine = next.spells.list.find((x) => x.class === classIndex && (x.index === (s?.index ?? ref) || x.name.toLowerCase() === String(ref).toLowerCase()))
@@ -957,15 +1005,16 @@ export default function register(ctx) {
             const x = spellCounts(next, sheet).find((n) => n.entry.classIndex === classIndex)
             if (!x) throw new ToolError(`The character has no spellcasting from “${classIndex}” (at this level).`)
             if (next.spells.list.some((y) => y.class === classIndex && y.index === s.index)) continue
-            if (!spellPoolFor(x.entry, spells.list).some((y) => y.index === s.index)) throw new ToolError(`${s.name} isn’t on the ${x.entry.listName || x.entry.className} spell list (set_expanded_spells adds spells to a list).`)
             const known = spellsKnownElsewhere(sheet, classIndex)
             if (known.has(s.index)) throw new ToolError(`${s.name} is already known from ${known.get(s.index)}.`)
-            if (s.level === 0 && x.cantrips.have >= x.cantrips.need) throw new ToolError(`${x.entry.className} already has all ${x.cantrips.need} cantrips: remove one first.`)
-            if (s.level > 0 && s.level > x.entry.maxLevel) throw new ToolError(`${s.name} is level ${s.level}; ${x.entry.className} can cast up to level ${x.entry.maxLevel}.`)
-            if (s.level > 0 && (x.spells.need === null || x.spells.have >= x.spells.need)) throw new ToolError(`${x.entry.className} already has all ${x.spells.need} spells (${x.spells.label.toLowerCase()}): remove one first.`)
+            if (s.level > 0 && x.spells.need === null) throw new ToolError(`${x.entry.className} doesn’t choose levelled spells (it has its whole list, or prepares from it): use prepare_character_spells.`)
+            if (!spellPoolFor(x.entry, spells.list).some((y) => y.index === s.index)) warnings.push(`${s.name} isn’t on the ${x.entry.listName || x.entry.className} spell list: added anyway; check with the DM (set_expanded_spells adds spells to a list for good).`)
+            if (s.level > 0 && s.level > x.entry.maxLevel) warnings.push(`${s.name} is level ${s.level}; ${x.entry.className} can cast up to level ${x.entry.maxLevel}: added anyway.`)
+            if (s.level === 0 && x.cantrips.have >= x.cantrips.need) warnings.push(`${x.entry.className} had all ${x.cantrips.need} cantrips: ${s.name} is one more than the class gives.`)
+            if (s.level > 0 && x.spells.have >= x.spells.need) warnings.push(`${x.entry.className} had all ${x.spells.need} spells (${x.spells.label.toLowerCase()}): ${s.name} is one more than the class gives.`)
             next = withSpellToggled(next, sheet, s, classIndex)
           }
-          return next
+          return warnings.length ? { character: next, result: { warnings } } : next
         }),
       )
     },
@@ -1038,7 +1087,75 @@ export default function register(ctx) {
       ),
   )
 
-  const OVERRIDE_KEY = /^(ac|maxHp|speed|initiative|profBonus|score\.(str|dex|con|int|wis|cha)|save\.(str|dex|con|int|wis|cha)|skill\.[a-z-]+|passive\.(perception|insight|investigation)|spellDc\.[\w-]+|spellAttack\.[\w-]+|slots\.[1-9]|resource\..+|attack\..+)$/
+  /* ---------- custom features ---------- */
+
+  const usesInput = {
+    usesMax: z.number().int().min(0).max(999).optional().describe('How many times it can be used between rests (0 = no tracker). Left out: read from the text, as for any feature'),
+    usesReset: z.enum(['short', 'long']).optional().describe('short = a short or long rest; long = a long rest'),
+  }
+  const usesOf = (max, reset, old) => (max === undefined ? (reset && old ? { ...old, reset } : old) : { max, reset: reset || old?.reset || 'long' })
+
+  tool(
+    'add_custom_feature',
+    {
+      write: true,
+      title: 'Write a feature on the sheet',
+      description:
+        'Like writing on a paper sheet: a feature that isn’t in any rules option (a DM’s boon, a magic blessing, a house rule) with its text and, if it has limited uses, a tracker. It shows in Features & traits as "Your own". For a race, class, background or feat that others could use, make homebrew instead (save_homebrew_…).',
+      inputSchema: z.object({ characterId, name: z.string().min(1).max(120), text: z.string().max(5000).optional(), ...usesInput }),
+    },
+    async ({ characterId: id, name, text, usesMax, usesReset }) =>
+      reply(
+        await change(id, (c) => {
+          const uses = usesOf(usesMax, usesReset, null)
+          const f = { id: uid(), name: name.trim(), desc: text?.trim() || '', ...(uses ? { uses } : {}) }
+          return { character: { ...c, customFeatures: [...(c.customFeatures || []), f] }, result: { customFeatureId: f.id } }
+        }),
+      ),
+  )
+
+  tool(
+    'update_custom_feature',
+    {
+      write: true,
+      title: 'Change a feature written on the sheet',
+      description: 'Changes the name, text or uses of a feature added with add_custom_feature (customFeatureId from get_character’s features).',
+      inputSchema: z.object({ characterId, customFeatureId: z.string(), name: z.string().min(1).max(120).optional(), text: z.string().max(5000).optional(), ...usesInput }),
+    },
+    async ({ characterId: id, customFeatureId, name, text, usesMax, usesReset }) =>
+      reply(
+        await change(id, (c) => {
+          const old = (c.customFeatures || []).find((f) => f.id === customFeatureId)
+          if (!old) throw new ToolError(`No custom feature “${customFeatureId}”. get_character lists them with customFeatureId.`)
+          const uses = usesOf(usesMax, usesReset, old.uses)
+          const { uses: _drop, ...rest } = old
+          const f = { ...rest, ...(name !== undefined ? { name: name.trim() } : {}), ...(text !== undefined ? { desc: text.trim() } : {}), ...(uses ? { uses } : {}) }
+          return { ...c, customFeatures: c.customFeatures.map((x) => (x.id === customFeatureId ? f : x)) }
+        }),
+      ),
+  )
+
+  tool(
+    'remove_custom_feature',
+    {
+      write: true,
+      destructive: true,
+      title: 'Remove a feature written on the sheet',
+      description: 'Takes a feature added with add_custom_feature off the sheet, with its tracker.',
+      inputSchema: z.object({ characterId, customFeatureId: z.string() }),
+    },
+    async ({ characterId: id, customFeatureId }) =>
+      reply(
+        await change(id, (c) => {
+          if (!(c.customFeatures || []).some((f) => f.id === customFeatureId)) throw new ToolError(`No custom feature “${customFeatureId}”.`)
+          const resources = { ...c.resources }
+          delete resources[`uses:custom:custom:${customFeatureId}`] // its tracker (derive: uses:<kind>:<index>)
+          return { ...c, customFeatures: c.customFeatures.filter((f) => f.id !== customFeatureId), resources }
+        }),
+      ),
+  )
+
+  const OVERRIDE_KEY = /^(ac|maxHp|speed|initiative|profBonus|score\.(str|dex|con|int|wis|cha)|mod\.(str|dex|con|int|wis|cha)|save\.(str|dex|con|int|wis|cha)|skill\.[a-z-]+|passive\.(perception|insight|investigation)|spellDc\.[\w-]+|spellAttack\.[\w-]+|slots\.[1-9]|resource\..+|attack\..+)$/
 
   tool(
     'set_character_overrides',
@@ -1046,7 +1163,7 @@ export default function register(ctx) {
       write: true,
       title: 'Type over a sheet number',
       description:
-        'Numbers typed over on the sheet (Edit numbers): they always win over what the app works out. Keys: ac, maxHp, speed, initiative, profBonus, score.<ability>, save.<ability>, skill.<skill index>, passive.perception|insight|investigation, spellDc.<class>, spellAttack.<class>, slots.<1-9>, resource.<limited use id>, attack.<inventory entry id>. clear goes back to the worked-out number. Use only when the player wants a number the rules don’t give.',
+        'Numbers typed over on the sheet (Edit numbers): they always win over what the app works out. Keys: ac, maxHp, speed, initiative, profBonus, score.<ability>, mod.<ability> (the modifier itself, when it shouldn’t follow the score; checks, saves, skills and attacks use it), save.<ability>, skill.<skill index>, passive.perception|insight|investigation, spellDc.<class>, spellAttack.<class>, slots.<1-9>, resource.<limited use id>, attack.<inventory entry id>. clear goes back to the worked-out number. Use only when the player wants a number the rules don’t give.',
       inputSchema: z.object({ characterId, set: z.record(z.string(), z.number().int().min(-50).max(999)).optional(), clear: z.array(z.string()).optional() }),
     },
     async ({ characterId: id, set = {}, clear = [] }) =>
@@ -1061,6 +1178,44 @@ export default function register(ctx) {
           const sheet = derive({ ...c, overrides }, rules)
           for (const k of Object.keys(set)) if (sheet.computed[k] === overrides[k]) delete overrides[k]
           return { ...c, overrides }
+        }),
+      ),
+  )
+
+  tool(
+    'mark_character_proficiencies',
+    {
+      write: true,
+      title: 'Mark skill or save proficiencies by hand',
+      description:
+        'Like filling in (or rubbing out) a circle on a paper sheet, outside the rules: a skill becomes not proficient, proficient or expertise; a saving throw not proficient or proficient. "rules" removes the mark and goes back to what the build gives. A mark equal to what the rules give isn’t kept. Use it only when the player wants a proficiency the build doesn’t give (a DM’s boon, training); proficiencies the rules offer as a choice go through make_character_choices.',
+      inputSchema: z.object({
+        characterId,
+        skills: z.record(z.string(), z.enum(['none', 'proficient', 'expert', 'rules'])).optional().describe('By skill index (stealth, sleight-of-hand…)'),
+        saves: z.object(Object.fromEntries(ABILITIES.map((a) => [a, z.enum(['none', 'proficient', 'rules']).optional()]))).optional().describe('By ability: str, dex, con, int, wis, cha'),
+      }),
+    },
+    async ({ characterId: id, skills = {}, saves = {} }) =>
+      reply(
+        await change(id, (c, { rules }) => {
+          const marks = { ...(c.proficiencyMarks || {}) }
+          for (const [skill, state] of Object.entries(skills)) {
+            if (!rules.skills.some((s) => s.index === skill)) throw new ToolError(`No skill “${skill}”. Skills: ${rules.skills.map((s) => s.index).join(', ')}.`)
+            if (state === 'rules') delete marks[`skill.${skill}`]
+            else marks[`skill.${skill}`] = state
+          }
+          for (const [a, state] of Object.entries(saves)) {
+            if (state === 'rules') delete marks[`save.${a}`]
+            else marks[`save.${a}`] = state
+          }
+          // As the sheet: a mark the rules already give isn't kept.
+          const sheet = derive({ ...c, proficiencyMarks: {} }, rules)
+          for (const [key, state] of Object.entries(marks)) {
+            const [kind, which] = key.split('.')
+            const rulesState = kind === 'save' ? sheet.saves[which]?.rules : sheet.skills.find((s) => s.index === which)?.rules
+            if (rulesState === state) delete marks[key]
+          }
+          return { ...c, proficiencyMarks: marks }
         }),
       ),
   )

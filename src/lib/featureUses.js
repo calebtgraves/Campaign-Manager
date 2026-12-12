@@ -47,7 +47,14 @@ export function featureUses(rawText, ctx) {
   const charges = text.match(/(?:has|have) (\d+|one|two|three|four|five|six) (?:[a-z]+ )?(?:charges|points|uses)\b/i)
   if (charges) return { max: WORDS[charges[1].toLowerCase()] || Number(charges[1]), reset }
 
-  if (/once you use (?:this feature|this trait|this ability|it|this feat)[^.]*can(?:'|’)?t use it again until you finish a/i.test(text)) return { max: 1, reset }
+  // "N times per long rest", "once per short or long rest", "twice between long rests"
+  const per = text.match(/\b(once|twice|one|two|three|four|five|\d+)(?: times?)? (?:per|each|a|between) (?:short or long |short |long )?rests?\b/i)
+  if (per) return { max: WORDS[per[1].toLowerCase()] || Number(per[1]) || 1, reset }
+  if (/once you use (?:this feature|this trait|this ability|it|this feat|this power)[^.]*(?:can(?:'|’)?t|cannot|can not) (?:use|do) (?:it|so|this) again until you finish a/i.test(text)) return { max: 1, reset }
+  // "Once used, it recharges on a short or long rest", "Once used, you regain the use when you finish a long rest"
+  if (/once used,? [^.]*(?:recharges?|regain|again)\b/i.test(text)) return { max: 1, reset }
+  // "It recharges when you finish a long rest" / "you regain the use of it after a short rest" (no count given: one use)
+  if (/(?:recharges?|regain (?:the |all |any )?(?:expended )?uses?(?: of (?:it|this \w+))?) (?:on|after|at|when you finish) a (?:short or long|short|long) rest/i.test(text)) return { max: 1, reset }
   // "You must then finish a short or long rest to use your Channel Divinity again."
   if (/must (?:then )?finish a [^.]*rest (?:before you can |to )(?:use|cast) (?:it|this \w+|your [\w' ]+)(?: in this way)? again/i.test(text)) return { max: 1, reset }
   return null

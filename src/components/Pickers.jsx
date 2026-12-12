@@ -7,14 +7,15 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Package, Shield, Skull, Sword } from 'lucide-react'
+import { Package, PenLine, Shield, Skull, Sword } from 'lucide-react'
 import { getItemList, imageUrl } from '../lib/api'
 import { useAsync } from '../lib/hooks'
 import { cx } from '../lib/util'
 import { CRBadge, RarityBadge, SearchInput } from './ui'
 import { useMonsterList } from '../state/useMonsters'
 
-function Typeahead({ items, loading, placeholder, filter, renderOption, onSelect, pageSize = 30, keepOpen = false }) {
+/** freeText(query): an extra last result for what was typed (an item of the player's own), or null. */
+function Typeahead({ items, loading, placeholder, filter, renderOption, onSelect, pageSize = 30, keepOpen = false, freeText = null }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
@@ -25,8 +26,10 @@ function Typeahead({ items, loading, placeholder, filter, renderOption, onSelect
   const results = useMemo(() => {
     if (!items) return []
     const q = query.trim().toLowerCase()
-    return items.filter((item) => filter(item, q))
-  }, [items, query, filter])
+    const list = items.filter((item) => filter(item, q))
+    const extra = freeText && query.trim() ? freeText(query.trim()) : null
+    return extra ? [...list, extra] : list
+  }, [items, query, filter, freeText])
 
   // How many results are shown; more load as the list is scrolled to the bottom.
   const [visible, setVisible] = useState(pageSize)
@@ -203,7 +206,13 @@ export function MonsterPicker({ onSelect, placeholder = 'Add a monster…', maxC
 }
 
 /** Search SRD items plus the campaign's custom items. */
-export function ItemPicker({ onSelect, customItems = [], placeholder = 'Add an item…', magicOnly = false }) {
+/**
+ * allowOwn: what's typed can also be added as an item of the player's own (a paper sheet's
+ * "grandfather's locket"): selected as { own: true, name }.
+ */
+const ownItem = (q) => ({ id: '__own', own: true, name: q })
+
+export function ItemPicker({ onSelect, customItems = [], placeholder = 'Add an item…', magicOnly = false, allowOwn = false }) {
   const { data, loading } = useAsync(getItemList, [])
   const items = useMemo(() => {
     const custom = customItems.map((c) => ({ ...c, custom: true, source: 'custom' }))
@@ -218,7 +227,17 @@ export function ItemPicker({ onSelect, customItems = [], placeholder = 'Add an i
       placeholder={placeholder}
       filter={filter}
       onSelect={onSelect}
-      renderOption={(item) => (
+      freeText={allowOwn ? ownItem : null}
+      renderOption={(item) =>
+        item.own ? (
+          <>
+            <span className="thumb thumb--fallback">
+              <PenLine size={16} />
+            </span>
+            <span className="picker__option-name">Add “{item.name}”</span>
+            <span className="picker__option-meta">Your own item</span>
+          </>
+        ) : (
         <>
           <span className="thumb thumb--fallback">
             {item.damage || /weapon/i.test(item.category || '') ? <Sword size={16} /> : item.armor || /armou?r|shield/i.test(item.category || '') ? <Shield size={16} /> : <Package size={16} />}
@@ -227,7 +246,8 @@ export function ItemPicker({ onSelect, customItems = [], placeholder = 'Add an i
           <span className="picker__option-meta">{item.custom ? 'Homebrew' : item.category}</span>
           {item.rarity ? <RarityBadge rarity={item.rarity} /> : item.cost && <span className="badge">{item.cost}</span>}
         </>
-      )}
+        )
+      }
     />
   )
 }

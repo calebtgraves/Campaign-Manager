@@ -71,7 +71,7 @@ export function featEffects(feat) {
   if (/proficiency in saving throws using the chosen ability/i.test(text)) fx.saveFromAbility = true
   for (const m of text.matchAll(/proficiency in ((?:strength|dexterity|constitution|intelligence|wisdom|charisma)(?:(?:,\s*|\s+and\s+|,\s*and\s+)(?:strength|dexterity|constitution|intelligence|wisdom|charisma))*) saving throws/gi)) fx.saves.push(...abilitiesIn(m[1]))
 
-  const skills = text.match(/proficiency in any combination of (\w+) skills/i) || text.match(/proficiency in (\w+) skills? of your choice/i)
+  const skills = text.match(/proficiency in any combination of (\w+) skills/i) || text.match(/proficiency (?:in|with) (\w+) skills? of your choice/i)
   if (skills) fx.skills = num(skills[1])
   // Skill Expert: "Choose one skill in which you have proficiency. You gain expertise with that skill"
   const expert = text.match(/choose (one|two|three|\d) (?:of your )?skills? (?:in which you have proficiency|you are proficient in)[^.]*\.[^.]*expertise/i) || text.match(/gain expertise (?:in|with) (one|two|three|\d) skills?/i)

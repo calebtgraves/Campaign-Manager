@@ -17,6 +17,10 @@
  *   hitDiceUsed, deathSaves, conditions, spells, inventory, coins, resources (uses of limited features)
  *   xp, details (alignment, personality, appearance, backstory…), notes
  *   extraFeats: [{ id, index, name, source }] feats given outside an Ability Score Improvement
+ *   proficiencyMarks: { 'skill.<index>': 'none' | 'proficient' | 'expert', 'save.<ability>': 'none' | 'proficient' }
+ *               the sheet's circles filled in (or rubbed out) by hand, outside the rules; they win
+ *   customFeatures: [{ id, name, desc, uses?: { max, reset } }] features the player wrote on the sheet
+ *               themselves (a DM's boon, a house rule), shown in Features & traits with a tracker
  *   summary:    the sheet's main numbers (characterSummary), kept up to date by the open sheet,
  *               so a DM's party (lib/party.js) can show them without working the sheet out
  */
@@ -55,6 +59,8 @@ export function newCharacterData() {
     extraLanguages: [],
     ammo: {}, // ammunition left for a weapon with no matching ammunition in the inventory: { [inventory id]: n }
     extraFeats: [], // feats not from an Ability Score Improvement (a variant race, a DM's gift): [{ id, index, name, source }]
+    proficiencyMarks: {}, // circles marked by hand: { 'skill.stealth': 'expert', 'save.dex': 'proficient' }
+    customFeatures: [], // written on the sheet by the player: [{ id, name, desc, uses?: { max, reset } }]
     summary: null, // characterSummary(sheet), written by the open sheet
   }
 }
@@ -91,6 +97,8 @@ export function migrateCharacterData(data) {
     extraLanguages: arr(d.extraLanguages).filter((x) => typeof x === 'string'),
     ammo: obj(d.ammo) || {},
     extraFeats: arr(d.extraFeats).filter((f) => f && typeof f === 'object' && typeof f.index === 'string' && f.id),
+    proficiencyMarks: obj(d.proficiencyMarks) || {},
+    customFeatures: arr(d.customFeatures).filter((f) => f && typeof f === 'object' && f.id && typeof f.name === 'string'),
     summary: obj(d.summary),
   }
 }
@@ -115,6 +123,8 @@ export function characterSummary(sheet) {
 
 /** An inventory entry from an item list summary (lib/api.js getItemList, or homebrew): the numbers the sheet needs are copied in. */
 export function inventoryItem(item, count = 1, id) {
+  // An item of the player's own, written on the sheet like on paper: just a name (and notes).
+  if (item.own) return { id, index: null, source: 'own', name: String(item.name || '').trim() || 'Item', count, equipped: false, weight: null, costGp: null, ...(item.notes ? { notes: item.notes } : {}) }
   return {
     id,
     index: item.index || item.id,
@@ -129,6 +139,12 @@ export function inventoryItem(item, count = 1, id) {
     ...(item.damage && { damage: item.damage, weaponCategory: item.weaponCategory, weaponRange: item.weaponRange, properties: item.properties || [] }),
   }
 }
+
+/** What opens when an inventory entry is clicked: the item, or for one of the player's own, its notes. */
+export const inventoryDetails = (it) =>
+  it.source === 'own'
+    ? { type: 'text', name: it.name, subtitle: 'Your own item', desc: it.notes || 'An item written on your sheet. It isn’t from the rules or your homebrew, so the app doesn’t know what it does.' }
+    : { type: 'item', source: it.source === 'magic' ? 'magic' : 'mundane', index: it.index, name: it.name }
 
 /** Total character level (all classes). */
 export const characterLevel = (c) => c.classes.reduce((sum, k) => sum + (Number(k.level) || 0), 0)

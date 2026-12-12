@@ -94,7 +94,15 @@ const str = (d) => z.string().optional().describe(d)
 const int = (d, min = 0, max = 99) => z.number().int().min(min).max(max).optional().describe(d)
 const entryList = (what, withLevel) =>
   z
-    .array(z.object({ name: z.string().min(1), ...(withLevel ? { level: z.number().int().min(1).max(20) } : {}), desc: z.string().describe('Its rules text (Markdown); paragraphs separated by blank lines') }))
+    .array(
+      z.object({
+        name: z.string().min(1),
+        ...(withLevel ? { level: z.number().int().min(1).max(20) } : {}),
+        desc: z.string().describe('Its rules text (Markdown); paragraphs separated by blank lines. The sheet reads limited uses ("once per long rest", "Once you use this trait, you can’t use it again until you finish a short or long rest", "a number of times equal to your Wisdom modifier") and, for homebrew, proficiencies ("You are proficient in Stealth") from it'),
+        usesMax: z.number().int().min(0).max(99).optional().describe('Uses before it resets, when the text doesn’t say clearly (0 = no tracker); leave out to read the text'),
+        usesReset: z.enum(['short', 'long']).optional().describe('When its uses come back (with usesMax)'),
+      }),
+    )
     .optional()
     .describe(`All its ${what}, replacing the current list. Entries keep their identity by name, so trackers on characters' sheets carry over.`)
 const prerequisites = z.array(z.object({ ability: abilitySchema, minimum: z.number().int().min(1).max(30) })).optional()
@@ -221,7 +229,7 @@ const featSchema = z
 /** Keeps the index of traits / features the entry already has (matched by name), so ids stay stable. */
 const keepIndexes = (list, before = []) => list.map((e) => {
   const old = before.find((b) => b.index && b.name.toLowerCase() === e.name.trim().toLowerCase() && (b.level === undefined || e.level === undefined || Number(b.level) === e.level))
-  return { ...(old ? { index: old.index } : {}), name: e.name, desc: e.desc, ...(e.level !== undefined ? { level: e.level } : {}) }
+  return { ...(old ? { index: old.index } : {}), name: e.name, desc: e.desc, ...(e.level !== undefined ? { level: e.level } : {}), usesMax: e.usesMax !== undefined ? String(e.usesMax) : '', usesReset: e.usesReset || '' }
 })
 
 function applyFields(kind, form, fields, { rules, spells }) {

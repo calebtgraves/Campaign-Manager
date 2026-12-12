@@ -43,6 +43,15 @@ export function spellCounts(character, sheet) {
 /** The spells a casting entry can pick from (its class's list, or a homebrew class's pasted list). spells: spell summaries. */
 export const spellPoolFor = (entry, spells) => (spells || []).filter((s) => s.classes.includes(entry.listName || entry.className) || entry.spellList?.includes(s.name.toLowerCase()))
 
+// Why a chosen spell is outside what its class offers, or null when it fits. Like a paper sheet,
+// such spells are allowed (a DM's ruling) but marked on the sheet and warned about by the MCP.
+export function spellOutside(entry, spell, spells) {
+  const found = (spells || []).find((s) => s.index === spell.index)
+  if (found && !spellPoolFor(entry, [found]).length) return `not on the ${entry.listName || entry.className} list`
+  if (spell.level > 0 && spell.level > entry.maxLevel) return `above the level ${entry.maxLevel} you can cast`
+  return null
+}
+
 /**
  * Adds or removes a spell in a class's list, as the Spells step does: a wizard's spellbook spells
  * start unprepared, others prepared; a replacement pick drops the duplicate known elsewhere.
@@ -59,27 +68,127 @@ export function withSpellToggled(character, sheet, spell, classIndex) {
 
 /* ---------- equipment ---------- */
 
+/* ---------- starting equipment ---------- */
+
+const COUNT_WORDS = { a: 1, an: 1, one: 1, any: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, twenty: 20 }
+// Item text that names a kind of item rather than one item -> its equipment category.
+const CATEGORY_NAMES = [
+  [/^(simple|martial) (melee|ranged) weapons?$/, (m) => `${m[1]}-${m[2]}-weapons`],
+  [/^(simple|martial) weapons?$/, (m) => `${m[1]}-weapons`],
+  [/^(melee|ranged) weapons?$/, (m) => `${m[1]}-weapons`],
+  [/^(light|medium|heavy) armou?r$/, (m) => `${m[1]}-armor`],
+  [/^(?:musical )?instruments?$/, () => 'musical-instruments'],
+  [/^artisan(?:'|’)?s? tools?$/, () => 'artisans-tools'],
+  [/^gaming sets?$/, () => 'gaming-sets'],
+  [/^holy symbols?$/, () => 'holy-symbols'],
+  [/^arcane foc(?:us|i)$/, () => 'arcane-foci'],
+  [/^druidic foc(?:us|i)$/, () => 'druidic-foci'],
+  [/^(?:equipment )?packs?$/, () => 'equipment-packs'],
+]
+const COIN = /^(cp|sp|ep|gp|pp)$/
+
+/**
+ * One starting-equipment entry, read for what it means: a kind of item ("Martial weapon",
+ * "two simple weapons", "a musical instrument of your choice") becomes a pick from that
+ * category; coins ("15 gp", or "Gp" × 15 as older homebrew saved it) become { coins }.
+ * Anything else stays the item it is. categories: the SRD's (rules.equipmentCategories).
+ */
+export function readEquipmentEntry(entry, categories = {}) {
+  if (!entry || entry.pick || entry.coins) return entry
+  const raw = String(entry.name || '').trim()
+  const text = raw.toLowerCase().replace(/\s+of your choice$/, '').replace(/^any\s+/, '').trim()
+  const coin = text.match(/^(\d+)\s*(cp|sp|ep|gp|pp)$/)
+  if (coin) return { coins: { [coin[2]]: Number(coin[1]) * (entry.count || 1) } }
+  if (COIN.test(text)) return { coins: { [text]: entry.count || 1 } }
+  const counted = text.match(/^(a|an|one|any|two|three|four|five|ten|twenty|\d+)\s+(.+)$/)
+  const n = counted ? COUNT_WORDS[counted[1]] || Number(counted[1]) : 1
+  const what = counted ? counted[2] : text
+  for (const [re, toIndex] of CATEGORY_NAMES) {
+    const m = what.match(re)
+    const cat = m && categories[toIndex(m)]
+    if (cat?.from?.length) return { pick: { label: raw.charAt(0).toUpperCase() + raw.slice(1), choose: n * (entry.count || 1), from: cat.from } }
+  }
+  return entry
+}
+
 /** Every starting-equipment choice from the class (first class only) and background. */
 export function equipmentChoicesOf(sheet) {
   const first = sheet.classes[0]
   const bg = sheet.background && !sheet.background.custom ? sheet.background : null
+  const cats = sheet.equipmentCategories || {}
   // Each entry and choice says where it comes from: "Wizard" or "Acolyte background".
   const classFrom = first ? first.def.name : ''
   const bgFrom = bg ? `${bg.name} background` : ''
-  const fixed = [...(first?.def.equipment || []).map((e) => ({ ...e, from: classFrom })), ...(bg?.equipment || []).map((e) => ({ ...e, from: bgFrom }))]
-  const choices = [...(first?.def.equipmentChoices || []).map((c) => ({ ...c, from: classFrom })), ...(bg?.equipmentChoices || []).map((c) => ({ ...c, from: bgFrom }))]
+  const fixed = []
+  const choices = []
+  const take = (list, from, prefix) =>
+    (list || []).forEach((e, i) => {
+      const read = readEquipmentEntry(e, cats)
+      // A fixed "martial weapon" is a pick: it becomes a choice with one option.
+      if (read.pick) choices.push({ id: `${prefix}:fixed:${i}`, label: read.pick.label, choose: 1, options: [[read]], from })
+      else fixed.push({ ...read, from })
+    })
+  const readChoice = (c, from) => ({ ...c, from, options: (c.options || []).map((opt) => opt.map((e) => readEquipmentEntry(e, cats))) })
+  take(first?.def.equipment, classFrom, `class:${first?.index}`)
+  take(bg?.equipment, bgFrom, `background:${bg?.index}`)
+  choices.unshift(...(first?.def.equipmentChoices || []).map((c) => readChoice(c, classFrom)))
+  choices.push(...(bg?.equipmentChoices || []).map((c) => readChoice(c, bgFrom)))
   return { fixed, choices }
 }
+
+/** The picks still to make in the starting-equipment choices ("Fighter: a martial weapon"), in class-equipment mode. */
+export function equipmentOpen(character, sheet) {
+  if (character.choices['equip:mode'] === 'custom') return []
+  return equipmentChoicesOf(sheet).choices.flatMap((ch) => {
+    const v = character.choices[`equip:${ch.id}`] || { option: 0, picks: {} }
+    return (ch.options[v.option ?? 0] || []).map((e, j) => (e.pick && (v.picks?.[j] || []).length < e.pick.choose ? (ch.label === e.pick.label ? ch.label : `${ch.label}: ${e.pick.label}`) : null)).filter(Boolean)
+  })
+}
+
+/** Coins the starting kit gives (a background's 15 gp): { gp: 15 }. */
+export function kitCoins(character, sheet) {
+  const { fixed, choices } = equipmentChoicesOf(sheet)
+  const out = {}
+  const addCoins = (e) => e?.coins && Object.entries(e.coins).forEach(([k, n]) => (out[k] = (out[k] || 0) + n))
+  fixed.forEach(addCoins)
+  for (const ch of choices) (ch.options[(character.choices[`equip:${ch.id}`] || {}).option ?? 0] || []).forEach(addCoins)
+  return out
+}
+
+/**
+ * Puts the kit's coins in the purse. The coins it put there last time (choices['equip:coins'])
+ * come out first, so using the kit again doesn't add them twice.
+ */
+export function withKitCoins(character, sheet) {
+  const before = character.choices['equip:coins'] || {}
+  const now = kitCoins(character, sheet)
+  const coins = { ...character.coins }
+  for (const k of new Set([...Object.keys(before), ...Object.keys(now)])) coins[k] = Math.max(0, (Number(coins[k]) || 0) - (before[k] || 0) + (now[k] || 0))
+  return { ...character, coins, choices: { ...character.choices, 'equip:coins': now } }
+}
+
+/** An equipment entry as text: "2 × Torch", "15 gp", "a martial weapon". */
+export const entryText = (e) => (e.coins ? Object.entries(e.coins).map(([k, n]) => `${n} ${k}`).join(', ') : e.pick ? e.pick.label : `${e.count > 1 ? `${e.count} × ` : ''}${e.name}`)
+
+/** A name as a lookup key, so "Light crossbow" finds the SRD's "Crossbow, light". */
+export const itemKey = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/^(.+?),\s*(light|heavy|hand)$/, '$2 $1')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
 
 /** The items a set of equipment picks adds up to: [{ index, name, count }]. */
 export function kitOf(character, sheet) {
   const { fixed, choices } = equipmentChoicesOf(sheet)
-  const items = [...fixed]
+  const items = fixed.filter((e) => !e.coins)
   for (const ch of choices) {
     const pick = character.choices[`equip:${ch.id}`] || {}
     const option = ch.options[pick.option ?? 0]
     if (!option) continue
     option.forEach((entry, j) => {
+      if (entry.coins) return // coins go in the purse (withKitCoins)
       if (entry.pick) {
         for (const index of pick.picks?.[j] || []) {
           const o = entry.pick.from.find((x) => x.index === index)
@@ -148,4 +257,21 @@ export function asiScores(abilities, before) {
   if (!abilities.length) return null
   const each = abilities.length === 1 ? 2 : 1
   return { scores: Object.fromEntries(abilities.map((a) => [a, Math.max(0, Math.min(each, 20 - before(a)))])) }
+}
+
+/**
+ * The spells a spell choice offers (feat or class-feature choices have from: [] and a
+ * spellFrom instead): { class (name), level, maxLevel (cantrips included), known (only spells
+ * the character has from the choice's class, for Spell Mastery) }.
+ */
+export function spellChoiceOptions(ch, spells, character) {
+  const f = ch.spellFrom || {}
+  const known = f.known ? new Set((character?.spells?.list || []).filter((s) => !ch.owner || s.class === ch.owner).map((s) => s.index)) : null
+  return spells.filter(
+    (sp) =>
+      (f.level === undefined || f.level === null || sp.level === f.level) &&
+      (f.maxLevel === undefined || sp.level <= f.maxLevel) &&
+      (!f.class || (sp.classes || []).includes(f.class)) &&
+      (!known || known.has(sp.index)),
+  )
 }

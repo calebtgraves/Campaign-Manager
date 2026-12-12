@@ -76,7 +76,8 @@ const namesText = (list = []) => list.map((x) => x.name.replace(/^([\w' ]+), (li
 
 /** "2 × Torch, a set of common clothes, 15 gp" -> [{ index, name, count }]. */
 export function parseItems(text) {
-  return commaList(String(text || '').replace(/\band\b/g, ','))
+  // "a belt pouch containing 15 gp" is a pouch and 15 gp (coins are read as coins by readEquipmentEntry)
+  return commaList(String(text || '').replace(/\band\b/g, ',').replace(/\s+(?:containing|with)\s+(?=\d+\s*(?:cp|sp|ep|gp|pp)\b)/gi, ','))
     .map((raw) => {
       const m = raw.match(/^(\d+)\s*(?:×|x)?\s+(.+)$/i)
       const count = m ? Number(m[1]) : 1
@@ -89,6 +90,12 @@ export const itemsText = (list = []) => list.map((e) => `${e.count > 1 ? `${e.co
 
 /** Traits / features in a form: [{ index?, name, level?, desc }]. */
 const cleanEntries = (list = []) => list.map((e) => ({ ...e, name: String(e.name || '').trim(), desc: String(e.desc || '').trim() })).filter((e) => e.name)
+/**
+ * A trait's or feature's uses in a form (usesMax '' = read from its text, as feats do) and back.
+ * Saved as uses: { max, reset }; max 0 = no tracker.
+ */
+const usesForm = (def) => ({ usesMax: def?.uses ? String(def.uses.max) : '', usesReset: def?.uses?.reset || '' })
+const usesOfEntry = (e) => (String(e.usesMax ?? '').trim() !== '' ? { uses: { max: Math.max(0, numberOr(e.usesMax, 0)), reset: e.usesReset || featureUses(e.desc, USES_PREVIEW)?.reset || 'long' } } : {})
 const entryIndex = (owner, e, i) => e.index || `${owner}-${slug(e.name) || i}${e.level ? `-${e.level}` : ''}`
 
 /* ---------- feats ---------- */
@@ -213,7 +220,7 @@ export function raceToForm(r, rules, { copy = false } = {}) {
     traits: (r.traits || [])
       .map((i) => own.get(i) || rules.traits[i])
       .filter(Boolean)
-      .map((t) => ({ ...(copy || !own.has(t.index) ? {} : { index: t.index }), name: t.name, desc: t.desc || '' })),
+      .map((t) => ({ ...(copy || !own.has(t.index) ? {} : { index: t.index }), name: t.name, desc: t.desc || '', ...usesForm(t) })),
   }
 }
 
@@ -221,7 +228,7 @@ export function raceFromForm(form, rules, existing = null, { subrace = false } =
   const name = form.name.trim()
   const index = newIndex(name, existing)
   const bonuses = bonusesOf(form)
-  const traitDefs = cleanEntries(form.traits).map((t, i) => ({ index: entryIndex(index, t, i), name: t.name, desc: t.desc, proficiencies: [], choices: [] }))
+  const traitDefs = cleanEntries(form.traits).map((t, i) => ({ index: entryIndex(index, t, i), name: t.name, desc: t.desc, proficiencies: [], choices: [], ...usesOfEntry(t) }))
   const free = numberOr(form.freeBonuses)
   const extraLanguages = numberOr(form.extraLanguages)
   const extraSkills = numberOr(form.extraSkills)
@@ -298,7 +305,7 @@ export function classToForm(k, rules, { copy = false } = {}) {
     for (const i of l.features) {
       const f = own.get(i) || rules.features[i]
       if (!f || f.name === ASI_NAME) continue
-      features.push({ ...(copy || !own.has(i) ? {} : { index: i }), name: f.name, level: l.level, desc: f.desc || '' })
+      features.push({ ...(copy || !own.has(i) ? {} : { index: i }), name: f.name, level: l.level, desc: f.desc || '', ...usesForm(f) })
     }
   }
   const skill = (k.choices || []).find((c) => c.kind === 'proficiency' && c.from.every((o) => o.index.startsWith('skill-')))
@@ -419,7 +426,7 @@ export function classFromForm(form, rules, existing = null, spellIndex = () => n
   const features = cleanEntries(form.features).map((f, i) => ({ ...f, level: Math.min(20, Math.max(1, numberOr(f.level, 1))), index: entryIndex(index, { ...f, level: numberOr(f.level, 1) }, i) }))
   const asiLevels = [...new Set(form.asiLevels.map(Number))].filter((l) => l >= 1 && l <= 20)
   const asi = { index: `${index}-ability-score-improvement`, name: ASI_NAME, level: asiLevels[0] || 4, class: index, desc: ASI_DESC }
-  const featureDefs = [...features.map((f) => ({ index: f.index, name: f.name, level: f.level, class: index, desc: f.desc })), ...(asiLevels.length ? [asi] : [])]
+  const featureDefs = [...features.map((f) => ({ index: f.index, name: f.name, level: f.level, class: index, desc: f.desc, ...usesOfEntry(f) })), ...(asiLevels.length ? [asi] : [])]
   const casts = form.casterType !== 'none'
   const template = casts ? rules.classes[SLOT_TEMPLATE[form.casterType]] : null
   const castLevel = numberOr(form.castLevel, 1)
@@ -500,7 +507,7 @@ export function subclassToForm(s, rules, { copy = false } = {}) {
       l.features
         .map((i) => own.get(i) || rules.features[i])
         .filter(Boolean)
-        .map((f) => ({ ...(copy || !own.has(f.index) ? {} : { index: f.index }), name: f.name, level: l.level, desc: f.desc || '' })),
+        .map((f) => ({ ...(copy || !own.has(f.index) ? {} : { index: f.index }), name: f.name, level: l.level, desc: f.desc || '', ...usesForm(f) })),
     ),
     spells: Object.entries(byLevel)
       .map(([lv, names]) => `${lv}: ${names.join(', ')}`)
@@ -533,7 +540,7 @@ export function subclassFromForm(form, rules, existing = null, spellIndex = () =
     desc: form.desc.trim(),
     levels,
     spells,
-    featureDefs: features.map((f) => ({ index: f.index, name: f.name, level: f.level, class: form.class, subclass: index, desc: f.desc })),
+    featureDefs: features.map((f) => ({ index: f.index, name: f.name, level: f.level, class: form.class, subclass: index, desc: f.desc, ...usesOfEntry(f) })),
     spellcasting: form.casts
       ? { ability: form.castAbility, list: form.castList || null, level: Math.min(20, Math.max(1, numberOr(form.castLevel, 3))), table: (form.castRows || thirdCasterRows()).map((r) => ({ cantrips: numberOr(r.cantrips), known: numberOr(r.known) || null, slots: nine(r.slots).map((n) => numberOr(n)) })) }
       : null,

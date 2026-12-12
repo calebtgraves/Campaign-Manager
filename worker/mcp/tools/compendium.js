@@ -7,12 +7,28 @@ import { RARITY_ORDER } from '../../../src/lib/api'
 import { roll } from '../../../src/lib/dice'
 import { SCHOOLS } from '../../../src/lib/spellParser'
 import { crNumber } from '../../../src/lib/statblockParser'
-import { conditions, itemDetail, itemList, monsterDetail, monsterList, ruleDetail, searchRules, spellDetail, spellList } from '../../domain/compendium'
+import { conditions, itemDetail, itemList, monsterDetail, monsterList, ruleDetail, searchRules, spellDetail, spellList, stem } from '../../domain/compendium'
 import { clean, CREATURE_TYPES, crSchema, itemRow, monsterRow, SIZES, spellRow, ToolError } from '../shared'
 
 const limit = z.number().int().min(1).max(100).optional().describe('Most results (default 25)')
 
-const matches = (text, q) => !q || String(text || '').toLowerCase().includes(q.trim().toLowerCase())
+/**
+ * Whether a name fits a search: the text as typed, or every word of it (by stem, any order),
+ * so "light crossbow" finds "Crossbow, light" and "healing potions" finds "Potion of Healing".
+ */
+const matches = (text, q) => {
+  if (!q || !q.trim()) return true
+  const name = String(text || '').toLowerCase()
+  if (name.includes(q.trim().toLowerCase())) return true
+  const words = q.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean).map(stem)
+  return words.length > 0 && words.every((w) => name.includes(w))
+}
+/** Categories match loosely: "weapons" finds "Weapon", "wondrous" finds "Wondrous Items". */
+const sameCategory = (have, want) => {
+  const a = String(have || '').toLowerCase()
+  const b = stem(want.trim().toLowerCase())
+  return a.startsWith(b) || stem(a) === b
+}
 
 /** Paged results: the first `limit` rows and how many matched in all. */
 const page = (rows, max = 25) => ({ total: rows.length, results: rows.slice(0, max), ...(rows.length > max ? { more: `${rows.length - max} more; narrow the search` } : {}) })
@@ -98,7 +114,7 @@ export default function register({ tool, library }) {
       title: 'Search items',
       description: 'Finds equipment and magic items in the SRD and the DM’s homebrew items. Returns ids for get_item and loot piles.',
       inputSchema: z.object({
-        query: z.string().optional().describe('Part of the name'),
+        query: z.string().optional().describe('Part of the name, or its words in any order ("light crossbow", "potion healing")'),
         source: z.enum(['magic', 'mundane', 'homebrew']).optional(),
         rarity: z.enum(RARITY_ORDER).optional(),
         category: z.string().optional().describe('An item category as search results show it, e.g. "Weapon", "Armor", "Potion", "Ring", "Wondrous Items", "Adventuring Gear"'),
@@ -112,7 +128,7 @@ export default function register({ tool, library }) {
           matches(i.name, query) &&
           (!source || (source === 'homebrew' ? i.custom : i.source === source)) &&
           (!rarity || i.rarity === rarity) &&
-          (!category || i.category?.toLowerCase() === category.trim().toLowerCase()),
+          (!category || sameCategory(i.category, category)),
       )
       return page(rows.map(itemRow), max)
     },
@@ -132,7 +148,7 @@ export default function register({ tool, library }) {
     'search_rules',
     {
       title: 'Search the rules',
-      description: 'Finds sections of the SRD rules (combat, spellcasting, equipment, adventuring, …) by name. Read one with get_rule.',
+      description: 'Finds sections of the SRD rules (combat, spellcasting, equipment, adventuring, …) by name or by what their text covers ("grapple" finds the grappling rules inside Melee Attacks, with the heading and a snippet). Read one with get_rule.',
       inputSchema: z.object({ query: z.string().describe('e.g. "grapple", "cover", "resting"; empty lists every section') }),
     },
     async ({ query }) => searchRules(query),

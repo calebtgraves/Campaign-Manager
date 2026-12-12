@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react'
 import { Check, Dices, Eye, Info, Minus, Plus, Sparkles, Trash2, X } from 'lucide-react'
-import { ABILITIES, ABILITY_NAMES, inventoryItem } from '../../lib/character'
+import { ABILITIES, ABILITY_NAMES, inventoryDetails, inventoryItem } from '../../lib/character'
 import {
   asiDone,
   averageHp,
@@ -33,7 +33,7 @@ import HomebrewOptionEditor from '../../components/HomebrewOptionEditor'
 import { SpellListAdditions } from '../../components/SpellListEditor'
 import { useHomebrewOptions, useLibrary } from '../../state/LibraryContext'
 import { DeclinedMark, useDeclined } from './declined'
-import { equipmentChoicesOf, gpToCoins, kitOf, spellCounts, spellsKnownElsewhere, STARTING_WEALTH, withOverlaps, withSpellToggled } from '../../lib/characterBuild'
+import { entryText, equipmentChoicesOf, equipmentOpen, gpToCoins, itemKey, kitOf, withKitCoins, spellChoiceOptions, spellCounts, spellsKnownElsewhere, STARTING_WEALTH, withOverlaps, withSpellToggled } from '../../lib/characterBuild'
 
 export { spellCounts, spellsKnownElsewhere }
 import { useCharacterRules } from '../../state/useCharacterRules'
@@ -54,7 +54,7 @@ const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutr
 /** Whether a step is done, for the step list. */
 export function stepDone(step, character, sheet) {
   if (step in sheet.progress) return sheet.progress[step]
-  if (step === 'equipment') return character.inventory.length > 0
+  if (step === 'equipment') return character.inventory.length > 0 && equipmentOpen(character, sheet).length === 0
   if (step === 'spells') return sheet.classes.length > 0 && (sheet.casting.length === 0 || spellCounts(character, sheet).every((x) => x.cantrips.have >= x.cantrips.need && (x.spells.need === null || x.spells.have >= x.spells.need)))
   if (step === 'details') return !!character.details.alignment
   return false
@@ -102,8 +102,14 @@ function OptionCard({ title, meta, selected, onSelect, onDetails, declined = fal
 }
 
 /** A choice from the rules ("choose 2 skills"): pills, at most `choose` picked. */
+/** Lists longer than this get a filter box (Magical Secrets offers every spell up to a level). */
+const FILTER_OVER = 40
+
 function ChoiceList({ choice, onChange, detailsOf, taken = new Set() }) {
   const { openDetails } = useUi()
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const shown = q ? choice.from.filter((o) => choice.picks.includes(o.index) || o.name.toLowerCase().includes(q)) : choice.from
   // taken: what the step knows you have; choice.taken: what the rules engine found elsewhere.
   const isTaken = (index) => taken.has(index) || !!choice.taken?.includes(index)
   const need = Math.min(choice.choose, choice.from.length)
@@ -129,8 +135,9 @@ function ChoiceList({ choice, onChange, detailsOf, taken = new Set() }) {
           <Sparkles size={13} aria-hidden="true" /> {choice.kind === 'language' ? `You already speak ${o.name} (from ${o.source})` : choice.kind === 'spell' ? `You already know ${o.name} from ${o.source}` : `You already have ${o.name} from ${o.source}`}, so choose another from this list.
         </p>
       ))}
+      {choice.from.length > FILTER_OVER && <input type="search" className="input build-choice__filter" placeholder={`Filter ${choice.from.length} options…`} aria-label={`Filter ${choice.label}`} value={query} onChange={(e) => setQuery(e.target.value)} />}
       <div className="build-choice__options">
-        {choice.from.map((o) => {
+        {shown.map((o) => {
           const active = choice.picks.includes(o.index)
           const details = detailsOf?.(o)
           return (
@@ -314,6 +321,7 @@ function HitPointRolls({ character, entry, update, first }) {
 function ClassStep({ character, sheet, rules, update, setChoice }) {
   const declined = useDeclined() // homebrew the campaign's DM didn't approve (declined.jsx)
   const { openDetails, confirm } = useUi()
+  const spells = useSpellList().data || []
   const [adding, setAdding] = useState(character.classes.length === 0)
   const setClass = (i, patch) => update((c) => ({ ...c, classes: c.classes.map((k, j) => (j === i ? { ...k, ...patch } : k)) }))
   const addClass = (k) => {
@@ -412,13 +420,15 @@ function ClassStep({ character, sheet, rules, update, setChoice }) {
             )}
             {sheet.choices.class
               .filter((ch) => ch.owner === entry.index)
+              // Spell choices (Magical Secrets, Mystic Arcanum) get their options from the spell list.
+              .map((ch) => (ch.spellFrom ? { ...ch, from: spellChoiceOptions(ch, spells, character).map((sp) => ({ index: sp.index, name: sp.name, level: sp.level })) } : ch))
               .map((ch) => (
                 <ChoiceList
                   key={ch.id}
                   choice={ch}
                   onChange={(picks) => setChoice(ch.id, withOverlaps(ch, picks))}
-                  taken={ch.kind === 'expertise' ? new Set() : taken}
-                  detailsOf={ch.kind === 'feature' ? (o) => (rules.features[o.index] ? { type: 'text', name: rules.features[o.index].name, subtitle: k.name, desc: rules.features[o.index].desc } : null) : null}
+                  taken={ch.kind === 'expertise' || ch.spellFrom?.known ? new Set() : ch.kind === 'spell' ? new Set((sheet.knownSpells || []).filter((i) => !ch.picks.includes(i))) : taken}
+                  detailsOf={ch.kind === 'feature' ? (o) => (rules.features[o.index] ? { type: 'text', name: rules.features[o.index].name, subtitle: k.name, desc: rules.features[o.index].desc } : null) : ch.kind === 'spell' ? (o) => ({ type: 'spell', index: o.index, name: o.name }) : null}
                 />
               ))}
             <HitPointRolls character={character} entry={entry} update={update} first={i === 0} />
@@ -788,7 +798,7 @@ function FeatEffects({ feat, choice, sheet, setChoice }) {
     .filter((ch) => ch.asiId === choice.id)
     // Ability options show the current score ("Strength 14", or "Strength 14 → 15" once picked: the score already includes it)
     .map((ch) => (ch.kind === 'ability' ? { ...ch, from: ch.from.map((o) => ({ ...o, name: scoreLabel(o, ch.picks.includes(o.index)) })) } : ch))
-    .map((ch) => (ch.spellFrom ? { ...ch, from: spells.filter((sp) => sp.level === ch.spellFrom.level && (sp.classes || []).includes(ch.spellFrom.class)).map((sp) => ({ index: sp.index, name: sp.name, level: sp.level })) } : ch))
+    .map((ch) => (ch.spellFrom ? { ...ch, from: spellChoiceOptions(ch, spells, null).map((sp) => ({ index: sp.index, name: sp.name, level: sp.level })) } : ch))
   const taken = new Set(sheet.proficiencies.map((p) => p.index).concat(sheet.skills.filter((s) => s.proficient).map((s) => skillProficiency(s.index)), sheet.languageIndexes))
   return (
     <div className="build-feat-fx">
@@ -889,7 +899,7 @@ function PackContents({ entry, named = true }) {
   )
 }
 
-const optionLabel = (option) => option.map((e) => (e.pick ? e.pick.label : `${e.count > 1 ? `${e.count} × ` : ''}${e.name}`)).join(', ')
+const optionLabel = (option) => option.map(entryText).join(', ')
 
 function EquipmentStep({ character, sheet, update, setChoice }) {
   const { confirm, toast, openDetails, roll } = useUi()
@@ -918,15 +928,17 @@ function EquipmentStep({ character, sheet, update, setChoice }) {
   }
   const { choices, fixed } = equipmentChoicesOf(sheet)
   const byIndex = useMemo(() => new Map((items.data || []).filter((i) => i.source !== 'magic').map((i) => [i.index, i])), [items.data])
+  // Homebrew kits name items in words ("Light crossbow"): found by name when the index doesn't match.
+  const byName = useMemo(() => new Map((items.data || []).filter((i) => i.source !== 'magic').map((i) => [itemKey(i.name), i])), [items.data])
 
   const applyKit = async () => {
     if (character.inventory.length && !(await confirm({ title: 'Replace your inventory?', message: 'Your inventory is swapped for this starting kit. Coins are kept.', confirmLabel: 'Use the kit' }))) return
     const next = kitOf(character, sheet).map((e) => {
-      const summary = byIndex.get(e.index) || { index: e.index, name: e.name, source: 'mundane' }
+      const summary = byIndex.get(e.index) || byName.get(itemKey(e.name)) || { index: e.index, name: e.name, source: 'mundane' }
       const entry = inventoryItem(summary, e.count, uid())
       return { ...entry, equipped: !!(entry.armor || entry.damage) }
     })
-    update((c) => ({ ...c, inventory: next }))
+    update((c) => withKitCoins({ ...c, inventory: next }, sheet))
     toast('Starting equipment added to your inventory', { tone: 'success' })
   }
   const addItem = (item) => update((c) => ({ ...c, inventory: [...c.inventory, inventoryItem(item, 1, uid())] }))
@@ -984,7 +996,7 @@ function EquipmentStep({ character, sheet, update, setChoice }) {
       <p className="muted">Pick your starting gear, put it in your inventory, then add or remove anything.</p>
       {[...new Set(fixed.map((e) => e.from))].map((from) => (
         <p key={from} className="build-equip__fixed">
-          <span className="build-choice__label">You get</span> {fixed.filter((e) => e.from === from).map((e) => `${e.count > 1 ? `${e.count} × ` : ''}${e.name}`).join(', ')}
+          <span className="build-choice__label">You get</span> {fixed.filter((e) => e.from === from).map(entryText).join(', ')}
           <span className="build-choice__source"> · from {from === sheet.classes[0]?.def.name ? `your ${from.toLowerCase()} class` : `your ${from}`}</span>
         </p>
       ))}
@@ -1047,7 +1059,7 @@ function EquipmentStep({ character, sheet, update, setChoice }) {
       <ul className="build-inventory">
         {character.inventory.map((it) => (
           <li key={it.id} className="build-inventory__item">
-            <button type="button" className="open-target" onClick={() => openDetails({ type: 'item', source: it.source === 'magic' ? 'magic' : 'mundane', index: it.index, name: it.name })}>
+            <button type="button" className="open-target" onClick={() => openDetails(inventoryDetails(it))}>
               <span className="grow">
                 <span className="open-target__title">{it.name}</span>
                 <span className="open-target__meta">{[mode === 'custom' && it.costGp != null && gpText(it.costGp * (it.count || 0)), it.damage, it.armor && (it.armorCategory === 'Shield' ? '+2 AC' : `AC ${it.armor.base}${it.armor.dex ? ' + Dex' : ''}`)].filter(Boolean).join(' · ')}</span>
@@ -1066,7 +1078,7 @@ function EquipmentStep({ character, sheet, update, setChoice }) {
           </li>
         ))}
       </ul>
-      <ItemPicker onSelect={addItem} customItems={library.items} placeholder={mode === 'custom' ? 'Buy an item…' : 'Add an item…'} />
+      <ItemPicker allowOwn={mode !== 'custom'} onSelect={addItem} customItems={library.items} placeholder={mode === 'custom' ? 'Buy an item…' : 'Add an item…'} />
     </div>
   )
 }
@@ -1086,8 +1098,7 @@ function SpellsStep({ character, sheet, update }) {
   const { rules } = useCharacterRules()
   const list = character.spells.list || []
   const toggle = (spell, classIndex, limit, have) => {
-    const has = list.some((s) => s.index === spell.index && s.class === classIndex)
-    if (!has && have >= limit) return
+    // Going over the count is allowed (a DM's ruling, as on paper): the count turns red.
     // A replacement pick also drops the duplicate it replaces (same level, known elsewhere).
     update((c) => withSpellToggled(c, sheet, spell, classIndex))
   }
@@ -1110,9 +1121,11 @@ function SpellsStep({ character, sheet, update }) {
         const q = query.trim().toLowerCase()
         const fullPool = (spells.data || []).filter((s) => s.classes.includes(entry.listName || entry.className) || entry.spellList?.includes(s.name.toLowerCase()))
         const pool = q ? fullPool.filter((s) => s.name.toLowerCase().includes(q)) : fullPool
+        // Searching also finds spells from other lists, which can be taken with a DM's say-so.
+        const otherPool = q ? (spells.data || []).filter((s) => s.name.toLowerCase().includes(q) && !fullPool.some((p) => p.index === s.index)) : []
         const domain = (k.subclass?.spells || []).filter((s) => !s.level || s.level <= k.level).map((s) => s.spell.name)
         const elsewhere = spellsKnownElsewhere(sheet, entry.classIndex)
-        const section = (title, items, count, limit, cantrip = false) => {
+        const section = (title, items, count, limit, cantrip = false, others = []) => {
           const duplicates = list.filter((x) => x.class === entry.classIndex && elsewhere.has(x.index) && items.some((s) => s.index === x.index))
           // Spells you have here that this list doesn't offer (a deleted homebrew spell, one from
           // another class's list, or one above your level now): shown so they can be removed.
@@ -1122,7 +1135,7 @@ function SpellsStep({ character, sheet, update }) {
           <div className="build-choice">
             <div className="build-choice__head">
               <span className="build-choice__label">{title}</span>
-              <span className={cx('build-choice__count', count >= limit && 'is-done')}>
+              <span className={cx('build-choice__count', count === limit && 'is-done', count > limit && 'is-over')} title={count > limit ? 'More than the class allows: check with your DM' : undefined}>
                 {count} of {limit}
               </span>
             </div>
@@ -1156,6 +1169,7 @@ function SpellsStep({ character, sheet, update }) {
               }
               const official = items.filter((s) => !isExpanded(s))
               const extra = items.filter(isExpanded)
+              const otherList = others.filter((s) => !list.some((x) => x.index === s.index && x.class === entry.classIndex))
               return (
                 <>
                   <div className="build-choice__options">
@@ -1173,13 +1187,22 @@ function SpellsStep({ character, sheet, update }) {
                       <div className="build-choice__options">{extra.map(pill)}</div>
                     </div>
                   )}
+                  {otherList.length > 0 && (
+                    <div className="build-expanded build-expanded--other">
+                      <span className="build-expanded__label">
+                        <Sparkles size={12} aria-hidden="true" /> From other lists
+                        <span className="build-expanded__note">not on the {listName} list: only with your DM’s say-so</span>
+                      </span>
+                      <div className="build-choice__options">{otherList.slice(0, 30).map(pill)}</div>
+                    </div>
+                  )}
                 </>
               )
             })()}
             {stray.length > 0 && (
               <div className="build-stray">
                 <p className="build-choice__overlap">
-                  <Sparkles size={13} aria-hidden="true" /> {stray.length === 1 ? 'This spell isn’t' : 'These spells aren’t'} on your {entry.listName || entry.className} list (deleted, from another list, or above your level). Remove {stray.length === 1 ? 'it' : 'them'} to free the slot.
+                  <Sparkles size={13} aria-hidden="true" /> {stray.length === 1 ? 'This spell isn’t' : 'These spells aren’t'} on your {entry.listName || entry.className} list (from another list, deleted, or above your level). Keep {stray.length === 1 ? 'it' : 'them'} if your DM agreed, or remove {stray.length === 1 ? 'it' : 'them'}.
                 </p>
                 <div className="build-choice__options">
                   {stray.map((x) => (
@@ -1228,8 +1251,8 @@ function SpellsStep({ character, sheet, update }) {
                 </div>
               )
             })()}
-            {cantrips.need > 0 && section('Cantrips', pool.filter((s) => s.level === 0), cantrips.have, cantrips.need, true)}
-            {leveled.need !== null && section(`${leveled.label} (up to level ${entry.maxLevel})`, pool.filter((s) => s.level > 0 && s.level <= entry.maxLevel), leveled.have, leveled.need)}
+            {cantrips.need > 0 && section('Cantrips', pool.filter((s) => s.level === 0), cantrips.have, cantrips.need, true, otherPool.filter((s) => s.level === 0))}
+            {leveled.need !== null && section(`${leveled.label} (up to level ${entry.maxLevel})`, pool.filter((s) => s.level > 0 && s.level <= entry.maxLevel), leveled.have, leveled.need, false, otherPool.filter((s) => s.level > 0 && s.level <= entry.maxLevel))}
             {domain.length > 0 && <p className="muted">Always prepared from your {k.def.subclassFlavor.toLowerCase()}: {domain.join(', ')}.</p>}
           </section>
         )

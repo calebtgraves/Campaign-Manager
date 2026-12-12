@@ -12,6 +12,7 @@ import {
   getMonster,
   getMonsterList,
   getRule,
+  getRuleTexts,
   getRuleTree,
   getSpell,
   getSpellList,
@@ -87,19 +88,48 @@ export async function itemDetail(library, id) {
 
 export const conditions = () => getConditions()
 
-/** Rule sections whose name matches, flattened from the rule tree. */
+/** A search word's stem, so "grapple" finds "grappling" and "grappled", "resting" finds "rest". */
+export const stem = (word) => {
+  const w = word.toLowerCase()
+  const s = w.replace(/(ing|ed|es|s|e)$/, '').replace(/(.)\1$/, '$1')
+  return s.length >= 4 ? s : w // short words stay whole ("ring" isn't "r")
+}
+
+/**
+ * Rule sections whose name or text has every word of the query (by stem): sections named for
+ * it first, then ones that mention it, each with the heading it's under and a short snippet.
+ */
 export async function searchRules(query) {
-  const tree = await getRuleTree()
-  const q = query.trim().toLowerCase()
-  const out = []
+  const [tree, texts] = await Promise.all([getRuleTree(), getRuleTexts().catch(() => [])])
+  const chapterOf = new Map()
+  const order = []
   const walk = (nodes, chapter) => {
     for (const n of nodes) {
-      if (!q || n.name.toLowerCase().includes(q)) out.push({ index: n.index, name: n.name, chapter: chapter || null })
+      chapterOf.set(n.index, chapter || null)
+      order.push(n)
       walk(n.children || [], chapter || n.name)
     }
   }
   walk(tree, null)
-  return out
+  const words = query.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w.length > 1).map(stem)
+  if (!words.length) return order.map((n) => ({ index: n.index, name: n.name, chapter: chapterOf.get(n.index) }))
+  const descOf = new Map(texts.map((r) => [r.index, r.desc || '']))
+  const has = (text) => words.every((w) => text.toLowerCase().includes(w))
+  const named = []
+  const mentioned = []
+  for (const n of order) {
+    const row = { index: n.index, name: n.name, chapter: chapterOf.get(n.index) }
+    if (has(n.name)) named.push(row)
+    else {
+      const desc = descOf.get(n.index) || ''
+      if (!has(desc)) continue
+      const at = desc.toLowerCase().indexOf(words[0])
+      const heading = [...desc.slice(0, at).matchAll(/^#+\s*(.+)$/gm)].pop()?.[1]
+      const snippet = desc.slice(Math.max(0, at - 80), at + 160).replace(/\s+/g, ' ').trim()
+      mentioned.push({ ...row, ...(heading ? { heading } : {}), snippet: `…${snippet}…` })
+    }
+  }
+  return [...named, ...mentioned]
 }
 
 export async function ruleDetail(index) {

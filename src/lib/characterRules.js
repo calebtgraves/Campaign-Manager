@@ -79,9 +79,9 @@ export function indexRules(srd, homebrew = {}) {
   const backgrounds = [...srd.backgrounds, ...hb('backgrounds')]
   const feats = [...srd.feats, ...hb('feats')]
   const traits = { ...srd.traits }
-  for (const t of defs([...hb('races'), ...subraces], 'traitDefs')) traits[t.index] = t
+  for (const t of defs([...hb('races'), ...subraces], 'traitDefs')) traits[t.index] = { ...t, homebrew: true }
   const features = { ...srd.features }
-  for (const f of defs([...hb('classes'), ...subclasses], 'featureDefs')) features[f.index] = f
+  for (const f of defs([...hb('classes'), ...subclasses], 'featureDefs')) features[f.index] = { ...f, homebrew: true }
   return {
     races: byIndex(races),
     classes: byIndex(classes),
@@ -91,6 +91,7 @@ export function indexRules(srd, homebrew = {}) {
     traits,
     skills: srd.skills,
     languages: srd.languages,
+    equipmentCategories: srd.equipmentCategories || {},
     list: { races, classes, backgrounds, feats },
   }
 }
@@ -134,6 +135,54 @@ const asA = (name, text) => {
 }
 const listWords = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
+const wordNumber = (w) => (/^\d+$/.test(w) ? Number(w) : NUMBER_WORDS.indexOf(String(w).toLowerCase()))
+
+/**
+ * The choices a class feature asks for: its own (feature.choice / feature.choices, which the
+ * SRD snapshot fills in, including ones the API only gives in words), or, for a homebrew
+ * feature with none, the skills or languages "of your choice" its text names.
+ */
+export function featureChoicesOf(f, skills, languages) {
+  const own = [f.choice, ...(f.choices || [])].filter(Boolean)
+  if (own.length) return own
+  const text = String(f.desc || '')
+  const out = []
+  const sk = text.match(/proficiency (?:in|with) (\w+) skills? of your choice/i)
+  if (sk && wordNumber(sk[1]) > 0) out.push({ id: `feature:${f.index}:skills`, label: `${f.name}: skills`, choose: wordNumber(sk[1]), kind: 'proficiency', from: skills.map((s) => ({ index: skillProficiency(s.index), name: `Skill: ${s.name}` })) })
+  const lang = text.match(/learn (\w+) (?:additional |extra )?languages? of your choice/i)
+  if (lang && wordNumber(lang[1]) > 0) out.push({ id: `feature:${f.index}:languages`, label: `${f.name}: languages`, choose: wordNumber(lang[1]), kind: 'language', from: languages.map((l) => ({ index: l.index, name: l.name })) })
+  return out
+}
+
+/**
+ * Proficiencies a homebrew trait or feature gives in words: "You are proficient in Stealth",
+ * "You gain proficiency with light armor and shields", "You have proficiency in Wisdom saving
+ * throws". Lists with "or" or "of your choice" are choices (featureChoicesOf), not grants.
+ * Names are matched to the rules' own proficiencies (skills, armor, weapons, tools), so they
+ * count the same as an SRD grant; anything else is kept by name (a tool, a weapon).
+ */
+export function proficienciesInText(text, rules) {
+  const out = []
+  const known = new Map()
+  for (const p of [...rules.list.classes.flatMap((k) => [...(k.proficiencies || []), ...(k.multiclass?.proficiencies || [])]), ...rules.list.backgrounds.flatMap((b) => b.proficiencies || []), ...rules.list.races.flatMap((r) => r.proficiencies || [])]) if (p?.name) known.set(p.name.toLowerCase(), p)
+  for (const sk of rules.skills) known.set(sk.name.toLowerCase(), { index: skillProficiency(sk.index), name: `Skill: ${sk.name}` })
+  for (const a of ABILITIES) known.set(`${ABILITY_NAMES[a].toLowerCase()} saving throws`, { index: `saving-throw-${a}`, name: `Saving Throw: ${ABILITY_NAMES[a]}` })
+  const re = /\byou (?:are|become) proficient (?:in|with) ([^.;]+)|\byou (?:gain|have|also gain) proficiency (?:in|with) ([^.;]+)/gi
+  for (const m of String(text || '').matchAll(re)) {
+    const list = (m[1] || m[2]).replace(/\s*\(.*?\)/g, '')
+    if (/\bor\b|of your choice|\bany\b|\b(?:one|two|three|four)\b/i.test(list)) continue
+    for (let part of list.split(/,|\band\b/)) {
+      part = part.trim().replace(/^(?:the|all)\s+/i, '').replace(/\s+skills?$/i, '').replace(/^(?:the )?\s*/, '').trim()
+      if (!part || part.split(' ').length > 4) continue
+      const key = part.toLowerCase()
+      const hit = known.get(key) || known.get(key.replace(/s$/, '')) || known.get(`${key}s`) || (key === 'shield' && known.get('shields'))
+      out.push(hit || { index: slug(part), name: part.charAt(0).toUpperCase() + part.slice(1) })
+    }
+  }
+  return out
+}
+const slug = (x) => String(x).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
 function raceChoiceText(race, ch) {
   if (ch.kind === 'language') return asA(race.name, firstSentence(race.languageDesc) || 'you know one extra language of your choice.')
   if (ch.kind === 'ability') {
@@ -173,7 +222,10 @@ export function derive(character, rules) {
       const level = Math.max(1, Math.min(MAX_LEVEL, Number(k.level) || 1))
       // With only one subclass to choose from (as in the SRD), it's taken once the class reaches its level.
       const only = def.subclasses.length === 1 && def.subclassLevel && level >= def.subclassLevel ? def.subclasses[0] : null
-      const subclass = (k.subclass ? def.subclasses.find((s) => s.index === k.subclass.index) : null) || only
+      const found = (k.subclass ? def.subclasses.find((s) => s.index === k.subclass.index) : null) || only
+      // Spells that belong to one option of the subclass's choice (a Circle of the Land's land) only come with that pick.
+      const picked = (found?.choices || []).flatMap((ch) => picksOf(c, ch.id))
+      const subclass = found?.spells?.some((sp) => sp.when) ? { ...found, spells: found.spells.filter((sp) => !sp.when || picked.includes(sp.when)) } : found
       return { ...k, def, level, subclass, subclassAuto: !k.subclass && !!only, first: i === 0 }
     })
     .filter(Boolean)
@@ -185,7 +237,9 @@ export function derive(character, rules) {
   const choices = { race: [], class: [], background: [], abilities: [] }
   const ask = (step, choice, source, owner = null, desc = '') => choice && choices[step].push({ ...choice, step, source, owner, desc, picks: picksOf(c, choice.id) })
 
-  const raceTraits = [...(race?.traits || []), ...(subrace?.traits || [])].map((i) => rules.traits[i]).filter(Boolean)
+  // A homebrew trait without proficiencies of its own gives the ones its text names (proficienciesInText).
+  const textProfs = (x) => (x.proficiencies?.length || !x.homebrew ? x.proficiencies || [] : proficienciesInText(x.desc, rules))
+  const raceTraits = [...(race?.traits || []), ...(subrace?.traits || [])].map((i) => rules.traits[i]).filter(Boolean).map((t) => (t.homebrew ? { ...t, proficiencies: textProfs(t) } : t))
   if (race) {
     for (const ch of race.choices) ask(ch.kind === 'ability' ? 'abilities' : 'race', ch, race.name, null, raceChoiceText(race, ch))
     for (const ch of subrace?.choices || []) ask('race', ch, subrace.name, null, ch.kind === 'language' ? asA(subrace.name, 'you can speak, read, and write one extra language of your choice.') : '')
@@ -198,7 +252,42 @@ export function derive(character, rules) {
   /** Features a class has by its level (and its subclass's), each with its chosen sub-features. */
   const classFeatures = []
   const takenFeats = new Set()
-  const chosenFeatSpells = [] // spells picked for a feat (spellChoice)
+  const chosenFeatSpells = [] // spells picked for a feat (spellChoice) or a class feature (Magical Secrets)
+  const spellMarks = {} // spell index -> what marks it (Spell Mastery, Signature spell)
+  const knownTaken = {} // class index -> spells known used up by feature picks (Magical Secrets)
+  const optionPicks = {} // feature index -> the names picked for its option choice (Favored enemy: Undead)
+  /**
+   * Asks a class feature's choices. Invocations' count follows the class table (countBy) and
+   * their prerequisites (level, a pact boon, a spell) limit the list; a feature picked here
+   * that asks something of its own (Pact of the Tome's cantrips) is asked too.
+   */
+  const askFeatureChoices = (f, k, source, depth = 0) => {
+    for (const base of featureChoicesOf(f, rules.skills, rules.languages)) {
+      const row = k.def.levels[k.level - 1]?.classSpecific || {}
+      const ch = { ...base, ...(base.countBy && row[base.countBy] !== undefined && { choose: row[base.countBy] }) }
+      const picks = picksOf(c, ch.id)
+      if (ch.kind === 'feature') {
+        const have = (index) => k.def.levels.some((lv) => lv.level <= k.level && lv.features.includes(index)) || Object.values(c.choices || {}).some((v) => Array.isArray(v) && v.includes(index))
+        const knows = (index) => (c.spells.list || []).some((sp) => sp.index === index)
+        ch.from = ch.from.filter((o) => {
+          const req = rules.features[o.index]?.requires
+          if (!req || picks.includes(o.index)) return true
+          return (!req.level || k.level >= req.level) && (!req.feature || have(req.feature)) && (!req.spell || knows(req.spell))
+        })
+      }
+      if (!ch.choose) continue
+      ask('class', ch, source, k.index, depth ? '' : firstParagraph(f.desc))
+      if (ch.kind === 'spell') {
+        for (const index of picks) {
+          if (ch.marks) spellMarks[index] = ch.marks
+          else chosenFeatSpells.push({ index, name: index, level: ch.spellFrom?.level ?? null, feat: ch.label, class: k.index })
+        }
+        if (ch.countsAsKnown) knownTaken[k.index] = (knownTaken[k.index] || 0) + ch.choose
+      }
+      if (ch.kind === 'option' && picks.length) optionPicks[f.index] = [...(optionPicks[f.index] || []), ...picks.map((p) => ch.from.find((o) => o.index === p)?.name || p)]
+      if (ch.kind === 'feature' && depth < 2) for (const p of picks) if (rules.features[p]) askFeatureChoices(rules.features[p], k, `${rules.features[p].name} (${k.def.name})`, depth + 1)
+    }
+  }
   const featTaken = [] // { feat, fx: featEffects(feat), asiId, ability: its ability choice id }
   /**
    * A feat taken (at an Ability Score Improvement, or given): what its text says it does
@@ -251,11 +340,13 @@ export function derive(character, rules) {
     const indexes = []
     for (const lv of k.def.levels) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level, `classes:${k.index}`]))
     for (const lv of k.subclass?.levels || []) if (lv.level <= k.level) indexes.push(...lv.features.map((f) => [f, lv.level, `subclasses:${k.subclass.index}`]))
+    // A subclass's own choices (Circle of the Land: which land, which picks its circle spells).
+    for (const ch of k.subclass?.choices || []) ask('class', ch, k.subclass.name, k.index)
     for (const [index, lv, from] of indexes) {
       const f = rules.features[index]
       if (!f) continue
       classFeatures.push({ ...f, level: lv, source: k.def.name, classIndex: k.index, from })
-      if (f.choice) ask('class', f.choice, `${f.name} (${k.def.name} ${lv})`, k.index, firstParagraph(f.desc))
+      askFeatureChoices(f, k, `${f.name} (${k.def.name} ${lv})`)
     }
     for (const lv of k.def.levels) {
       if (lv.level > k.level || !lv.asi) continue
@@ -287,7 +378,7 @@ export function derive(character, rules) {
   raceTraits.forEach((t) => grant(t.proficiencies, t.name, 'race'))
   for (const k of classes) grant(k.first ? k.def.proficiencies : k.def.multiclass?.proficiencies, k.def.name, 'class', k.index)
   if (background && !background.custom) grant(background.proficiencies, background.name, 'background')
-  for (const f of classFeatures) grant(FEATURE_PROFICIENCIES[f.index], f.name, 'class', f.classIndex)
+  for (const f of classFeatures) grant(FEATURE_PROFICIENCIES[f.index] || (f.homebrew ? textProfs(f) : null), f.name, 'class', f.classIndex)
   const fixedBy = new Map()
   const doubled = []
   for (const g of fixedGrants) {
@@ -423,7 +514,7 @@ export function derive(character, rules) {
     const base = c.abilities.base[a]
     const set = base !== null && base !== undefined && base !== ''
     const score = ov(`score.${a}`, set ? Math.min(20, Number(base) + racial[a] + improvement[a]) : null)
-    abilities[a] = { base: set ? Number(base) : null, racial: racial[a], improvement: improvement[a], score, mod: score === null ? 0 : abilityMod(score) }
+    abilities[a] = { base: set ? Number(base) : null, racial: racial[a], improvement: improvement[a], score, mod: ov(`mod.${a}`, score === null ? 0 : abilityMod(score)) } // a typed modifier (a house rule) feeds everything that uses it
   }
   const mod = (a) => abilities[a].mod
 
@@ -437,9 +528,17 @@ export function derive(character, rules) {
   for (const k of classes) add(k.first ? k.def.proficiencies : k.def.multiclass?.proficiencies || [])
   if (background && !background.custom) add(background.proficiencies)
   for (const ch of allChoices) if (ch.kind === 'proficiency') for (const pick of ch.picks) add([ch.from.find((o) => o.index === pick) || { index: pick, name: pick }])
-  for (const f of classFeatures) add(FEATURE_PROFICIENCIES[f.index] || [])
+  for (const f of classFeatures) add(FEATURE_PROFICIENCIES[f.index] || (f.homebrew ? textProfs(f) : []))
   for (const t of featTaken) add(t.fx.proficiencies)
-  for (const name of c.extraProficiencies || []) if (name) profs.set(`extra:${name.toLowerCase()}`, name)
+  // An extra proficiency typed by name: a skill ("Stealth") or a saving throw counts as that one.
+  for (const name of c.extraProficiencies || []) {
+    if (!name) continue
+    const sk = rules.skills.find((x) => x.name.toLowerCase() === String(name).replace(/^skill:\s*/i, '').trim().toLowerCase())
+    const sv = ABILITIES.find((a) => new RegExp(`^(saving throw:\\s*)?${ABILITY_NAMES[a]}( saving throws?| save)?$`, 'i').test(String(name).trim()) && /sav/i.test(name))
+    if (sk) profs.set(skillProficiency(sk.index), `Skill: ${sk.name}`)
+    else if (sv) profs.set(`saving-throw-${sv}`, `Saving Throw: ${ABILITY_NAMES[sv]}`)
+    else profs.set(`extra:${name.toLowerCase()}`, name)
+  }
   // Expertise is only for proficiencies you have (the SRD lists every skill), and not ones
   // another Expertise choice already doubled. A pick that stops fitting stays listed so it can be undone.
   for (const ch of allChoices) {
@@ -455,21 +554,34 @@ export function derive(character, rules) {
   const firstClass = classes[0]
   const saveProfs = new Set(firstClass?.def.savingThrows || [])
   if (hasFeature('diamond-soul')) ABILITIES.forEach((a) => saveProfs.add(a))
+  for (const index of profs.keys()) if (index.startsWith('saving-throw-')) saveProfs.add(index.slice('saving-throw-'.length))
   for (const t of featTaken) {
     t.fx.saves.forEach((a) => saveProfs.add(a))
     if (t.fx.saveFromAbility) (featChoice(t.ability)?.picks || []).forEach((a) => saveProfs.add(a)) // Resilient
   }
-  const saves = Object.fromEntries(ABILITIES.map((a) => [a, { proficient: saveProfs.has(a), value: ov(`save.${a}`, mod(a) + (saveProfs.has(a) ? profBonus : 0)) }]))
+  // A circle marked by hand (character.proficiencyMarks, like pencil on a paper sheet) wins over
+  // the rules; `rules` keeps what the rules give, and `marked` says the mark is the player's.
+  const marks = c.proficiencyMarks || {}
+  const saves = Object.fromEntries(ABILITIES.map((a) => {
+    const rulesState = saveProfs.has(a) ? 'proficient' : 'none'
+    const mark = marks[`save.${a}`]
+    const proficient = (mark || rulesState) === 'proficient'
+    return [a, { proficient, rules: rulesState, ...(mark && { marked: true }), value: ov(`save.${a}`, mod(a) + (proficient ? profBonus : 0)) }]
+  }))
 
   const skills = rules.skills.map((s) => {
-    const proficient = profs.has(skillProficiency(s.index))
-    const expert = proficient && expertise.has(skillProficiency(s.index))
+    const rulesProficient = profs.has(skillProficiency(s.index))
+    const rulesState = rulesProficient && expertise.has(skillProficiency(s.index)) ? 'expert' : rulesProficient ? 'proficient' : 'none'
+    const mark = marks[`skill.${s.index}`]
+    const state = mark || rulesState
+    const expert = state === 'expert'
+    const proficient = expert || state === 'proficient'
     const bonus = expert ? profBonus * 2 : proficient ? profBonus : jack ? Math.floor(profBonus / 2) : 0
-    return { index: s.index, name: s.name, ability: s.ability, proficient, expert, value: ov(`skill.${s.index}`, mod(s.ability) + bonus) }
+    return { index: s.index, name: s.name, ability: s.ability, proficient, expert, rules: rulesState, ...(mark && { marked: true }), value: ov(`skill.${s.index}`, mod(s.ability) + bonus) }
   })
   const skill = (index) => skills.find((s) => s.index === index)?.value ?? 0
 
-  const proficiencyList = [...profs.entries()].filter(([i]) => !i.startsWith('skill-')).map(([index, name]) => ({ index, name, expert: expertise.has(index) }))
+  const proficiencyList = [...profs.entries()].filter(([i]) => !i.startsWith('skill-') && !i.startsWith('saving-throw-')).map(([index, name]) => ({ index, name, expert: expertise.has(index) }))
 
   /* ---------- hit points ---------- */
 
@@ -534,13 +646,15 @@ export function derive(character, rules) {
   const features = [
     ...raceTraits.map((t) => {
       const sub = subrace && subrace.traits.includes(t.index)
-      return { index: t.index, name: t.name, desc: t.desc, source: sub ? subrace.name : race.name, kind: 'trait', from: sub ? `subraces:${subrace.index}` : `races:${race.index}` }
+      return { index: t.index, name: t.name, desc: t.desc, source: sub ? subrace.name : race.name, kind: 'trait', from: sub ? `subraces:${subrace.index}` : `races:${race.index}`, ...(t.uses && { uses: t.uses }) }
     }),
     ...chosenTraits.map((t) => ({ index: t.index, name: t.name, desc: t.desc, source: race?.name || 'Race', kind: 'trait', from: race && `races:${race.index}` })),
-    ...classFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: `${f.source} ${f.level}`, kind: 'feature', from: f.from })),
+    ...classFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: `${f.source} ${f.level}`, kind: 'feature', from: f.from, ...(f.uses && { uses: f.uses }), ...(optionPicks[f.index] && { picked: optionPicks[f.index] }) })),
     ...chosenFeatures.map((f) => ({ index: f.index, name: f.name, desc: f.desc, source: rules.classes[f.class]?.name || 'Class', kind: 'feature', from: `classes:${f.class}` })),
     ...(background?.feature ? [{ index: `background:${background.index}`, name: background.feature.name, desc: background.feature.desc, source: background.name, kind: 'background', from: `backgrounds:${background.index}` }] : []),
     ...(background?.custom && c.background.feature ? [{ index: 'background:custom', name: c.background.feature, desc: c.background.featureDesc || '', source: background.name, kind: 'background' }] : []),
+    // Written on the sheet by the player (a DM's boon, a house rule); its tracker comes from uses or its text.
+    ...(c.customFeatures || []).map((f) => ({ index: `custom:${f.id}`, name: f.name, desc: f.desc || '', source: 'Your own', kind: 'custom', customId: f.id, ...(f.uses && { uses: f.uses }) })),
     ...feats.map((f) => ({ index: `feat:${f.index}`, name: f.name, desc: f.desc, source: f.givenBy ? `Feat · ${f.givenBy}` : 'Feat', kind: 'feat', from: `feats:${f.index}`, ...(f.uses && { uses: f.uses }), ...(f.homebrew && !f.shared && { homebrewFeat: f.index }), featHost: f.host, ...(f.asiLabel && { asiLabel: f.asiLabel }) })),
   ]
 
@@ -573,7 +687,8 @@ export function derive(character, rules) {
       dc: ov(`spellDc.${k.index}`, 8 + profBonus + abilityModValue),
       attack: ov(`spellAttack.${k.index}`, profBonus + abilityModValue),
       cantrips: row.cantrips || 0,
-      known: row.known ?? null,
+      // Spells a feature gives that count as spells known (Magical Secrets) leave fewer to pick.
+      known: row.known === null || row.known === undefined ? null : Math.max(0, row.known - (knownTaken[k.index] || 0)),
       prepared: prepares ? Math.max(1, abilityModValue + (prepares === 'half' ? Math.floor(k.level / 2) : k.level)) : null,
       maxLevel: nineSlots(row.slots).reduce((m, n, i) => (n ? i + 1 : m), 0),
       spellbook: own ? false : (k.def.spellbook ?? k.index === 'wizard'),
@@ -698,6 +813,10 @@ export function derive(character, rules) {
     progress,
     // Every feat taken, and where (an improvement's id, or extra-feat:<id> for one given).
     featSpells,
+    // The SRD's equipment categories, so a homebrew kit's "a martial weapon" can be read as a pick (equipmentChoicesOf)
+    equipmentCategories: rules.equipmentCategories || {},
+    // Spells a feature marks rather than adds (Spell Mastery, Signature Spells): index -> label
+    spellMarks,
     // Every spell the character already has (class list, race, feats), so a feat's spell choice skips them
     knownSpells: [...new Set([...(c.spells.list || []).map((sp) => sp.index), ...featSpells.map((sp) => sp.index), ...choices.race.filter((ch) => ch.kind === 'spell').flatMap((ch) => ch.picks)])],
     featsTaken: featTaken.map((t) => ({ index: t.feat.index, at: t.asiId })),

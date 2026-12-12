@@ -1298,6 +1298,11 @@ button.ps-pill__mark.is-on {
   color: var(--gold);
 }
 
+/* What a feature's choice picked (Favored Enemy: Undead) */
+.ps-feature__picked {
+  font-weight: 400;
+}
+
 .ps-feature__source {
   flex: 1;
   font-size: 0.75rem;
@@ -1908,6 +1913,12 @@ button.ps-pill__mark.is-on {
   color: var(--text-muted);
   font-size: 0.88rem;
   line-height: 1.45;
+}
+
+/* Filter box over a long option list (Magical Secrets: every spell up to a level) */
+.build-choice__filter {
+  max-width: 18rem;
+  margin-bottom: 0.6rem;
 }
 
 /* The ability column is narrow: stack "Ability scores" over its open choice */
@@ -2769,4 +2780,58 @@ button.ps-pill__mark.is-on {
 
 .build-pill.is-declined .build-pill__pick {
   color: var(--red-text);
+}
+
+/* "Add your own feature" dialog (SheetView CustomFeatureDialog) */
+.ps-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.ps-custom__uses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.ps-custom__uses .input {
+  max-width: 7rem;
+}
+
+.ps-custom__remove {
+  margin-right: auto;
+}
+
+/* Over a class's spell count, or a spell from outside its list (allowed, as on paper) */
+.build-choice__count.is-over {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--parchment-red, #b3463f);
+}
+
+.build-expanded--other {
+  border-top-color: var(--border);
+}
+
+.ps-spell-line__note--outside {
+  color: var(--parchment-red, #b3463f);
+  font-style: italic;
+}
+
+/* A save or skill circle marked by hand, outside the rules (proficiencyMarks) */
+.ps-row__dot--button {
+  padding: 0;
+  background: transparent;
+}
+
+.ps-row__dot--button:hover {
+  border-color: var(--gold);
+}
+
+.ps-row.is-marked .ps-row__dot {
+  outline: 1px dashed var(--gold);
+  outline-offset: 4px;
 }

@@ -342,6 +342,11 @@ export function getRuleTree() {
   )
 }
 
+/** Every rule section with its text (Markdown), for searching inside the rules: [{ index, name, desc }]. */
+export function getRuleTexts() {
+  return cached('rule-texts', async () => (await graphql('{ rules { index name desc } }')).rules)
+}
+
 export function getRule(index) {
   return rest(`/rules/${index}`)
 }
