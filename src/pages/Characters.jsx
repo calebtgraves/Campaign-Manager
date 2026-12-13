@@ -4,7 +4,7 @@
  */
 import { useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Compass, Plus, Trash2, Upload, UserRound } from 'lucide-react'
+import { Compass, Plus, Trash2, Download, UserRound } from 'lucide-react'
 import { characterTagline, readCharacterFile } from '../lib/character'
 import { mergeIntoLibrary } from '../lib/library'
 import { useLibrary } from '../state/LibraryContext'
@@ -72,7 +72,7 @@ export default function Characters() {
   )
   const importButton = (
     <button className="btn btn--subtle" onClick={() => fileRef.current?.click()} title="Import a character file exported from a sheet">
-      <Upload size={16} /> Import
+      <Download size={16} /> Import
     </button>
   )
 

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Castle, Compass, Feather, Moon, ScrollText, Sun, Swords, Upload, UserRound } from 'lucide-react'
+import { Castle, Compass, Feather, Moon, ScrollText, Sun, Swords, Download, UserRound } from 'lucide-react'
 import { readBackup } from '../lib/backup'
 import * as api from '../lib/campaignApi'
 import { PLAYER_HOME } from '../state/useSide'
@@ -272,7 +272,7 @@ export default function Welcome() {
               </div>
 
               <button className="btn btn--subtle btn--block" onClick={() => fileRef.current?.click()}>
-                <Upload size={16} /> Import a backup
+                <Download size={16} /> Import a backup
               </button>
               <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
 

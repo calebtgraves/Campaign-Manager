@@ -15,7 +15,7 @@
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownUp, ArrowRight, ArrowDownCircle, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDownUp, ArrowRight, ArrowDownCircle, ArrowUpCircle, Ban, Check, Upload, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, Download, X } from 'lucide-react'
 import { ABILITIES, ABILITY_NAMES, characterFile, inventoryDetails, inventoryItem, MAX_CHARACTER_NAME, readCharacterFile, withImportedCharacter } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
@@ -1471,10 +1471,10 @@ export default function SheetView({ character, sheet, rules, update, declined: d
           </button>
         )}
         <button type="button" className="btn btn--sm btn--subtle" onClick={exportCharacter} title="Download this character as a file">
-          <Download size={15} /> Export
+          <Upload size={15} /> Export
         </button>
         <button type="button" className="btn btn--sm btn--subtle" onClick={() => importRef.current?.click()} title="Replace this character with one from a character file (everything on the sheet is overwritten)">
-          <Upload size={15} /> Import
+          <Download size={15} /> Import
         </button>
         <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importOver} />
         <button type="button" className={cx('btn btn--sm', editingNumbers ? 'btn--primary' : 'btn--subtle')} aria-pressed={editingNumbers} title="Type over any worked-out number. Your numbers are kept and marked." onClick={() => setEditingNumbers((v) => !v)}>

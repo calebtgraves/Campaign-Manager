@@ -5,7 +5,7 @@
  */
 import { useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Database, HardDriveUpload, Monitor, Moon, Palette, Plus, RefreshCw, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Sun, Trash2, Upload } from 'lucide-react'
+import { Check, Database, HardDriveUpload, Monitor, Moon, Palette, Plus, RefreshCw, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Sun, Trash2, Download } from 'lucide-react'
 import { clearApiCache } from '../lib/api'
 import { readBackup } from '../lib/backup'
 import { timeAgo } from '../lib/util'
@@ -134,7 +134,7 @@ export default function SettingsPage() {
           </p>
           <div className="row row--wrap">
             <button className="btn btn--subtle" onClick={() => fileRef.current?.click()}>
-              <Upload size={16} /> Import a campaign backup
+              <Download size={16} /> Import a campaign backup
             </button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
             {legacyCount > 0 && (

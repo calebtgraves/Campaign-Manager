@@ -4,7 +4,7 @@
  * and seasons belong to the world (pages/WorldSettings.jsx).
  */
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarDays, Coins, Dices, Download, Globe, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert, UserPlus } from 'lucide-react'
+import { CalendarDays, Coins, Dices, Upload, Globe, ScrollText, Settings as SettingsIcon, SlidersHorizontal, Trash2, TriangleAlert, UserPlus } from 'lucide-react'
 import { formatGameDate } from '../lib/calendar'
 import { useCampaign } from '../state/CampaignContext'
 import { useLibrary } from '../state/LibraryContext'
@@ -193,12 +193,12 @@ export default function CampaignSettings() {
 
         <section className="card card--pad settings-section">
           <h2 className="card__title">
-            <Download size={18} /> Backup
+            <Upload size={18} /> Backup
           </h2>
           <p className="muted small">Download this campaign as a file. Import it later from App settings, in this or any browser.</p>
           <div className="row">
             <button className="btn btn--gold" onClick={exportCampaign}>
-              <Download size={16} /> Export campaign
+              <Upload size={16} /> Export campaign
             </button>
           </div>
           <div className="settings-divider" />

@@ -6,7 +6,7 @@
  */
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Compass, Crown, Plus, Upload, UserRound } from 'lucide-react'
+import { Compass, Crown, Plus, Download, UserRound } from 'lucide-react'
 import * as api from '../lib/campaignApi'
 import { characterTagline, readCharacterFile } from '../lib/character'
 import { mergeIntoLibrary } from '../lib/library'
@@ -182,7 +182,7 @@ export default function JoinCampaign() {
         <li>
           <button type="button" className="join__option" disabled={busy} onClick={() => fileRef.current?.click()}>
             <span className="character-card__avatar" aria-hidden="true">
-              <Upload size={18} />
+              <Download size={18} />
             </span>
             <span className="join__option-text">
               <span className="join__option-name">Import a character</span>
