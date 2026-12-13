@@ -195,7 +195,7 @@ export default function PlayCampaignPanel({ view, room = null, reload = null, ti
               {view.party.map((m) => (
                 <li key={m.id} className={cx(m.mine && 'is-mine')}>
                   <strong>
-                    {room?.connected && m.userId && <OnlineDot online={online.has(m.userId)} name={m.name} />} {m.name}
+                    {m.name} {room?.connected && m.userId && <OnlineDot online={online.has(m.userId)} name={m.name} />}
                   </strong>
                   <span className="faint small">{[m.level && `Level ${m.level}`, m.race, m.className].filter(Boolean).join(' ')}</span>
                 </li>

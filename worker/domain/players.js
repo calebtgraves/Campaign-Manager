@@ -14,7 +14,7 @@
 import { healthWord, sortCombatants } from '../../src/lib/combat'
 import { withCombat } from '../../src/lib/campaignOps'
 import { findPlace, placePath, regionOf } from '../../src/lib/location'
-import { leftMember, linkedMember } from '../../src/lib/party'
+import { leftMember, linkedMember, withLinkedParty } from '../../src/lib/party'
 import { cleanConditions, withCharacterRest } from '../../src/lib/character'
 import { weatherOn } from '../../src/lib/weather'
 import { CAN_EDIT, loadCampaign, mutateCampaignAsSystem, roleIn } from './campaigns'
@@ -467,7 +467,8 @@ export async function playerView(db, userId, campaignId) {
   const conditionsOf = (partyId) => linkedConditions.get(partyId) || null
   const characterIds = new Set(mine.map((ch) => ch.id))
   const homebrew = await myHomebrewStatus(db, userId, campaignId, c.playerHomebrew)
-  const party = c.party.filter((m) => m.active !== false)
+  // Linked members show their character as it is now (name, level, race, class), not as it joined
+  const party = withLinkedParty(c.party, linked).filter((m) => m.active !== false)
   const myPartyIds = new Set(c.party.filter((m) => m.tracking === 'linked' && characterIds.has(m.characterId)).map((m) => m.id))
   const hpView = c.settings.playerHpView || 'condition'
 

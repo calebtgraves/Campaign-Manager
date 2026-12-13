@@ -171,13 +171,47 @@ function Box({ label, className, children, onEdit, todo, tools, editIcon, editTi
   )
 }
 
-/** A text box written straight on the sheet (a details field). */
+const boxSizeKey = (characterId, field) => `codex:sheet:box:${characterId}:${field}`
+
+/**
+ * A text box written straight on the sheet (a details field). It grows with its text; a height
+ * the player drags it to is kept for that character in this browser (screens differ).
+ */
 function Write({ character, update, field, label, placeholder, rows = 4 }) {
+  const ref = useRef(null)
+  const key = boxSizeKey(character.id, field)
+  useLayoutEffect(() => {
+    try {
+      const h = Number(localStorage.getItem(key))
+      if (h > 0 && ref.current) ref.current.style.height = `${h}px`
+    } catch {
+      // storage unavailable: the box just sizes itself
+    }
+  }, [key])
+  // A drag on the resize handle starts on the box and may end anywhere: keep the height if it changed.
+  const onPointerDown = () => {
+    const start = ref.current?.offsetHeight || 0
+    window.addEventListener(
+      'pointerup',
+      () => {
+        const h = ref.current?.offsetHeight
+        if (!h || h === start) return
+        try {
+          localStorage.setItem(key, String(h))
+        } catch {
+          // ignore
+        }
+      },
+      { once: true },
+    )
+  }
   return (
     <textarea
+      ref={ref}
       className="ps-write"
       aria-label={label}
       rows={rows}
+      onPointerDown={onPointerDown}
       placeholder={placeholder}
       value={character.details[field] || ''}
       onChange={(e) => update((c) => ({ ...c, details: { ...c.details, [field]: e.target.value } }))}
