@@ -111,9 +111,29 @@ export async function stopInvites(db, userId, campaignId) {
   await db.prepare('DELETE FROM "campaign_invite" WHERE "campaignId" = ?').bind(campaignId).run()
 }
 
-async function inviteByCode(db, code) {
+/**
+ * The invite a code opens: the campaign's own code, or (12 characters) an invite sent to this
+ * user's email address. { campaignId, campaignName, ownerId, dmName }
+ */
+async function inviteByCode(db, code, userId) {
   const clean = normalizeCode(code)
-  const row = clean
+  let row = null
+  if (clean.length === EMAIL_TOKEN_LENGTH) {
+    const email = await emailOf(db, userId)
+    row = email
+      ? await db
+          .prepare(
+            `SELECT i."campaignId", c."name" AS "campaignName", c."ownerId", u."name" AS "dmName"
+               FROM "campaign_email_invite" i JOIN "campaign" c ON c."id" = i."campaignId" LEFT JOIN "user" u ON u."id" = c."ownerId"
+              WHERE i."token" = ? AND i."email" = ?`,
+          )
+          .bind(clean, email)
+          .first()
+      : null
+    if (!row) throw new DomainError('That invite isn’t there any more: the DM may have taken it back.', 404)
+    return row
+  }
+  row = clean
     ? await db
         .prepare(
           `SELECT i."campaignId", c."name" AS "campaignName", c."ownerId", u."name" AS "dmName"
@@ -127,12 +147,86 @@ async function inviteByCode(db, code) {
   return row
 }
 
+/* ---------- invites by email ---------- */
+
+const EMAIL_TOKEN_LENGTH = 12
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const cleanEmail = (email) => String(email ?? '').trim().toLowerCase()
+
+async function emailOf(db, userId) {
+  const email = await db.prepare('SELECT "email" FROM "user" WHERE "id" = ?').bind(userId).first('email')
+  return email ? cleanEmail(email) : null
+}
+
+/** The campaign's email invites still waiting: [{ token, email, createdAt }]. DM only. */
+export async function listEmailInvites(db, userId, campaignId) {
+  await requireDm(db, userId, campaignId)
+  const { results } = await db.prepare('SELECT "token", "email", "createdAt" FROM "campaign_email_invite" WHERE "campaignId" = ? ORDER BY "createdAt"').bind(campaignId).all()
+  return results
+}
+
+/**
+ * Invites whoever signs in with this email address (now, or once they make an account). It
+ * shows in their top bar. Says nothing about whether the address has an account. DM only.
+ * Returns { token, email, createdAt }; inviting the same address again keeps its invite.
+ */
+export async function inviteByEmail(db, userId, campaignId, email) {
+  await requireDm(db, userId, campaignId)
+  const clean = cleanEmail(email)
+  if (!EMAIL_RE.test(clean) || clean.length > 254) throw invalid('That doesn’t look like an email address')
+  if (clean === (await emailOf(db, userId))) throw invalid('That’s your own address: you’re this campaign’s DM.')
+  const player = await db
+    .prepare('SELECT 1 FROM "campaign_member" m JOIN "user" u ON u."id" = m."userId" WHERE m."campaignId" = ? AND lower(u."email") = ? AND m."role" = \'player\'')
+    .bind(campaignId, clean)
+    .first()
+  if (player) throw invalid('That player is already in this campaign.')
+  const existing = await db.prepare('SELECT "token", "email", "createdAt" FROM "campaign_email_invite" WHERE "campaignId" = ? AND "email" = ?').bind(campaignId, clean).first()
+  if (existing) return existing
+  const bytes = crypto.getRandomValues(new Uint8Array(EMAIL_TOKEN_LENGTH))
+  const token = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('')
+  const now = Date.now()
+  await db.prepare('INSERT INTO "campaign_email_invite" ("token", "campaignId", "email", "invitedBy", "createdAt") VALUES (?, ?, ?, ?, ?)').bind(token, campaignId, clean, userId, now).run()
+  return { token, email: clean, createdAt: now }
+}
+
+/** Takes an email invite back. DM only. */
+export async function cancelEmailInvite(db, userId, campaignId, token) {
+  await requireDm(db, userId, campaignId)
+  await db.prepare('DELETE FROM "campaign_email_invite" WHERE "campaignId" = ? AND "token" = ?').bind(campaignId, normalizeCode(token)).run()
+}
+
+/**
+ * Invites waiting for the signed-in user (sent to their email address), for their top bar:
+ * [{ token, campaignId, campaignName, dmName, createdAt }]. Campaigns they already play in
+ * (or run) are left out.
+ */
+export async function myEmailInvites(db, userId) {
+  const email = await emailOf(db, userId)
+  if (!email) return []
+  const { results } = await db
+    .prepare(
+      `SELECT i."token", i."campaignId", c."name" AS "campaignName", u."name" AS "dmName", i."createdAt"
+         FROM "campaign_email_invite" i JOIN "campaign" c ON c."id" = i."campaignId" LEFT JOIN "user" u ON u."id" = c."ownerId"
+        WHERE i."email" = ? AND NOT EXISTS (SELECT 1 FROM "campaign_member" m WHERE m."campaignId" = i."campaignId" AND m."userId" = ?)
+        ORDER BY i."createdAt"`,
+    )
+    .bind(email, userId)
+    .all()
+  return results.map((r) => ({ ...r, dmName: r.dmName || '' }))
+}
+
+/** The invited player turns an email invite down. */
+export async function declineEmailInvite(db, userId, token) {
+  const email = await emailOf(db, userId)
+  if (email) await db.prepare('DELETE FROM "campaign_email_invite" WHERE "token" = ? AND "email" = ?').bind(normalizeCode(token), email).run()
+}
+
 /**
  * What an invite is for, before joining: { campaignId, campaignName, dmName, role, characterIds }.
  * role: the user's role there already (null, 'player', or 'owner' etc. for the DM's own campaign).
  */
 export async function previewInvite(db, userId, code) {
-  const invite = await inviteByCode(db, code)
+  const invite = await inviteByCode(db, code, userId)
   const role = await roleIn(db, userId, invite.campaignId)
   const mine = role === 'player' ? await charactersOfIn(db, userId, invite.campaignId) : []
   return { campaignId: invite.campaignId, campaignName: invite.campaignName, dmName: invite.dmName || '', role: role || null, characterIds: mine.map((c) => c.id) }
@@ -164,7 +258,7 @@ async function detach(db, characterId) {
  */
 export async function joinCampaign(db, userId, { code, characterId } = {}) {
   if (typeof characterId !== 'string' || !characterId) throw invalid('Choose a character to join with')
-  const invite = await inviteByCode(db, code)
+  const invite = await inviteByCode(db, code, userId)
   const role = await roleIn(db, userId, invite.campaignId)
   if (role && role !== 'player') throw invalid('You’re the DM of this campaign. Players join it with the invite; you run it from the DM side.')
   const row = await ownedCharacterRow(db, userId, characterId)
@@ -181,6 +275,9 @@ export async function joinCampaign(db, userId, { code, characterId } = {}) {
     const ch = await linkedCharacter(db, characterId)
     await mutateCampaignAsSystem(db, campaignId, (c) => ({ ...c, party: [...c.party.filter((m) => !(m.tracking === 'linked' && m.characterId === characterId)), linkedMember(ch)] }))
   }
+  // Joined: an invite sent to their address for this campaign is used up
+  const email = await emailOf(db, userId)
+  if (email) await db.prepare('DELETE FROM "campaign_email_invite" WHERE "campaignId" = ? AND "email" = ?').bind(campaignId, email).run()
   return { campaignId, character: await getCharacter(db, userId, characterId) }
 }
 

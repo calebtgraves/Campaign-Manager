@@ -65,6 +65,13 @@ export const deleteCharacter = (id) => request(`/${encodeURIComponent(id)}`, { b
 export const fetchInvite = (id) => request(`/${encodeURIComponent(id)}/invite`) // { invite: { code, createdAt } | null }
 export const makeInvite = (id) => request(`/${encodeURIComponent(id)}/invite`, { method: 'POST' })
 export const stopInvites = (id) => request(`/${encodeURIComponent(id)}/invite`, { method: 'DELETE' })
+/** Invites sent to email addresses (DM): { invites: [{ token, email, createdAt }] } */
+export const fetchEmailInvites = (id) => request(`/${encodeURIComponent(id)}/email-invites`)
+export const inviteByEmail = (id, email) => request(`/${encodeURIComponent(id)}/email-invites`, { method: 'POST', body: { email } })
+export const cancelEmailInvite = (id, token) => request(`/${encodeURIComponent(id)}/email-invites/${encodeURIComponent(token)}`, { method: 'DELETE' })
+/** Invites sent to the signed-in user's address (player): { invites: [{ token, campaignId, campaignName, dmName, createdAt }] } */
+export const fetchMyInvites = () => request('/email-invites', { base: '/api/play' })
+export const declineMyInvite = (token) => request(`/email-invites/${encodeURIComponent(token)}`, { base: '/api/play', method: 'DELETE' })
 export const listPlayers = (id) => request(`/${encodeURIComponent(id)}/players`)
 /** Players' homebrew their characters use, for the DM: { requests } (worker/domain/homebrewReview.js). */
 export const fetchHomebrewRequests = (id) => request(`/${encodeURIComponent(id)}/homebrew-requests`)

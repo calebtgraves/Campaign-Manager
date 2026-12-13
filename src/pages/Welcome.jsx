@@ -15,6 +15,7 @@ import { useCampaign } from '../state/CampaignContext'
 import { useNewCampaign } from '../state/useNewCampaign'
 import { useUi } from '../state/UiContext'
 import SideSwitch from '../components/SideSwitch'
+import { MyInvitesList, useMyInvites } from '../components/MyInvites'
 import Toasts from '../components/Toasts'
 import { Ornaments } from '../components/ui'
 import '../styles/welcome.css'
@@ -172,6 +173,7 @@ export default function Welcome() {
 
   const [busy, setBusy] = useState(false)
   const [side, setSide] = useState('dm')
+  const myInvites = useMyInvites() // invites sent to this address, listed at the top of the card
 
   // Someone with characters but no campaigns of their own is a player: open their characters,
   // unless they chose the DM side themselves (SideSwitch passes { chosen: true }). Switching
@@ -241,6 +243,12 @@ export default function Welcome() {
         </section>
 
         <section className="welcome__body">
+          {myInvites.invites.length > 0 && (
+            <div className="welcome__invites">
+              <h2 className="section-title">{myInvites.invites.length === 1 ? 'You’re invited' : 'Your invites'}</h2>
+              <MyInvitesList {...myInvites} />
+            </div>
+          )}
           <SideSwitch side={side} onChange={chooseSide} className="welcome__side" />
           {side === 'player' ? (
             <PlayerStart />

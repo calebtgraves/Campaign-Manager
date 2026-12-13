@@ -16,6 +16,19 @@
   right: 1rem;
 }
 
+/* Campaign invites sent to this address (components/MyInvites.jsx), above the side switch */
+.welcome__invites {
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-focus);
+  border-radius: 12px;
+  background: var(--gold-soft);
+}
+
+.welcome__invites .section-title {
+  margin-top: 0;
+}
+
 .welcome__card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);

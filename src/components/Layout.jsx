@@ -54,6 +54,7 @@ import { WeatherChip } from './Weather'
 import ErrorBoundary from './ErrorBoundary'
 import SideSwitch from './SideSwitch'
 import { HomebrewReviewPill } from './HomebrewReview'
+import MyInvitesPill from './MyInvites'
 import { PlayersOnlinePill } from './LivePresence'
 
 // The details panel (stat blocks, items, spells…) loads the first time it's opened.
@@ -343,6 +344,8 @@ function Topbar({ side, onMenu }) {
       {!player && <CampaignBar />}
 
       <div className="topbar__spacer" />
+
+      <MyInvitesPill />
 
       {saveState === 'error' && (
         <span className="save-error" role="status" title="Changes are kept in this tab and saved as soon as the server can be reached.">

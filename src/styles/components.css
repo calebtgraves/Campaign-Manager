@@ -3379,6 +3379,72 @@ input[type='number'] {
   flex: 1 1 280px;
 }
 
+/* Invites by email address, under the code (components/InviteControls.jsx) */
+.invite-email {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.invite-email__form {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 26rem;
+}
+
+.invite-email__input {
+  flex: 1;
+  min-width: 0;
+  padding-block: 0.35rem;
+}
+
+.invite-email__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.invite-email__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.invite-email__address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Invites sent to the player's email address (components/MyInvites.jsx) */
+.my-invites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.my-invites__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.my-invites__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /* Players' homebrew review dialog (components/HomebrewReview.jsx) */
 .review-group {
   margin-top: 1.1rem;

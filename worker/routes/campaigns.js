@@ -12,6 +12,9 @@
  *   GET    /:id/invite      the invite { code, createdAt } or null (DM only)
  *   POST   /:id/invite      a new invite code (the old one stops working)
  *   DELETE /:id/invite      turn invites off
+ *   GET    /:id/email-invites          invites sent to email addresses, still waiting [{ token, email, createdAt }] (DM only)
+ *   POST   /:id/email-invites          invite an address { email } -> { invite }
+ *   DELETE /:id/email-invites/:token   take one back
  *   GET    /:id/players     its players [{ userId, name, joinedAt, characters }]
  *   DELETE /:id/players/:u  remove a player (DM only)
  *   GET    /:id/homebrew-requests   players' homebrew their characters use, for the DM to review: { requests }
@@ -23,7 +26,7 @@
 import { Hono } from 'hono'
 import { createCampaign, deleteCampaign, DomainError, getCampaign, getCampaignVersions, listCampaigns, saveSections } from '../domain/campaigns'
 import { importHomebrew } from '../domain/library'
-import { getInvite, listPlayers, makeInvite, removePlayer, restLinkedCharacters, setLinkedConditions, stopInvites } from '../domain/players'
+import { cancelEmailInvite, getInvite, inviteByEmail, listEmailInvites, listPlayers, makeInvite, removePlayer, restLinkedCharacters, setLinkedConditions, stopInvites } from '../domain/players'
 import { homebrewRequests, reviewHomebrew } from '../domain/homebrewReview'
 import { moveCampaignToWorld } from '../domain/worlds'
 import { dmLootMove } from '../domain/partyLoot'
@@ -52,6 +55,12 @@ campaigns.put('/:id/world', async (c) => {
   return c.json({ world })
 })
 
+campaigns.get('/:id/email-invites', async (c) => c.json({ invites: await listEmailInvites(c.env.DB, c.get('user').id, c.req.param('id')) }))
+campaigns.post('/:id/email-invites', async (c) => c.json({ invite: await inviteByEmail(c.env.DB, c.get('user').id, c.req.param('id'), (await c.req.json())?.email) }))
+campaigns.delete('/:id/email-invites/:token', async (c) => {
+  await cancelEmailInvite(c.env.DB, c.get('user').id, c.req.param('id'), c.req.param('token'))
+  return c.body(null, 204)
+})
 campaigns.get('/:id/invite', async (c) => c.json({ invite: await getInvite(c.env.DB, c.get('user').id, c.req.param('id')) }))
 campaigns.post('/:id/invite', async (c) => c.json({ invite: await makeInvite(c.env.DB, c.get('user').id, c.req.param('id')) }))
 campaigns.delete('/:id/invite', async (c) => {
