@@ -4,7 +4,7 @@ import { formatGameDate } from '../../../src/lib/calendar'
 import { withPartyHp, withRest } from '../../../src/lib/campaignOps'
 import { uid } from '../../../src/lib/util'
 import { campaignId, partyDetail, partySummary, ToolError } from '../shared'
-import { restLinkedCharacters } from '../../domain/players'
+import { restLinkedCharacters, setLinkedInspiration } from '../../domain/players'
 
 /** A new character with the Party page's defaults. */
 function blankMember() {
@@ -108,11 +108,20 @@ export default function register({ tool, read, change, db, userId }) {
       inputSchema: z.object({ campaignId, characterId: z.string(), ...characterFields }),
     },
     async ({ campaignId: id, characterId, ...fields }) => {
+      // A player's linked character keeps its inspiration on their sheet
+      const { inspiration, ...rest } = fields
+      let linked = null
       const { result } = await change(id, (c) => {
-        const updated = { ...findMember(c, characterId), ...toMember(fields) }
+        const member = findMember(c, characterId)
+        linked = member.tracking === 'linked' && member.characterId ? member : null
+        const updated = { ...member, ...toMember(linked ? rest : fields) }
         if (updated.tracking === 'app') updated.hp = Math.min(Number(updated.hp) || 0, Number(updated.maxHp) || 0)
         return { campaign: { ...c, party: c.party.map((m) => (m.id === characterId ? updated : m)) }, result: partyDetail(updated) }
       })
+      if (linked && inspiration !== undefined) {
+        await setLinkedInspiration(db, userId, id, linked.characterId, inspiration)
+        return { ...result, inspiration }
+      }
       return result
     },
   )

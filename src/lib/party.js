@@ -33,6 +33,7 @@ export function linkedFields(ch) {
     passiveInvestigation: s.passiveInvestigation,
     spellDc: s.spellDc ?? '',
     languages: s.languages,
+    inspiration: !!ch.inspiration, // the sheet's; the DM grants it through setLinkedInspiration
   }
   const out = Object.fromEntries(Object.entries(fields).filter(([, v]) => has(v) || v === ''))
   // The character's conditions: the combat tracker shows and sets these for a linked member (not the combatant's own).

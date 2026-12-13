@@ -144,6 +144,7 @@ function toLinked(row) {
     hp: d.hp,
     conditions: d.conditions,
     deathSaves: d.deathSaves,
+    inspiration: d.inspiration,
   }
 }
 

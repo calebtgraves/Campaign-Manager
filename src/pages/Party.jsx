@@ -11,7 +11,7 @@
 import { useMemo, useState } from 'react'
 import { BedDouble, Coffee, Eye, Footprints, Heart, Link2, Minus, Pencil, Plus, Search, Shield, Star, Trash2, Users, Brain, NotebookPen, UserCheck, UserPlus } from 'lucide-react'
 import { getCharacterOptions } from '../lib/api'
-import { removePlayer } from '../lib/campaignApi'
+import { removePlayer, setLinkedInspiration } from '../lib/campaignApi'
 import { useAsync } from '../lib/hooks'
 import { clamp, cx, uid } from '../lib/util'
 import { useCampaign } from '../state/CampaignContext'
@@ -289,7 +289,7 @@ function HpControl({ member, onChange, readOnly }) {
 }
 
 export default function Party() {
-  const { campaign, campaigns, update, addLog, advanceTime, refresh, room } = useCampaign()
+  const { campaign, campaigns, update, addLog, advanceTime, refresh, room, takeLinkedCharacters } = useCampaign()
   const isOwner = campaigns.find((c) => c.id === campaign.id)?.role === 'owner'
   const { toast, confirm } = useUi()
   const [editing, setEditing] = useState(null)
@@ -304,6 +304,17 @@ export default function Party() {
   }
 
   const patch = (id, changes) => update((c) => ({ ...c, party: c.party.map((m) => (m.id === id ? { ...m, ...changes } : m)) }))
+
+  // A linked character's inspiration is on the player's sheet: granting it goes to the character.
+  const toggleInspiration = async (m) => {
+    if (m.tracking !== 'linked' || !m.characterId) return patch(m.id, { inspiration: !m.inspiration })
+    try {
+      const { character } = await setLinkedInspiration(campaign.id, m.characterId, !m.inspiration)
+      takeLinkedCharacters([character])
+    } catch (error) {
+      toast(`Couldn’t change ${m.name}’s inspiration: ${error.message}`, { tone: 'danger' })
+    }
+  }
 
   const remove = async (member) => {
     if (member.tracking === 'linked') {
@@ -443,7 +454,7 @@ export default function Party() {
                     <div className="member-card__avatar">{initials(m.name)}</div>
                     <div className="grow">
                       <h3>
-                        {m.tracking === 'linked' && room.connected && <OnlineDot online={room.people.some((p) => p.userId === m.userId)} name={m.name} />} {m.name}
+                        {m.name} {m.tracking === 'linked' && room.connected && <OnlineDot online={room.people.some((p) => p.userId === m.userId)} name={m.name} />}
                       </h3>
                       <p className="muted small">
                         Level {m.level} {m.race} {m.className}
@@ -452,7 +463,7 @@ export default function Party() {
                     </div>
                     <button
                       className={cx('inspiration', m.inspiration && 'is-on')}
-                      onClick={() => patch(m.id, { inspiration: !m.inspiration })}
+                      onClick={() => toggleInspiration(m)}
                       title={m.inspiration ? 'Has inspiration' : 'Grant inspiration'}
                       aria-pressed={m.inspiration}
                     >

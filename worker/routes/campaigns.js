@@ -19,6 +19,7 @@
  *   DELETE /:id/players/:u  remove a player (DM only)
  *   GET    /:id/homebrew-requests   players' homebrew their characters use, for the DM to review: { requests }
  *   POST   /:id/homebrew-requests   approve or decline one: { userId, section, key, decision: 'approve' | 'decline' }
+ *   PUT    /:id/characters/:characterId/inspiration  the DM grants or takes back inspiration { inspiration } -> { character }
  *   PUT    /:id/characters/:characterId/conditions  the DM sets a linked character's conditions { conditions } -> { character }
  *   POST   /:id/rest        a short or long rest for the linked characters at the table { kind } -> { characters }
  *   POST   /:id/party-loot  a DM's party loot move { action: 'award' | 'give' | 'remove', … } -> { partyLoot } (worker/domain/partyLoot.js)
@@ -26,7 +27,7 @@
 import { Hono } from 'hono'
 import { createCampaign, deleteCampaign, DomainError, getCampaign, getCampaignVersions, listCampaigns, saveSections } from '../domain/campaigns'
 import { importHomebrew } from '../domain/library'
-import { cancelEmailInvite, getInvite, inviteByEmail, listEmailInvites, listPlayers, makeInvite, removePlayer, restLinkedCharacters, setLinkedConditions, stopInvites } from '../domain/players'
+import { cancelEmailInvite, getInvite, inviteByEmail, listEmailInvites, listPlayers, makeInvite, removePlayer, restLinkedCharacters, setLinkedConditions, setLinkedInspiration, stopInvites } from '../domain/players'
 import { homebrewRequests, reviewHomebrew } from '../domain/homebrewReview'
 import { moveCampaignToWorld } from '../domain/worlds'
 import { dmLootMove } from '../domain/partyLoot'
@@ -69,6 +70,9 @@ campaigns.delete('/:id/invite', async (c) => {
 })
 campaigns.get('/:id/homebrew-requests', async (c) => c.json(await homebrewRequests(c.env.DB, c.get('user').id, c.req.param('id'))))
 campaigns.post('/:id/homebrew-requests', async (c) => c.json(await reviewHomebrew(c.env.DB, c.get('user').id, c.req.param('id'), await c.req.json())))
+campaigns.put('/:id/characters/:characterId/inspiration', async (c) =>
+  c.json({ character: await setLinkedInspiration(c.env.DB, c.get('user').id, c.req.param('id'), c.req.param('characterId'), (await c.req.json())?.inspiration) }),
+)
 campaigns.put('/:id/characters/:characterId/conditions', async (c) =>
   c.json({ character: await setLinkedConditions(c.env.DB, c.get('user').id, c.req.param('id'), c.req.param('characterId'), (await c.req.json())?.conditions) }),
 )

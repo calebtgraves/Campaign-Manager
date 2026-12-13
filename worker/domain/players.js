@@ -348,6 +348,13 @@ export async function setLinkedConditions(db, userId, campaignId, characterId, c
   return linkedCharacter(db, characterId)
 }
 
+/** The DM grants (or takes back) a linked character's inspiration: it's on the player's sheet. */
+export async function setLinkedInspiration(db, userId, campaignId, characterId, on) {
+  await requireDmOf(db, userId, campaignId, characterId)
+  await mutateCharacterAsSystem(db, characterId, (ch) => (ch.inspiration === !!on ? ch : { ...ch, inspiration: !!on }))
+  return linkedCharacter(db, characterId)
+}
+
 /**
  * The DM's short or long rest reaches the characters playing in the campaign who are at the
  * table (party member active): lib/character.js withCharacterRest. Returns the characters as the DM sees them.

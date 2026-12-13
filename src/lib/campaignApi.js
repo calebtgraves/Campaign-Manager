@@ -80,6 +80,7 @@ export const reviewHomebrew = (id, review) => request(`/${encodeURIComponent(id)
 /** A DM's party loot move: { action: 'award' | 'give' | 'remove', … } -> { partyLoot } (worker/domain/partyLoot.js). */
 export const dmLootMove = (id, move) => request(`/${encodeURIComponent(id)}/party-loot`, { method: 'POST', body: move })
 /** The DM sets a linked character's conditions -> { character } (as the DM sees it). */
+export const setLinkedInspiration = (id, characterId, inspiration) => request(`/${encodeURIComponent(id)}/characters/${encodeURIComponent(characterId)}/inspiration`, { method: 'PUT', body: { inspiration } })
 export const setLinkedConditions = (id, characterId, conditions) => request(`/${encodeURIComponent(id)}/characters/${encodeURIComponent(characterId)}/conditions`, { method: 'PUT', body: { conditions } })
 /** A rest for the linked characters at the table -> { characters }. */
 export const restLinked = (id, kind) => request(`/${encodeURIComponent(id)}/rest`, { method: 'POST', body: { kind } })
