@@ -175,7 +175,8 @@ const boxSizeKey = (characterId, field) => `codex:sheet:box:${characterId}:${fie
 
 /**
  * A text box written straight on the sheet (a details field). It grows with its text; a height
- * the player drags it to is kept for that character in this browser (screens differ).
+ * the player drags it to is kept for that character in this browser (screens differ), until
+ * they double-click the resize handle.
  */
 function Write({ character, update, field, label, placeholder, rows = 4 }) {
   const ref = useRef(null)
@@ -183,7 +184,7 @@ function Write({ character, update, field, label, placeholder, rows = 4 }) {
   useLayoutEffect(() => {
     try {
       const h = Number(localStorage.getItem(key))
-      if (h > 0 && ref.current) ref.current.style.height = `${h}px`
+      if (h > 0 && ref.current) Object.assign(ref.current.style, { height: `${h}px`, flex: 'none' })
     } catch {
       // storage unavailable: the box just sizes itself
     }
@@ -198,12 +199,28 @@ function Write({ character, update, field, label, placeholder, rows = 4 }) {
         if (!h || h === start) return
         try {
           localStorage.setItem(key, String(h))
+          ref.current.style.flex = 'none' // the dragged height, not the card's
         } catch {
           // ignore
         }
       },
       { once: true },
     )
+  }
+  // Double-clicking the resize handle (the bottom-right corner) forgets the dragged height: the
+  // box goes back to its own size, which fits all its text (field-sizing: content).
+  const onDoubleClick = (e) => {
+    const el = ref.current
+    const r = el.getBoundingClientRect()
+    if (r.right - e.clientX > 18 || r.bottom - e.clientY > 18) return
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // ignore
+    }
+    el.style.height = ''
+    el.style.flex = ''
+    if (el.scrollHeight > el.clientHeight + 1) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px` // without field-sizing
   }
   return (
     <textarea
@@ -212,6 +229,7 @@ function Write({ character, update, field, label, placeholder, rows = 4 }) {
       aria-label={label}
       rows={rows}
       onPointerDown={onPointerDown}
+      onDoubleClick={onDoubleClick}
       placeholder={placeholder}
       value={character.details[field] || ''}
       onChange={(e) => update((c) => ({ ...c, details: { ...c.details, [field]: e.target.value } }))}
