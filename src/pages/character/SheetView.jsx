@@ -15,8 +15,8 @@
  * ability scores…), and parts with a choice still to make are outlined in gold.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownUp, ArrowRight, ArrowDownCircle, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
-import { ABILITIES, ABILITY_NAMES, characterFile, inventoryDetails, inventoryItem, MAX_CHARACTER_NAME } from '../../lib/character'
+import { ArrowDownUp, ArrowRight, ArrowDownCircle, ArrowUpCircle, Ban, Check, Download, Eye, Hammer, HandCoins, Pencil, Plus, RotateCcw, Send, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { ABILITIES, ABILITY_NAMES, characterFile, inventoryDetails, inventoryItem, MAX_CHARACTER_NAME, readCharacterFile, withImportedCharacter } from '../../lib/character'
 import { CASTER_TYPE, signed } from '../../lib/characterRules'
 import { useSpellList } from '../../state/useSpells'
 import { COINS } from '../../lib/loot'
@@ -37,7 +37,7 @@ import { FEATURE_SORTS, useBigNumber, useFeatureSort } from '../../state/usePlay
 import { spellOutside, withHpChange, withOtherList } from '../../lib/characterBuild'
 import { featureUses } from '../../lib/featureUses'
 import { BuildStep, nextOpenStep, STEPS, stepDone, stepNeed } from './Builder'
-import { SECTION_NOUNS } from '../../lib/library'
+import { mergeIntoLibrary, SECTION_NOUNS } from '../../lib/library'
 
 import { DeclinedContext, DeclinedMark, useDeclined } from './declined'
 import { LootMoveDialog, sendBody, sendDestinations, usePartyLoot } from '../../components/PartyLoot'
@@ -1345,8 +1345,9 @@ export default function SheetView({ character, sheet, rules, update, declined: d
   const [big] = useBigNumber() // set on the Player settings page
   const [levelling, setLevelling] = useState(false)
   const [unlevelling, setUnlevelling] = useState(false)
-  const { library } = useLibrary()
-  const { toast } = useUi()
+  const { library, update: updateLibrary } = useLibrary()
+  const { toast, confirm } = useUi()
+  const importRef = useRef(null)
   const declined = useMemo(() => {
     const keys = new Set(declinedList.map((h) => `${h.section}:${h.key}`))
     // Spells added to a class's list by a declined spell list addition: by class, then index or name.
@@ -1373,6 +1374,28 @@ export default function SheetView({ character, sheet, rules, update, declined: d
     link.click()
     URL.revokeObjectURL(url)
     toast('Character downloaded', { tone: 'success' })
+  }
+  // Import over this character: a character file replaces everything on the sheet (after a
+  // clear warning). Its homebrew joins the library, as with Import on Characters.
+  const importOver = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const { character: imported, homebrew } = await readCharacterFile(file)
+      const ok = await confirm({
+        title: `Replace ${character.name || 'this character'} with “${imported.name}”?`,
+        message: `Everything in the file overwrites this sheet: name, race, class and levels, ability scores, hit points, spells, inventory, coins, notes and every other detail. What’s on the sheet now is lost and can’t be brought back${character.campaignId ? '. The character stays in its campaign, keeping any conditions the DM set' : ''}. Export this character first if you might want it again.`,
+        confirmLabel: 'Overwrite this character',
+        tone: 'danger',
+      })
+      if (!ok) return
+      if (Object.values(homebrew).some((list) => Array.isArray(list) && list.length)) updateLibrary((l) => mergeIntoLibrary(l, homebrew))
+      update((c) => withImportedCharacter(c, imported))
+      toast(`Imported “${imported.name}” over this character`, { tone: 'success' })
+    } catch (error) {
+      toast(error.message, { tone: 'danger' })
+    }
   }
   const [addingFeat, setAddingFeat] = useState(false)
   const build = { open: (step) => (step === 'feats' ? setAddingFeat(true) : setEditing(step)), addFeat: () => setAddingFeat(true), todo: (step) => !stepDone(step, character, sheet) }
@@ -1416,6 +1439,10 @@ export default function SheetView({ character, sheet, rules, update, declined: d
         <button type="button" className="btn btn--sm btn--subtle" onClick={exportCharacter} title="Download this character as a file">
           <Download size={15} /> Export
         </button>
+        <button type="button" className="btn btn--sm btn--subtle" onClick={() => importRef.current?.click()} title="Replace this character with one from a character file (everything on the sheet is overwritten)">
+          <Upload size={15} /> Import
+        </button>
+        <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importOver} />
         <button type="button" className={cx('btn btn--sm', editingNumbers ? 'btn--primary' : 'btn--subtle')} aria-pressed={editingNumbers} title="Type over any worked-out number. Your numbers are kept and marked." onClick={() => setEditingNumbers((v) => !v)}>
           {editingNumbers ? <Check size={15} /> : <Pencil size={15} />} {editingNumbers ? 'Done editing' : 'Edit numbers'}
         </button>

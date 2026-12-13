@@ -4,11 +4,13 @@
  * character to bring (one in another campaign moves here) or makes a new one and builds it on
  * its sheet. The DM's campaign is joined on the server (worker/domain/players.js joinCampaign).
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Compass, Crown, Plus, UserRound } from 'lucide-react'
+import { Compass, Crown, Plus, Upload, UserRound } from 'lucide-react'
 import * as api from '../lib/campaignApi'
-import { characterTagline } from '../lib/character'
+import { characterTagline, readCharacterFile } from '../lib/character'
+import { mergeIntoLibrary } from '../lib/library'
+import { useLibrary } from '../state/LibraryContext'
 import { useAsync } from '../lib/hooks'
 import { useAuth } from '../state/AuthContext'
 import { useCharacters } from '../state/CharacterContext'
@@ -27,6 +29,8 @@ export default function JoinCampaign() {
   const { campaigns } = usePlayerCampaigns()
   const preview = useAsync(() => api.previewInvite(code), [code])
   const [busy, setBusy] = useState(false)
+  const { update: updateLibrary } = useLibrary()
+  const fileRef = useRef(null)
 
   if (preview.loading || status === 'loading') return <LoadingState label="Reading the invite…" />
   if (preview.error) {
@@ -109,8 +113,28 @@ export default function JoinCampaign() {
     await join(made)
   }
 
+  // Bring a character from a file (Export on a sheet): it's made as a new character, its
+  // homebrew joins the library (as with Import on Characters), and it joins at once.
+  const importAndJoin = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const { character, homebrew } = await readCharacterFile(file)
+      setBusy(true)
+      if (Object.values(homebrew).some((list) => Array.isArray(list) && list.length)) updateLibrary((l) => mergeIntoLibrary(l, homebrew))
+      const made = await create(character)
+      if (!made) return setBusy(false)
+      await join(made)
+    } catch (error) {
+      toast(error.message, { tone: 'danger' })
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="join">
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importAndJoin} />
       <PageHeader
         icon={Compass}
         eyebrow="Join a campaign"
@@ -155,10 +179,21 @@ export default function JoinCampaign() {
             </span>
           </button>
         </li>
+        <li>
+          <button type="button" className="join__option" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <span className="character-card__avatar" aria-hidden="true">
+              <Upload size={18} />
+            </span>
+            <span className="join__option-text">
+              <span className="join__option-name">Import a character</span>
+              <span className="muted small">From a character file (Export on a sheet). It’s added to your characters and joins</span>
+            </span>
+          </button>
+        </li>
       </ul>
       {characters.length === 0 && (
         <p className="faint small">
-          <UserRound size={13} /> You have no characters yet, so start a new one.
+          <UserRound size={13} /> You have no characters yet, so build or import one.
         </p>
       )}
     </div>

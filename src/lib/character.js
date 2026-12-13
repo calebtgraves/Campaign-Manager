@@ -248,3 +248,20 @@ export async function readCharacterFile(file) {
   const homebrew = data.homebrew && typeof data.homebrew === 'object' && !Array.isArray(data.homebrew) ? data.homebrew : {}
   return { character: { ...migrateCharacterData(character), name }, homebrew }
 }
+
+/**
+ * The sheet's Import over this character: the file's character replaces everything on it
+ * (name, build, numbers, inventory, notes…). Only what belongs to the table stays: which
+ * campaign it plays in, and while it's in one, the conditions the DM set on it.
+ */
+export function withImportedCharacter(current, imported) {
+  return {
+    ...imported,
+    id: current.id,
+    version: current.version,
+    campaignId: current.campaignId ?? null,
+    createdAt: current.createdAt,
+    updatedAt: current.updatedAt,
+    conditions: current.campaignId ? current.conditions : imported.conditions,
+  }
+}
